@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AUTH_RETURN_PATH_COOKIE, safeInternalPath } from '@/services/authRedirect';
+import { authReturnCookieDomain, AUTH_RETURN_PATH_COOKIE, safeInternalPath } from '@/services/authRedirect';
 
 type Body = { next?: unknown };
 
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
-    domain: process.env.NODE_ENV === 'production' ? 'skillsconnectpro.co.za' : undefined,
+    domain: authReturnCookieDomain(new URL(request.url).hostname),
     path: '/',
     maxAge: 15 * 60,
   });

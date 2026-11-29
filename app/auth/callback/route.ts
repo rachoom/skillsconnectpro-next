@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AUTH_RETURN_PATH_COOKIE, resolveAuthReturnPath, withResult } from '@/services/authRedirect';
+import { authReturnCookieDomain, AUTH_RETURN_PATH_COOKIE, resolveAuthReturnPath, withResult } from '@/services/authRedirect';
 import { claimGuestProjectForUser } from '@/services/projectClaim';
 import { createServerSupabaseClient } from '@/services/supabase/server';
 
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
   response.cookies.set({
     name: AUTH_RETURN_PATH_COOKIE,
     value: '',
-    domain: process.env.NODE_ENV === 'production' ? 'skillsconnectpro.co.za' : undefined,
+    domain: authReturnCookieDomain(new URL(request.url).hostname),
     path: '/',
     maxAge: 0,
   });

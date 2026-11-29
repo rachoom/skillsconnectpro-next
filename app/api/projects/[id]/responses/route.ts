@@ -43,13 +43,16 @@ export async function GET(
     }
 
     let routing: Awaited<ReturnType<typeof processAutomaticRouting>> | null = null;
-    try {
-      routing = await processAutomaticRouting({ projectId });
-      if (routing.invitationsQueued > 0) {
-        feed = await getCustomerProjectResponseFeed(projectId, accessToken);
+    if (process.env.MARKETPLACE_AUTOROUTING_ENABLED !== 'false') {
+      try {
+        routing = await processAutomaticRouting({ projectId });
+        if (routing.invitationsQueued > 0) {
+          const refreshed = await getCustomerProjectResponseFeed(projectId, accessToken);
+          if (refreshed) feed = refreshed;
+        }
+      } catch (routingError) {
+        console.error('Customer dashboard routing check failed:', routingError);
       }
-    } catch (routingError) {
-      console.error('Customer dashboard routing check failed:', routingError);
     }
 
     return NextResponse.json({

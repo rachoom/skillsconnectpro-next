@@ -30,3 +30,8 @@ export function withResult(path: string, key: string, value: string) {
   parsed.searchParams.set(key, value);
   return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
+
+/** Only the real production hosts may share cookies across the apex and www. */
+export function authReturnCookieDomain(hostname: string): string | undefined {
+  return hostname === 'skillsconnectpro.co.za' || hostname === 'www.skillsconnectpro.co.za' ? 'skillsconnectpro.co.za' : undefined;
+}

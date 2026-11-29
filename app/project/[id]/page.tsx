@@ -90,6 +90,7 @@ type ProjectFeed = {
   releasedContact: {
     provider: ReleasedProviderContact;
   } | null;
+  warnings?: string[];
   timeline: Array<{
     id: number;
     eventType: string;
@@ -192,6 +193,7 @@ export default function CustomerProjectPage() {
 
   const loadFeed = useCallback(async (quiet = false) => {
     if (!projectId || !accessToken) return;
+    if (quiet && (document.visibilityState === 'hidden' || navigator.onLine === false)) return;
     if (!quiet) setLoading(true);
 
     try {
@@ -221,9 +223,14 @@ export default function CustomerProjectPage() {
     if (!accessToken) return;
     const initialLoad = window.setTimeout(() => void loadFeed(), 0);
     const interval = window.setInterval(() => void loadFeed(true), 15000);
+    const resume = () => { if (document.visibilityState !== 'hidden') void loadFeed(true); };
+    window.addEventListener('online', resume);
+    document.addEventListener('visibilitychange', resume);
     return () => {
       window.clearTimeout(initialLoad);
       window.clearInterval(interval);
+      window.removeEventListener('online', resume);
+      document.removeEventListener('visibilitychange', resume);
     };
   }, [accessToken, loadFeed]);
 
@@ -482,6 +489,10 @@ export default function CustomerProjectPage() {
             <AlertTriangle size={18} /> {error}
           </div>
         )}
+
+        {feed.warnings?.map((warning) => (
+          <div key={warning} className={styles.inlineError} role="status"><AlertTriangle size={18} /> {warning}</div>
+        ))}
 
         {project.status === 'cancelled' && (
           <div className={styles.inlineError} role="status">

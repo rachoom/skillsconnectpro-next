@@ -92,7 +92,7 @@ function snapshotProviderName(snapshot: Record<string, unknown>): string {
   return `${firstName} ${lastName}`.trim() || 'Selected provider';
 }
 
-async function loadMatch(projectId: string): Promise<MatchRow> {
+async function loadOptionalMatch(projectId: string): Promise<MatchRow | null> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from('project_matches')
@@ -103,8 +103,13 @@ async function loadMatch(projectId: string): Promise<MatchRow> {
     .maybeSingle();
 
   if (error) throw new Error(`Unable to load the selected provider record: ${error.message}`);
-  if (!data) throw new Error('A selected provider is required before the job can be updated.');
-  return data as MatchRow;
+  return (data as MatchRow | null) ?? null;
+}
+
+async function loadMatch(projectId: string): Promise<MatchRow> {
+  const match = await loadOptionalMatch(projectId);
+  if (!match) throw new Error('A selected provider is required before the job can be updated.');
+  return match;
 }
 
 async function latestEvent(projectId: string, eventTypes: string[]): Promise<StatusEventRow | null> {
@@ -200,7 +205,8 @@ export async function getCustomerLifecycleState(projectId: string, accessToken: 
   const project = await getProjectByAccessToken(projectId, accessToken);
   if (!project) throw new Error('Project not found.');
 
-  const match = await loadMatch(projectId);
+  const match = await loadOptionalMatch(projectId);
+  if (!match) return null; // Normal before provider selection; mutation paths still require a match.
   return buildLifecycleState({
     project: {
       id: project.id,

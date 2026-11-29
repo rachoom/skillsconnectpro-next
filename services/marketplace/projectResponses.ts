@@ -48,9 +48,14 @@ export async function getCustomerProjectResponseFeed(
 ) {
   const project = await getProjectByAccessToken(projectId, accessToken);
   if (!project) return null;
+  const warnings: string[] = [];
   const projectWithMedia = {
     ...project,
-    media: await createProjectMediaSignedUrls(project.media),
+    media: await createProjectMediaSignedUrls(project.media).catch((error) => {
+      console.error('Customer project media temporarily unavailable:', error);
+      warnings.push('Reference images are temporarily unavailable. Your project is still saved.');
+      return [];
+    }),
   };
 
   const supabase = getSupabaseAdmin();
@@ -76,7 +81,11 @@ export async function getCustomerProjectResponseFeed(
       )
       .eq('project_id', projectId)
       .maybeSingle(),
-    getProjectTimeline(projectId),
+    getProjectTimeline(projectId).catch((error) => {
+      console.error('Customer project timeline temporarily unavailable:', error);
+      warnings.push('Project activity is temporarily unavailable. Your project is still saved.');
+      return [];
+    }),
   ]);
 
   if (invitationResult.error) {
@@ -187,5 +196,6 @@ export async function getCustomerProjectResponseFeed(
         }
       : null,
     timeline,
+    warnings,
   };
 }
