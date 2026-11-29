@@ -527,12 +527,21 @@ Rules:
     const response = await ai.models.generateContent({
       model: 'gemini-3.6-flash',
       contents,
-      config: { responseMimeType: 'application/json', maxOutputTokens: 2400 },
+      config: { responseMimeType: 'application/json', maxOutputTokens: 1100 },
     });
 
     // Account for a returned model response even if its JSON cannot be parsed.
     await settleAiUsage(reservation, 'gemini-3.6-flash', response);
-    const assessment = normaliseAssessment(parseModelJson(response.text ?? ''), 'gemini-3.6-flash');
+    let assessment: IntakeAssessment;
+    try {
+      assessment = normaliseAssessment(parseModelJson(response.text ?? ''), 'gemini-3.6-flash');
+    } catch (error) {
+      console.warn('AI intake returned invalid JSON', {
+        finishReason: response.candidates?.[0]?.finishReason,
+        responseLength: response.text?.length ?? 0,
+      });
+      throw error;
+    }
     await writeAiResponseCache('project_assessment', cacheSource, assessment);
     return withAiUsageCookie(intakeResponse(
       assessment,
