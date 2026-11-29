@@ -12,7 +12,7 @@ function question(id, text, options = [], required = true) {
 export function detectIntakeCategory(text) {
   const value = String(text || '').toLowerCase();
   const rules = [
-    ['Plumbing', ['pipe', 'tap', 'toilet', 'drain', 'leak', 'water', 'geyser', 'basin', 'shower']],
+    ['Plumbing', ['plumb', 'pipe', 'tap', 'toilet', 'drain', 'leak', 'water', 'geyser', 'basin', 'shower']],
     ['Electrical', ['electric', 'power', 'plug', 'socket', 'light', 'wire', 'trip', 'breaker', 'db board']],
     ['Roofing', ['roof', 'ceiling leak', 'gutter', 'roof tile']],
     ['Painting', ['paint', 'repaint', 'wall colour', 'peeling paint']],

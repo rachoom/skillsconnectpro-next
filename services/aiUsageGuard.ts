@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from './supabaseAdmin';
+import { aiLimitNotice } from './marketplace/aiLimitNotice.mjs';
 
 const SESSION_COOKIE = 'scp_ai_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
@@ -146,12 +147,8 @@ export async function reserveAiUsage(request: Request, profile: UsageProfile): P
 
     const result = data as { allowed?: boolean; reason?: string; reservation_id?: string } | null;
     if (!result?.allowed || !result.reservation_id) {
-      const message = result?.reason === 'monthly_budget'
-        ? 'The free AI planner is taking a short break while we refresh this month’s allowance.'
-        : result?.reason === 'photo_limit'
-          ? 'You have used the photo allowance for this guided project. Continue with the details you have already provided.'
-          : 'You have reached the free guided-project allowance for now. Continue by sending your project to suitable local providers.';
-      return { allowed: false, response: NextResponse.json({ error: message }, { status: 429 }) };
+      const notice = aiLimitNotice(result?.reason);
+      return { allowed: false, response: NextResponse.json(notice, { status: notice.code === 'service_unavailable' ? 503 : 429 }) };
     }
 
     return {

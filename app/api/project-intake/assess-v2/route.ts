@@ -373,6 +373,7 @@ function intakeResponse(
   description: string,
   answers: IntakeAnswer[],
   questionsAlreadyAsked: number,
+  fallbackReason: string | null = null,
 ): NextResponse {
   const prepared = prepareAssessment(
     assessment,
@@ -388,6 +389,7 @@ function intakeResponse(
   return NextResponse.json({
     assessment: prepared,
     usedFallback,
+    fallbackReason,
     questionProgress: {
       asked: nextCount,
       answered: answers.length,
@@ -444,7 +446,13 @@ export async function POST(request: NextRequest) {
     }
 
     const guarded = await reserveAiUsage(request, customerProjectUsage(Boolean(image)));
-    if (!guarded.allowed) return guarded.response;
+    if (!guarded.allowed) {
+      const notice = await guarded.response.clone().json().catch(() => null);
+      if (['session_limit', 'photo_limit', 'monthly_budget'].includes(notice?.code)) {
+        return intakeResponse(fallbackAssessment(description, answers), true, description, answers, questionsAlreadyAsked, notice.code);
+      }
+      return guarded.response;
+    }
     reservation = guarded.reservation;
 
     const answerContext = answers.length > 0
@@ -519,11 +527,12 @@ Rules:
     const response = await ai.models.generateContent({
       model: 'gemini-3.6-flash',
       contents,
-      config: { responseMimeType: 'application/json', maxOutputTokens: 1100 },
+      config: { responseMimeType: 'application/json', maxOutputTokens: 2400 },
     });
 
-    const assessment = normaliseAssessment(parseModelJson(response.text ?? '{}'), 'gemini-3.6-flash');
+    // Account for a returned model response even if its JSON cannot be parsed.
     await settleAiUsage(reservation, 'gemini-3.6-flash', response);
+    const assessment = normaliseAssessment(parseModelJson(response.text ?? ''), 'gemini-3.6-flash');
     await writeAiResponseCache('project_assessment', cacheSource, assessment);
     return withAiUsageCookie(intakeResponse(
       assessment,
