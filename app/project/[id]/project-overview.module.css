@@ -1572,3 +1572,9 @@
 .recoveryActions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
 .copyStatus { display: block; margin-top: .35rem; }
 .copyStatus:empty { margin: 0; }
+
+/* Photographic surfaces stay dark in both themes; do not inherit light-theme ink. */
+:global(html[data-scp-theme='light']) .page .projectHero .matchingPanel { background: #10150e; color: #fff7e3 !important; }
+:global(html[data-scp-theme='light']) .page .projectHero .matchingPanel > strong,
+:global(html[data-scp-theme='light']) .page .projectHero .matchingPanel .matchingCopy { color: #fff7e3 !important; text-shadow: 0 2px 12px rgba(0,0,0,.8); }
+:global(html[data-scp-theme='light']) .page .projectHero .matchingPanel .matchingKicker { color: #ffda70 !important; }

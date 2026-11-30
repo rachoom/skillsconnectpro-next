@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireMarketplaceAdmin } from '@/services/marketplace/adminAuth';
 import { requireProviderAdmin } from '@/services/providerAdminSession';
 import { getSupabaseAdmin } from '@/services/supabaseAdmin';
+import { createCustomerOutcomes } from '@/services/marketplace/customerOutcomes.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,11 +50,7 @@ export async function GET(request: Request) {
     const projects = await pages<Project>((start, end) => supabase.from('projects').select('id,status')
       .gte('created_at', new Date(from).toISOString()).lt('created_at', new Date(to + DAY).toISOString())
       .order('id').range(start, end), MAX_PROJECTS);
-    const invited = new Set<string>(), sent = new Set<string>(), delivered = new Set<string>(), viewed = new Set<string>();
-    const responded = new Set<string>(), selected = new Set<string>(), released = new Set<string>(), reported = new Set<string>();
-    const failed = new Set<string>();
-    let invitations = 0;
-    let failedInvitations = 0;
+    const report = createCustomerOutcomes(projects);
     for (let i = 0; i < projects.length; i += 100) {
       const ids = projects.slice(i, i + 100).map(project => project.id);
       const [invites, responses, matches] = await Promise.all([
@@ -61,30 +58,9 @@ export async function GET(request: Request) {
         pages<Response>((start, end) => supabase.from('provider_responses').select('project_id').in('project_id', ids).order('id').range(start, end)),
         pages<Match>((start, end) => supabase.from('project_matches').select('project_id,selected_at,contact_released_at,completion_reported_at').in('project_id', ids).order('id').range(start, end)),
       ]);
-      for (const invite of invites) {
-        invitations++;
-        invited.add(invite.project_id);
-        if (invite.sent_at) sent.add(invite.project_id);
-        if (invite.delivered_at) delivered.add(invite.project_id);
-        if (invite.viewed_at) viewed.add(invite.project_id);
-        if (invite.status === 'failed') { failedInvitations++; failed.add(invite.project_id); }
-      }
-      for (const response of responses) responded.add(response.project_id);
-      for (const match of matches) {
-        if (match.selected_at) selected.add(match.project_id);
-        if (match.contact_released_at) released.add(match.project_id);
-        if (match.completion_reported_at) reported.add(match.project_id);
-      }
+      report.add(invites, responses, matches);
     }
-    return NextResponse.json({
-      submitted: projects.length, invited: invited.size, sent: sent.size,
-      delivered: delivered.size, viewed: viewed.size, responded: responded.size,
-      selected: selected.size, released: released.size, reported: reported.size,
-      completed: projects.filter(project => project.status === 'completed').length,
-      cancelled: projects.filter(project => project.status === 'cancelled').length,
-      failedProjects: failed.size, invitations, failedInvitations,
-      awaitingAttribution: true,
-    }, { headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json(report.result(), { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     if (error instanceof Error && error.name === 'UnauthorisedError') {
       return NextResponse.json({ error: 'Unauthorised.' }, { status: 401 });
