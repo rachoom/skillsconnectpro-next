@@ -31,6 +31,7 @@ export const PROVIDER_LEAD_PACKS = [
 export const DEFAULT_FREE_LEAD_LIMIT = 3;
 
 export function parseFreeLeadLimit(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return DEFAULT_FREE_LEAD_LIMIT;
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : DEFAULT_FREE_LEAD_LIMIT;
 }
@@ -54,7 +55,8 @@ export function buildProviderLeadAccess({
   const subscriptionCodes = new Set(PROVIDER_SUBSCRIPTION_PLANS.map((plan) => plan.code));
   const leadPackCodes = new Set(PROVIDER_LEAD_PACKS.map((pack) => pack.code));
   const activeEntitlements = (entitlements || []).filter((entitlement) => activeEntitlement([entitlement], now));
-  const paidSubscription = activeEntitlements.find((entitlement) => subscriptionCodes.has(entitlement.plan_code)) || null;
+  const monthlyLimits = { starter_monthly: 15, growth_monthly: 40, pro_monthly: 100 };
+  const paidSubscription = activeEntitlements.find((entitlement) => subscriptionCodes.has(entitlement.plan_code) && Number(entitlement.qualified_leads_used || 0) < Number(entitlement.qualified_leads_limit ?? monthlyLimits[entitlement.plan_code])) || null;
   const leadPack = activeEntitlements.find((entitlement) => (
     leadPackCodes.has(entitlement.plan_code)
     && Number(entitlement.qualified_leads_used || 0) < Number(entitlement.qualified_leads_limit || 0)
@@ -74,7 +76,7 @@ export function buildProviderLeadAccess({
     hasPaidAccess,
     locked: freeLeadsRemaining === 0 && !hasPaidAccess,
     activePlan: paidSubscription
-      ? { id: paidSubscription.id, code: paidSubscription.plan_code, type: 'subscription' }
+      ? { id: paidSubscription.id, code: paidSubscription.plan_code, type: 'subscription', remaining: Math.max(0, Number(paidSubscription.qualified_leads_limit ?? monthlyLimits[paidSubscription.plan_code]) - Number(paidSubscription.qualified_leads_used || 0)) }
       : leadPack
         ? {
             id: leadPack.id,

@@ -212,11 +212,11 @@ export default async function ArtisanBusinessPage() {
     }
   }
 
-  // Complimentary leads count submitted, non-declined responses, not invitations sent.
-  const historicalResponseCount = await admin.from('provider_responses')
-    .select('id', { head: true, count: 'exact' }).eq('provider_id', providerId).neq('response_type', 'declined');
-  if (historicalResponseCount.error) console.error('Provider free response count unavailable:', historicalResponseCount.error.message);
-  const usedFreeLeads = historicalResponseCount.count ?? responses.filter((row) => row.response_type !== 'declined').length;
+  // Use the same durable engagement ledger as the opportunity response transaction.
+  const historicalResponseCount = await admin.from('provider_lead_engagements')
+    .select('project_id', { head: true, count: 'exact' }).eq('provider_id', String(providerId)).in('credit_source', ['free','legacy']);
+  if (historicalResponseCount.error) throw new Error('Unable to verify provider lead balance.');
+  const usedFreeLeads = historicalResponseCount.count ?? 0;
   const leadAccess = buildProviderLeadAccess({
     usedFreeLeads,
     freeLeadLimit: parseFreeLeadLimit(process.env.PROVIDER_FREE_LEAD_LIMIT),

@@ -38,3 +38,7 @@ test('rejects an invalid configured free-lead limit', () => {
   assert.equal(parseFreeLeadLimit('nope'), 3);
   assert.equal(parseFreeLeadLimit('5'), 5);
 });
+
+test('monthly subscriptions enforce allocated credits and fall back to a valid pack',()=>{const monthly={plan_code:'starter_monthly',status:'active',qualified_leads_limit:15,qualified_leads_used:15};const pack={plan_code:'lead_pack_4',status:'active',qualified_leads_limit:4,qualified_leads_used:0};assert.equal(buildProviderLeadAccess({usedFreeLeads:3,entitlements:[monthly]}).locked,true);assert.equal(buildProviderLeadAccess({usedFreeLeads:3,entitlements:[monthly,pack]}).activePlan.code,'lead_pack_4');assert.equal(buildProviderLeadAccess({usedFreeLeads:3,entitlements:[{...monthly,qualified_leads_used:14}]}).activePlan.remaining,1);});
+test('expired subscription cannot unlock new leads',()=>assert.equal(buildProviderLeadAccess({usedFreeLeads:3,entitlements:[{plan_code:'pro_monthly',status:'active',ends_at:'2026-01-01T00:00:00Z',qualified_leads_limit:100}],now:new Date('2026-11-30')}).locked,true));
+test('missing free allowance configuration defaults to three, explicit zero is respected',()=>{assert.equal(parseFreeLeadLimit(undefined),3);assert.equal(parseFreeLeadLimit(''),3);assert.equal(parseFreeLeadLimit('0'),0);});
