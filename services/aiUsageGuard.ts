@@ -178,7 +178,7 @@ function tokensFrom(response: unknown) {
     : {};
   return {
     input: Math.max(0, Number(usage.promptTokenCount || usage.totalTokenCount || 0)),
-    output: Math.max(0, Number(usage.candidatesTokenCount || 0)),
+    output: Math.max(0, Number(usage.candidatesTokenCount || 0)) + Math.max(0, Number(usage.thoughtsTokenCount || 0)),
   };
 }
 

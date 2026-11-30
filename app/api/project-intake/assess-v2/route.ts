@@ -1,6 +1,6 @@
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
 import { customerProjectUsage, readAiResponseCache, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie, writeAiResponseCache } from '@/services/aiUsageGuard';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   buildBaselineQuestions,
@@ -439,7 +439,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const cacheSource = JSON.stringify({ description, image, answers, questionsAlreadyAsked });
+    const cacheSource = JSON.stringify({ version: 'compact-minimal-v1', description, image, answers, questionsAlreadyAsked });
     const cachedAssessment = await readAiResponseCache<IntakeAssessment>('project_assessment', cacheSource);
     if (cachedAssessment) {
       return intakeResponse(cachedAssessment, false, description, answers, questionsAlreadyAsked);
@@ -509,7 +509,7 @@ Rules:
 7. Do not recommend DIY work for dangerous electrical, gas, structural or major plumbing hazards.
 8. Return null for estimatedMin and estimatedMax when a meaningful range cannot be given.
 9. Materials are preliminary possibilities, not shopping instructions. Return an empty array when uncertain.
-10. Keep language clear, practical and suitable for customers with varied literacy levels.
+10. Keep the JSON compact: title <= 8 words, summary <= 45 words, likelyIssue <= 25 words, questions <= 12 words each, options <= 5 words each (2–5 options), at most 4 materials and 3 short safety notes. Do not restate information. If answers contradict the original description, ask one focused clarification when question budget permits; otherwise explicitly note the uncertainty. Use short, practical wording.
 11. ${floorPlanInstruction}
 12. When returning a floorPlan, treat the uploaded sketch and the customer's explicit answers as the source of truth. Preserve the intended room relationships, entrance position and circulation where they are clear; do not replace the idea with a generic three-box layout.
 13. Use metres and keep every room rectangle inside the overallLength × overallWidth boundary. Room rectangles must not overlap. Include 2–8 purposeful rooms with x, y, width and height measured from the top-left corner. Make the room widths add up sensibly to the overall length, and make the room heights fit the overall width.
@@ -527,7 +527,7 @@ Rules:
     const response = await ai.models.generateContent({
       model: 'gemini-3.6-flash',
       contents,
-      config: { responseMimeType: 'application/json', maxOutputTokens: 1100 },
+      config: { responseMimeType: 'application/json', maxOutputTokens: 1100, thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } },
     });
 
     // Account for a returned model response even if its JSON cannot be parsed.
@@ -539,6 +539,8 @@ Rules:
       console.warn('AI intake returned invalid JSON', {
         finishReason: response.candidates?.[0]?.finishReason,
         responseLength: response.text?.length ?? 0,
+        thoughtTokens: response.usageMetadata?.thoughtsTokenCount ?? 0,
+        outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
       });
       throw error;
     }
@@ -557,13 +559,13 @@ Rules:
     console.error('POST /api/project-intake/assess-v2 failed:', error);
 
     if (description) {
-      return intakeResponse(
+      return withAiUsageCookie(intakeResponse(
         fallbackAssessment(description, answers),
         true,
         description,
         answers,
         questionsAlreadyAsked,
-      );
+      ), reservation);
     }
 
     return NextResponse.json(
