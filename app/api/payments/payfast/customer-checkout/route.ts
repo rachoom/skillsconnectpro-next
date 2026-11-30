@@ -49,7 +49,9 @@ export async function POST(request: Request) {
 
     const config = getPayfastConfig();
     const paymentReference = randomUUID();
-    const baseUrl = siteUrl();
+    if (process.env.VERCEL_ENV === 'preview' && config.mode !== 'sandbox') throw new Error('Live payments are disabled on previews.');
+    const baseUrl = process.env.VERCEL_ENV === 'preview' ? `https://${process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL}` : siteUrl();
+    if (baseUrl === 'https://undefined') throw new Error('Preview payment return URL is not configured.');
     const claimToken = user ? '' : randomBytes(32).toString('base64url');
     const claimQuery = claimToken ? `&claim=${encodeURIComponent(claimToken)}` : '';
     const fullName = (user?.name || '').trim().split(/\s+/).filter(Boolean);
