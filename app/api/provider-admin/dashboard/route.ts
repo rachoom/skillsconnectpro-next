@@ -256,13 +256,13 @@ export async function POST(request: Request) {
       const artisanId = numericId(body.artisanId);
       const { data: artisan, error: artisanError } = await supabase
         .from('artisans')
-        .select('id, is_claimed, approval_status')
+        .select('id, is_claimed, approval_status, status')
         .eq('id', artisanId)
         .single();
       if (artisanError || !artisan) throw artisanError || new Error('Provider not found.');
 
-      if (artisan.approval_status === 'approved' && artisan.is_claimed) {
-        throw new Error('This provider is already claimed and approved.');
+      if (artisan.approval_status === 'approved' && (artisan.is_claimed || artisan.status === 'active')) {
+        throw new Error('This provider is already approved. Use Edit profile to make changes.');
       }
 
       let applicationId: number | null = null;
@@ -288,7 +288,7 @@ export async function POST(request: Request) {
         }
       }
 
-      const { error: updateError } = await supabase
+      const { data: updated, error: updateError } = await supabase
         .from('artisans')
         .update({
           status: 'draft',
@@ -296,8 +296,12 @@ export async function POST(request: Request) {
           verified: false,
           is_claimed: false,
         })
-        .eq('id', artisanId);
+        .eq('id', artisanId)
+        .or('approval_status.is.null,approval_status.neq.approved')
+        .select('id')
+        .maybeSingle();
       if (updateError) throw updateError;
+      if (!updated) return NextResponse.json({ error: 'This profile has already been approved. Refresh the dashboard.' }, { status: 409 });
 
       const issued = await issueClaimInvite(supabase, artisanId, applicationId);
       return NextResponse.json({ ok: true, artisanId, invite: issued.invite, token: issued.token });

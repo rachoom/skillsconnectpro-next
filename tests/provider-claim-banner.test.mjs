@@ -11,7 +11,7 @@ const { outputText } = ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
 } });
 
-async function submit({ file, reset = false, status = 'sent', failUpdate = false } = {}) {
+async function submit({ file, reset = false, status = 'sent', failUpdate = false, approvedDuringSave = false } = {}) {
   const state = { uploads: [], removed: [] };
   const bucket = {
     async upload(path) { state.uploads.push(path); return {}; },
@@ -25,10 +25,16 @@ async function submit({ file, reset = false, status = 'sent', failUpdate = false
         select() { return query; },
         eq() { return query; },
         async single() { return { data: { id: 7, portfolio_urls: [] } }; },
-        async maybeSingle() { return { data: { id: 11, artisan_id: 7, status, expires_at: new Date(Date.now() + 60000).toISOString() } }; },
+        async maybeSingle() {
+          if (table === 'artisans') {
+            if (!state.update) return { data: { id: 7, portfolio_urls: [] } };
+            return { data: approvedDuringSave ? null : { id: 7 }, error: failUpdate ? new Error('Save failed') : null };
+          }
+          return { data: { id: 11, artisan_id: 7, status, expires_at: new Date(Date.now() + 60000).toISOString() } };
+        },
         update(values) {
           if (table === 'artisans') state.update = values;
-          return { eq: async () => ({ error: table === 'artisans' && failUpdate ? new Error('Save failed') : null }) };
+          return table === 'artisans' ? query : { eq: async () => ({ error: null }) };
         },
       };
       return query;
@@ -81,5 +87,11 @@ test('invalid file and closed invitation reject the banner before storage', asyn
 test('failed profile save removes its new banner', async () => {
   const state = await submit({ file: jpeg, failUpdate: true });
   assert.equal(state.response.status, 500);
+  assert.deepEqual(state.removed, state.uploads);
+});
+
+test('a claim in flight cannot put an admin-approved profile back into draft', async () => {
+  const state = await submit({ file: jpeg, approvedDuringSave: true });
+  assert.equal(state.response.status, 409);
   assert.deepEqual(state.removed, state.uploads);
 });

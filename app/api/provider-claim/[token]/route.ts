@@ -45,6 +45,7 @@ export async function GET(
       .from('artisans')
       .select('id, first_name, last_name, name, category, location, phone, bio, image_url, banner_url, portfolio_urls, approval_status, is_claimed')
       .eq('id', invite.artisan_id)
+      .eq('approval_status', 'awaiting_claim')
       .single();
 
     if (error || !artisan) {
@@ -84,8 +85,10 @@ export async function POST(
       .from('artisans')
       .select('id, portfolio_urls')
       .eq('id', invite.artisan_id)
-      .single();
-    if (artisanError || !artisan) throw artisanError || new Error('Provider profile not found.');
+      .eq('approval_status', 'awaiting_claim')
+      .maybeSingle();
+    if (artisanError) throw artisanError;
+    if (!artisan) return NextResponse.json({ error: 'This invitation is no longer available.' }, { status: 409 });
 
     const submittedBio = String(form.get('bio') || '').trim();
     if (submittedBio.length > 600) {
@@ -98,6 +101,7 @@ export async function POST(
     let imageUrl: string | null = null;
     const existingPortfolio = Array.isArray(artisan.portfolio_urls) ? artisan.portfolio_urls.filter(Boolean) : [];
     const uploadedPortfolio: string[] = [];
+    const uploadPaths: string[] = [];
 
     const banner = form.get('banner');
     let bannerBytes: Buffer | undefined;
@@ -121,6 +125,7 @@ export async function POST(
         .from('artisan_media')
         .upload(path, Buffer.from(await profile.arrayBuffer()), { contentType: profile.type, upsert: false });
       if (uploadError) throw uploadError;
+      uploadPaths.push(path);
       imageUrl = supabase.storage.from('artisan_media').getPublicUrl(path).data.publicUrl;
     }
 
@@ -140,6 +145,7 @@ export async function POST(
         .from('artisan_media')
         .upload(path, Buffer.from(await file.arrayBuffer()), { contentType: file.type, upsert: false });
       if (uploadError) throw uploadError;
+      uploadPaths.push(path);
       uploadedPortfolio.push(supabase.storage.from('artisan_media').getPublicUrl(path).data.publicUrl);
     }
 
@@ -150,13 +156,14 @@ export async function POST(
       bannerPath = `claims/${artisan.id}/banner-${randomUUID()}.jpg`;
       const { error } = await bannerStore.upload(bannerPath, bannerBytes, { contentType: 'image/jpeg' });
       if (error) throw error;
+      uploadPaths.push(bannerPath);
       bannerUpdate = { banner_url: bannerStore.getPublicUrl(bannerPath).data.publicUrl };
     } else if (form.get('resetBanner') === 'true') {
       bannerUpdate = { banner_url: null };
     }
 
     const now = new Date().toISOString();
-    const { error: updateError } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from('artisans')
       .update({
         is_claimed: true,
@@ -169,10 +176,14 @@ export async function POST(
         portfolio_urls: [...existingPortfolio, ...uploadedPortfolio].slice(0, 10),
         updated_at: now,
       })
-      .eq('id', artisan.id);
-    if (updateError) {
-      if (bannerPath) await bannerStore.remove([bannerPath]);
-      throw updateError;
+      .eq('id', artisan.id)
+      .eq('approval_status', 'awaiting_claim')
+      .select('id')
+      .maybeSingle();
+    if (updateError || !updated) {
+      if (uploadPaths.length) await bannerStore.remove(uploadPaths);
+      if (updateError) throw updateError;
+      return NextResponse.json({ error: 'This invitation is no longer available.' }, { status: 409 });
     }
 
     const { error: inviteError } = await supabase
