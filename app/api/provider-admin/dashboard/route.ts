@@ -64,7 +64,7 @@ export async function GET(request: Request) {
       reviewsResult,
       inviteResult,
     ] = await Promise.all([
-      supabase.from('artisan_applications').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
+      supabase.from('artisan_applications').select('*').in('status', ['pending', 'awaiting_claim']).order('created_at', { ascending: false }),
       supabase
         .from('artisans')
         .select('id, first_name, last_name, category, phone, location, is_claimed, approval_status, status, verified, created_at')
@@ -101,8 +101,10 @@ export async function GET(request: Request) {
       if (result.error) throw result.error;
     }
 
+    const applications = applicationsResult.data || [];
     return NextResponse.json({
-      applications: applicationsResult.data || [],
+      applications: applications.filter(app => app.status === 'pending'),
+      applicationsAwaitingConsent: applications.filter(app => app.status === 'awaiting_claim'),
       awaitingClaims: awaitingClaimResult.data || [],
       finalApprovals: finalApprovalResult.data || [],
       providerDirectory: directoryResult.data || [],
@@ -154,23 +156,25 @@ export async function POST(request: Request) {
         .single();
       if (appError || !app) throw appError || new Error('Application not found.');
 
-      const { data: existingInvite } = await supabase
+      const { data: existingInvite, error: existingInviteError } = await supabase
         .from('provider_claim_invites')
         .select('artisan_id')
         .eq('application_id', id)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (existingInviteError) throw existingInviteError;
 
       let artisanId = existingInvite?.artisan_id ?? null;
 
       if (!artisanId) {
-        const { data: existingByPhone } = await supabase
+        const { data: existingByPhone, error: existingProviderError } = await supabase
           .from('artisans')
           .select('id')
           .eq('phone', app.phone)
           .limit(1)
           .maybeSingle();
+        if (existingProviderError) throw existingProviderError;
 
         artisanId = existingByPhone?.id ?? null;
       }
@@ -196,7 +200,7 @@ export async function POST(request: Request) {
         if (insertError || !artisan) throw insertError || new Error('Unable to create draft provider.');
         artisanId = artisan.id;
       } else {
-        const { error } = await supabase
+        const { data: updated, error } = await supabase
           .from('artisans')
           .update({
             first_name: app.first_name,
@@ -210,8 +214,32 @@ export async function POST(request: Request) {
             status: 'draft',
             approval_status: 'awaiting_claim',
           })
-          .eq('id', artisanId);
+          .eq('id', artisanId)
+          .or('is_claimed.is.null,is_claimed.eq.false')
+          .or('status.is.null,status.neq.active')
+          .or('approval_status.is.null,approval_status.not.in.(awaiting_claim,claimed_pending_approval,approved)')
+          .select('id')
+          .maybeSingle();
         if (error) throw error;
+        if (!updated) {
+          // A previous preparation can leave this same draft in place if a later write fails.
+          const { data: draft, error: draftError } = await supabase.from('artisans')
+            .select('id, approval_status, status, is_claimed')
+            .eq('id', artisanId)
+            .single();
+          if (draftError) throw draftError;
+          const { data: latestInvite, error: latestInviteError } = await supabase.from('provider_claim_invites')
+            .select('application_id')
+            .eq('artisan_id', artisanId)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (latestInviteError) throw latestInviteError;
+          if (!draft || draft.is_claimed || draft.status !== 'draft' || draft.approval_status !== 'awaiting_claim'
+            || (latestInvite && latestInvite.application_id !== id)) {
+            return NextResponse.json({ error: 'This number already has a provider profile in progress or live. Review the existing profile before continuing.' }, { status: 409 });
+          }
+        }
       }
 
       const issued = await issueClaimInvite(supabase, artisanId, id);
@@ -237,6 +265,29 @@ export async function POST(request: Request) {
         throw new Error('This provider is already claimed and approved.');
       }
 
+      let applicationId: number | null = null;
+      if (artisan.approval_status === 'awaiting_claim') {
+        const { data: previousInvite, error: previousInviteError } = await supabase
+          .from('provider_claim_invites')
+          .select('application_id')
+          .eq('artisan_id', artisanId)
+          .not('application_id', 'is', null)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (previousInviteError) throw previousInviteError;
+        if (previousInvite?.application_id) {
+          const { data: application, error: applicationError } = await supabase
+            .from('artisan_applications')
+            .select('id')
+            .eq('id', previousInvite.application_id)
+            .eq('status', 'awaiting_claim')
+            .maybeSingle();
+          if (applicationError) throw applicationError;
+          applicationId = application?.id ?? null;
+        }
+      }
+
       const { error: updateError } = await supabase
         .from('artisans')
         .update({
@@ -248,7 +299,7 @@ export async function POST(request: Request) {
         .eq('id', artisanId);
       if (updateError) throw updateError;
 
-      const issued = await issueClaimInvite(supabase, artisanId, null);
+      const issued = await issueClaimInvite(supabase, artisanId, applicationId);
       return NextResponse.json({ ok: true, artisanId, invite: issued.invite, token: issued.token });
     }
 
