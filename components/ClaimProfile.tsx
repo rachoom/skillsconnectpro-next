@@ -72,8 +72,39 @@ function exampleGallery(provider: ExampleProvider) {
   ].filter(Boolean))).slice(0, 5);
 }
 
-export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false }) => {
-  const [token, setToken] = useState('');
+async function resizePhoto(file: File, maxEdge: number, maxBytes?: number) {
+  const url = URL.createObjectURL(file);
+  try {
+    const photo = new window.Image();
+    photo.src = url;
+    await photo.decode();
+    const scale = Math.min(1, maxEdge / Math.max(photo.naturalWidth, photo.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(photo, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.84, 0.7, 0.55, 0.4]) {
+      const jpeg = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (jpeg && (!maxBytes || jpeg.size <= maxBytes)) return new File([jpeg], 'photo.jpg', { type: 'image/jpeg' });
+    }
+    throw new Error();
+  } catch {
+    throw new Error('A photo could not be processed. Try a smaller JPG, PNG or WebP image.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export const ClaimProfile: React.FC<{ preview?: boolean; adminReference?: string }> = ({ preview = false, adminReference }) => {
+  const adminMode = adminReference !== undefined;
+  const [endpoint, setEndpoint] = useState('');
+  const [revision, setRevision] = useState('');
+  const [published, setPublished] = useState(false);
+  const [savedId, setSavedId] = useState<number | null>(null);
   const [provider, setProvider] = useState<ClaimProvider | null>(null);
   const [exampleProvider, setExampleProvider] = useState<ExampleProvider | null>(null);
   const [loading, setLoading] = useState(true);
@@ -93,13 +124,18 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
   const [bio, setBio] = useState('');
   const portfolioInputRef = useRef<HTMLInputElement | null>(null);
   const objectUrls = useRef(new Set<string>());
+  const existingWork = (provider?.portfolio_urls || []).filter(Boolean).slice(0, adminMode ? 10 : 5);
+  const portfolioLimit = adminMode ? Math.min(5, 10 - existingWork.length) : 5;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const value = params.get('claim') || params.get('invite') || '';
-    setToken(value);
+    const destination = adminReference !== undefined
+      ? `/api/provider-admin/profile/${encodeURIComponent(adminReference)}`
+      : value ? `/api/provider-claim/${encodeURIComponent(value)}` : '';
+    setEndpoint(destination);
 
-    if (!value && !preview) {
+    if (!destination && !preview) {
       setError('This invitation is missing a valid claim token.');
       setLoading(false);
       return;
@@ -110,14 +146,19 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
         if (preview) {
           setProvider({ id: 0, first_name: 'Your business', last_name: null, name: null, category: 'Skilled service provider', location: 'East Rand', phone: null, bio: '', image_url: null, portfolio_urls: [] });
         } else {
-        const response = await fetch(`/api/provider-claim/${encodeURIComponent(value)}`, { cache: 'no-store' });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || 'Unable to load this invitation.');
-        const loadedProvider = payload.provider as ClaimProvider;
-        setProvider(loadedProvider);
-        setBio(editableBio(loadedProvider.bio));
-
+          const response = await fetch(destination, { cache: 'no-store' });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload.error || (adminMode ? 'Unable to load this profile.' : 'Unable to load this invitation.'));
+          const loadedProvider = payload.provider as ClaimProvider;
+          setProvider(loadedProvider);
+          setBio(editableBio(loadedProvider.bio));
+          if (adminMode) {
+            setPublished(payload.published === true);
+            setRevision(payload.revision ?? '');
+          }
         }
+
+        if (adminMode) return;
 
         try {
           const directoryResponse = await fetch('/api/providers?id=51', { cache: 'no-store' });
@@ -134,14 +175,14 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
           // The example is helpful but must never block a provider from claiming their own profile.
         }
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : 'Unable to load this invitation.');
+        setError(caught instanceof Error ? caught.message : 'Unable to load this profile.');
       } finally {
         setLoading(false);
       }
     };
 
     void load();
-  }, [preview]);
+  }, [adminMode, adminReference, preview]);
 
   useEffect(() => {
     const urls = objectUrls.current;
@@ -171,28 +212,12 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
       return;
     }
     setPreparingBanner(true);
-    const source = URL.createObjectURL(file);
     try {
-      const photo = new window.Image();
-      photo.src = source;
-      await photo.decode();
-      const scale = Math.min(1, 1600 / Math.max(photo.naturalWidth, photo.naturalHeight));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(photo, 0, 0, canvas.width, canvas.height);
-      const jpeg = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.84));
-      if (!jpeg) throw new Error();
-      setBanner(new File([jpeg], 'business-banner.jpg', { type: 'image/jpeg' }));
+      setBanner(await resizePhoto(file, 1600, adminMode ? 500 * 1024 : undefined));
       setUseDefaultBanner(false);
     } catch {
       setBannerError('This image could not be opened. Try another JPG, PNG or WebP.');
     } finally {
-      URL.revokeObjectURL(source);
       setPreparingBanner(false);
     }
   };
@@ -206,14 +231,14 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
 
   const choosePortfolio = (files: FileList | null) => {
     if (!files) return;
-    const incoming = Array.from(files).slice(0, Math.max(0, 5 - portfolio.length));
+    const incoming = Array.from(files).slice(0, Math.max(0, portfolioLimit - portfolio.length));
     if (!incoming.length) return;
 
-    setPortfolio(current => [...current, ...incoming].slice(0, 5));
+    setPortfolio(current => [...current, ...incoming].slice(0, portfolioLimit));
     setPortfolioPreviews(current => [
       ...current,
       ...incoming.map(file => makePreview(file)),
-    ].slice(0, 5));
+    ].slice(0, portfolioLimit));
   };
 
   const removePortfolio = (index: number) => {
@@ -224,24 +249,28 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
   };
 
   const submit = async () => {
-    if (preview || !agreed || !token) return;
+    if (preview || !agreed || !endpoint) return;
     setSubmitting(true);
     setError('');
     try {
       const form = new FormData();
       form.set('agreed', 'true');
       form.set('bio', bio.trim());
+      if (adminMode) form.set('revision', revision);
       if (banner) form.set('banner', banner);
       else if (useDefaultBanner) form.set('resetBanner', 'true');
-      if (profile) form.set('profile', profile);
-      portfolio.forEach(file => form.append('portfolio', file));
+      if (profile) form.set('profile', adminMode ? await resizePhoto(profile, 1100, 500 * 1024) : profile);
+      for (const file of portfolio) {
+        form.append('portfolio', adminMode ? await resizePhoto(file, 1400, 500 * 1024) : file);
+      }
 
-      const response = await fetch(`/api/provider-claim/${encodeURIComponent(token)}`, {
+      const response = await fetch(endpoint, {
         method: 'POST',
         body: form,
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Unable to submit your confirmation.');
+      if (!response.ok) throw new Error(payload.error || (adminMode ? 'Unable to save this profile.' : 'Unable to submit your confirmation.'));
+      if (adminMode) setSavedId(payload.providerId);
       setSuccess(payload.message || 'Your profile has been confirmed and sent for final approval.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to submit your confirmation.');
@@ -272,10 +301,10 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
       <main className={`${styles.statusPage} flex min-h-screen items-center justify-center bg-[#080808] p-6 text-white`}>
         <div className="max-w-md text-center">
           <AlertCircle className="mx-auto h-14 w-14 text-red-400" />
-          <h1 className="mt-5 text-3xl font-black">Invitation unavailable</h1>
+          <h1 className="mt-5 text-3xl font-black">{adminMode ? 'Profile editor unavailable' : 'Invitation unavailable'}</h1>
           <p className="mt-3 text-sm leading-6 text-zinc-400">{error}</p>
-          <a href="/" className="mt-6 inline-block rounded-xl bg-amber-300 px-5 py-3 text-xs font-black uppercase tracking-wider text-black">
-            Visit SkillsConnect Pro
+          <a href={adminMode ? '/admin-dashboard' : '/'} className="mt-6 inline-block rounded-xl bg-amber-300 px-5 py-3 text-xs font-black uppercase tracking-wider text-black">
+            {adminMode ? 'Back to admin dashboard' : 'Visit SkillsConnect Pro'}
           </a>
         </div>
       </main>
@@ -289,26 +318,27 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/15">
             <ShieldCheck className="h-10 w-10 text-emerald-300" />
           </div>
-          <h1 className="mt-6 text-3xl font-black">Your profile is confirmed.</h1>
+          <h1 className="mt-6 text-3xl font-black">{adminMode ? (published ? 'Profile saved' : 'Profile published') : 'Your profile is confirmed.'}</h1>
           <p className="mt-4 leading-7 text-zinc-300">{success}</p>
-          <p className="mt-3 text-sm leading-6 text-zinc-500">
+          {!adminMode && <p className="mt-3 text-sm leading-6 text-zinc-500">
             SkillsConnect Pro will do the final review before your profile appears to customers.
-          </p>
-          <a href="/" className="mt-7 inline-block rounded-xl bg-amber-300 px-6 py-3 text-xs font-black uppercase tracking-wider text-black">
-            Visit SkillsConnect Pro
+          </p>}
+          <a href={adminMode && savedId ? `/provider/${savedId}` : '/'} className="mt-7 inline-block rounded-xl bg-amber-300 px-6 py-3 text-xs font-black uppercase tracking-wider text-black">
+            {adminMode ? 'View published profile' : 'Visit SkillsConnect Pro'}
           </a>
+          {adminMode && <a href="/admin-dashboard" className="mt-4 block text-sm text-zinc-300 underline">Back to admin dashboard</a>}
         </div>
       </main>
     );
   }
 
   const avatar = profilePreview || provider?.image_url;
-  const existingWork = (provider?.portfolio_urls || []).filter(Boolean).slice(0, 5);
-  const workSlots = Array.from({ length: 5 }, (_, index) => {
-    const uploaded = portfolioPreviews[index];
+  const workSlots = Array.from({ length: adminMode ? Math.max(5, existingWork.length + portfolioPreviews.length) : 5 }, (_, index) => {
+    const uploadIndex = adminMode ? index - existingWork.length : index;
+    const uploaded = portfolioPreviews[uploadIndex];
     const existing = existingWork[index];
     return uploaded
-      ? { type: 'uploaded' as const, url: uploaded, index }
+      ? { type: 'uploaded' as const, url: uploaded, index: uploadIndex }
       : existing
         ? { type: 'existing' as const, url: existing, index }
         : { type: 'empty' as const, url: '', index };
@@ -317,18 +347,21 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
   return (
     <main className={styles.page}>
       <div className={styles.shell}>
-        <nav className={styles.nav}><a href="/" aria-label="Skills Connect Pro home"><img src="/logo-new.svg" alt="Skills Connect Pro" width="180" height="48" /></a><span><ShieldCheck size={15} /> Private invitation</span></nav>
+        <nav className={styles.nav}><a href={adminMode ? '/admin-dashboard' : '/'} aria-label={adminMode ? 'Back to admin dashboard' : 'Skills Connect Pro home'}><img src="/logo-new.svg" alt="Skills Connect Pro" width="180" height="48" /></a><span><ShieldCheck size={15} /> {adminMode ? 'Admin profile editor' : 'Private invitation'}</span></nav>
         {preview && <p className={styles.previewNotice}>Design preview · sample profile. Nothing is saved or submitted.</p>}
-        <header className={styles.hero}>
+        {adminMode ? <header className={styles.hero}>
+          <h1>{displayName}</h1>
+          <p>Add the business logo, banner, service description and photos of completed work.</p>
+        </header> : <header className={styles.hero}>
           <span className={styles.eyebrow}><Sparkles size={16} /> Your skill. Your name. Your next chapter.</span>
           <h1>Good at what you do?<br /><em>Let your profile show it.</em></h1>
           <p>We’ve started your Skills Connect Pro profile. Make it yours and give customers a clear picture of your business, your skills and the work you’re proud of.</p>
           <div className={styles.benefits}><span><Check size={15} /> Free to claim</span><span><ShieldCheck size={15} /> Contact details protected</span><span><Eye size={15} /> Reviewed before publishing</span></div>
           <ol className={styles.steps}><li><b>01</b><span>Make it yours<small>Add your photo or logo</small></span></li><li><b>02</b><span>Show your skill<small>A short intro & your work</small></span></li><li><b>03</b><span>Claim your profile<small>Send it for our review</small></span></li></ol>
-        </header>
+        </header>}
 
         <section className={styles.editor} aria-labelledby="profile-editor-title">
-          <div className={styles.sectionTop}><div><span className={styles.eyebrow}>Your business, in the spotlight</span><h2 id="profile-editor-title">Make a first impression that lasts.</h2><p>Your details are ready below. Add your finishing touches.</p></div><span className={styles.editBadge}><span /> Editable preview</span></div>
+          <div className={styles.sectionTop}><div>{!adminMode && <span className={styles.eyebrow}>Your business, in the spotlight</span>}<h2 id="profile-editor-title">{adminMode ? 'Edit provider profile' : 'Make a first impression that lasts.'}</h2>{!adminMode && <p>Your details are ready below. Add your finishing touches.</p>}</div><span className={styles.editBadge}><span /> Editable preview</span></div>
           <article className={styles.profileCard}>
             <div className={styles.cover}>
               <ProviderBanner url={bannerPreview || (useDefaultBanner ? null : provider?.banner_url)} />
@@ -372,7 +405,7 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
                 <div className={styles.gallery}>
                   {workSlots.map(slot => slot.type === 'empty' ? <button key={`empty-${slot.index}`} type="button" className={styles.uploadSlot} onClick={() => portfolioInputRef.current?.click()} aria-label={`Add work photo ${slot.index + 1}`}><Plus size={22} /><span>Add photo</span></button> : <div key={`${slot.type}-${slot.index}`} className={styles.workPhoto}><img src={slot.url} alt={`Your completed work ${slot.index + 1}`} />{slot.type === 'uploaded' ? <button type="button" onClick={() => removePortfolio(slot.index)} aria-label={`Remove work photo ${slot.index + 1}`}><X size={16} /></button> : <span>On your profile</span>}</div>)}
                 </div>
-                {portfolio.length < 5 && <button type="button" className={styles.uploadButton} onClick={() => portfolioInputRef.current?.click()}><Upload size={17} /> Add your work photos</button>}
+                {portfolio.length < portfolioLimit && <button type="button" className={styles.uploadButton} onClick={() => portfolioInputRef.current?.click()}><Upload size={17} /> Add work photos</button>}
                 <p className={styles.optional}>Photos are optional. Your own, clear photos help customers understand what you can do.</p>
               </section>
               <aside className={styles.privacy}><ShieldCheck size={22} /><div><strong>Your number stays private.</strong><p>Your phone and WhatsApp number are not displayed openly in the public directory.</p></div></aside>
@@ -463,9 +496,9 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
           <div className="flex items-start gap-3">
             <ShieldCheck className="mt-1 h-5 w-5 shrink-0 text-emerald-300" />
             <div>
-              <h3 className="text-xl font-black">Ready to make it yours?</h3>
+              <h3 className="text-xl font-black">{adminMode ? (published ? 'Save profile changes' : 'Approve this provider') : 'Ready to make it yours?'}</h3>
               <p className="mt-2 text-sm leading-6 text-zinc-500">
-                Claim your profile today. We’ll review your details before your profile appears to customers. Nothing is published immediately.
+                {adminMode ? 'Confirm you have the business’s permission to publish these details and photos.' : 'Claim your profile today. We’ll review your details before your profile appears to customers. Nothing is published immediately.'}
               </p>
             </div>
           </div>
@@ -482,10 +515,10 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
                 {agreed ? <CheckCircle className="h-4 w-4" /> : null}
               </div>
               <div>
-                <div className="font-bold">Yes, this profile represents me or my business.</div>
-                <p className="mt-2 text-xs leading-6 text-zinc-400">
+                <div className="font-bold">{adminMode ? 'I have permission to publish this profile.' : 'Yes, this profile represents me or my business.'}</div>
+                {!adminMode && <p className="mt-2 text-xs leading-6 text-zinc-400">
                   I confirm that the information shown is mine or that I am authorised to represent this business. I consent to SkillsConnect Pro storing and displaying my business information after administrator approval, and I agree to the SkillsConnect Pro Terms of Service and Privacy Policy.
-                </p>
+                </p>}
               </div>
             </div>
           </button>
@@ -498,12 +531,12 @@ export const ClaimProfile: React.FC<{ preview?: boolean }> = ({ preview = false 
             disabled={preview || !agreed || submitting || preparingBanner}
             data-claim-submit className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-5 text-sm font-black text-black shadow-[0_12px_30px_rgba(245,197,24,.18)] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {submitting ? <><Loader2 className="h-4 w-4 animate-spin" /> Submitting…</> : <>Claim my free profile <ArrowUpRight size={18} /></>}
+            {submitting ? <><Loader2 className="h-4 w-4 animate-spin" /> {adminMode ? 'Saving…' : 'Submitting…'}</> : <>{adminMode ? (published ? 'Save profile' : 'Save & publish profile') : 'Claim my free profile'} <ArrowUpRight size={18} /></>}
           </button>
 
-          <p className="mt-4 text-center text-[11px] leading-5 text-zinc-400">
+          {!adminMode && <p className="mt-4 text-center text-[11px] leading-5 text-zinc-400">
             Free to claim. Photos are optional. Your profile is reviewed before it goes live.
-          </p>
+          </p>}
         </section>
         <footer className={styles.footer}><a href="/terms">Terms of Service</a><span>·</span><a href="/privacy-policy">Privacy Policy</a></footer>
       </div>

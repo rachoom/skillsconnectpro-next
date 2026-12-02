@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { CustomerOutcomesPanel } from './CustomerOutcomesPanel';
 import { CheckCircle2, ChevronDown, FileText, Search, Send, UserCheck, UserX } from 'lucide-react';
 
@@ -70,6 +71,15 @@ function providerName(provider: Provider) {
   const explicit = (provider.name || '').trim();
   const combined = `${provider.first_name || ''} ${provider.last_name || ''}`.trim();
   return explicit || combined || `Provider #${provider.id}`;
+}
+
+function ProfileEditorLink({ reference, published = false }: { reference: string | number; published?: boolean }) {
+  return (
+    <Link href={`/admin-dashboard/profile/${reference}`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-300/35 bg-amber-300/10 px-4 py-3 text-center text-sm font-bold text-amber-200 hover:bg-amber-300/20">
+      <UserCheck aria-hidden="true" className="h-4 w-4 shrink-0" />
+      {published ? 'Edit profile' : 'Approve & edit profile'}
+    </Link>
+  );
 }
 
 function whatsappNumber(phone: string) {
@@ -381,7 +391,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
         <section className="mb-14">
           <div className="mb-5">
             <h2 className="text-2xl font-black">1. New Applications</h2>
-            <p className="mt-1 text-sm text-zinc-400">Review each submission before preparing a consent invite.</p>
+            <p className="mt-1 text-sm text-zinc-400">Review the submission, then complete onboarding or invite the provider to confirm their details.</p>
           </div>
           {loading ? <div className="rounded-2xl bg-zinc-900 p-8 text-zinc-500">Loading…</div> : applications.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-white/10 bg-zinc-900/40 p-8 text-sm text-zinc-500">No new applications waiting.</div>
@@ -417,6 +427,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
                           </div>
                         </div>
                       )}
+                        <ProfileEditorLink reference={`application-${app.id}`} />
                     </ApplicationReview>
                   </div>
                 );
@@ -447,6 +458,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
                       {invite?.sent_at ? `Invite last prepared ${new Date(invite.sent_at).toLocaleString()}` : 'No invite has been prepared yet.'}
                     </p>
                     {app ? <ApplicationReview app={app} /> : null}
+                    <div className="mt-4"><ProfileEditorLink reference={provider.id} /></div>
                     <button
                       onClick={() => void sendProviderConsent(provider)}
                       disabled={processing !== null}
@@ -479,6 +491,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
                       <p className="mt-2 text-sm text-zinc-400">{provider.category || 'Local professional'} · {provider.location || 'Local area'} · {provider.phone || 'No phone'}</p>
                     </div>
                     <div className="flex min-w-48 flex-col gap-2">
+                      <ProfileEditorLink reference={provider.id} />
                       <button onClick={() => void finalApprove(provider)} disabled={processing !== null} className="flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-xs font-black uppercase tracking-wider disabled:opacity-50">
                         <UserCheck className="h-4 w-4" /> Approve & publish
                       </button>
@@ -496,7 +509,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
             <Search className="mt-1 h-5 w-5 text-amber-300" />
             <div className="flex-1">
               <h2 className="text-2xl font-black">Find a Specific Provider</h2>
-              <p className="mt-1 text-sm text-zinc-500">Search by provider/business name, trade, phone number or location, then send that person a consent/claim invitation.</p>
+              <p className="mt-1 text-sm text-zinc-500">Search by business name, trade, phone or area to manage a provider profile.</p>
               <input
                 value={search}
                 onChange={event => setSearch(event.target.value)}
@@ -509,7 +522,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
           {search.trim() ? (
             <div className="mt-5 space-y-2">
               {filteredProviders.length === 0 ? <p className="py-4 text-sm text-zinc-600">No matching providers found.</p> : filteredProviders.map(provider => {
-                const fullyApproved = provider.is_claimed && provider.approval_status === 'approved';
+                const fullyApproved = provider.approval_status === 'approved' && provider.status === 'active';
+                const canEdit = fullyApproved || (provider.status === 'draft' && ['awaiting_claim', 'claimed_pending_approval', 'pending'].includes(provider.approval_status || 'pending'));
                 return (
                   <div key={provider.id} className="flex flex-col gap-3 rounded-xl border border-white/5 bg-black/30 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -517,13 +531,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
                       <div className="mt-1 text-xs text-zinc-500">{provider.category || 'Local professional'} · {provider.phone || 'No phone'} · {provider.location || 'No location'}</div>
                       <div className="mt-2 text-[9px] font-black uppercase tracking-wider text-zinc-600">{provider.approval_status || 'No approval status'} · {provider.is_claimed ? 'Claimed' : 'Unclaimed'}</div>
                     </div>
-                    <button
+                    <div className="flex flex-col gap-2 sm:items-end">
+                    {canEdit && <ProfileEditorLink reference={provider.id} published={fullyApproved} />}
+                    {!fullyApproved && <button
                       onClick={() => void sendProviderConsent(provider)}
-                      disabled={fullyApproved || processing !== null || !provider.phone}
+                      disabled={processing !== null || !provider.phone}
                       className="rounded-lg border border-teal-400/25 px-4 py-2.5 text-[10px] font-black uppercase tracking-wider text-teal-300 disabled:cursor-not-allowed disabled:opacity-35"
                     >
-                      {fullyApproved ? 'Already approved' : 'Send claim invite'}
-                    </button>
+                      Send claim invite
+                    </button>}
+                    </div>
                   </div>
                 );
               })}
