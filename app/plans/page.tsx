@@ -105,7 +105,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
     priority: true,
   });
 
-  return <main className="min-h-screen overflow-hidden bg-[#061008] text-[#f8f3e5]">
+  return <main className={`min-h-screen overflow-hidden bg-[#061008] text-[#f8f3e5] ${audience === 'homeowners' ? styles.homeownerPage : ''}`}>
     <nav className="relative z-30 border-b border-white/10 bg-[#061008]/88 px-4 py-3.5 backdrop-blur-xl md:px-8"><div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
       <Link href="/" aria-label="Skills Connect Pro home"><Image src="/logo-new.svg" alt="Skills Connect Pro" width={188} height={50} priority /></Link>
       <span className="text-xs font-black uppercase tracking-[0.2em] text-white/55">Plans</span>
@@ -157,28 +157,28 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
     </section>
 
     {audience === 'homeowners' && (
-    <section id="homeowners" className="relative scroll-mt-5 px-4 py-14 md:px-8 md:py-20"><div className="pointer-events-none absolute left-1/2 top-16 h-80 w-[min(90vw,68rem)] -translate-x-1/2 rounded-full bg-[#f9ca32]/[.08] blur-3xl" /><div className="relative mx-auto max-w-7xl">
+    <section id="homeowners" className={`${styles.homeownerPlans} relative scroll-mt-5 px-4 py-10 md:px-8 md:py-20`}><div className="pointer-events-none absolute left-1/2 top-16 h-80 w-[min(90vw,68rem)] -translate-x-1/2 rounded-full bg-[#f9ca32]/[.08] blur-3xl" /><div className="relative mx-auto max-w-7xl">
       <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end"><div className="max-w-3xl"><div className="flex items-center gap-2 text-[#ffe17a]"><FolderKanban size={19} /><span className="text-xs font-black uppercase tracking-[0.16em]">Homeowner plans</span></div><h2 className="mt-3 text-3xl font-black tracking-[-.035em] text-[#fff8e8] md:text-5xl">Choose your project plan.</h2><p className="mt-4 max-w-2xl text-sm leading-7 text-white/68 md:text-base">Free, 30-day and 90-day options for different levels of project support.</p></div><div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[.045] px-4 py-3 text-sm text-white/70 backdrop-blur-xl"><ShieldCheck className="shrink-0 text-[#ffe17a]" size={20} /><span>Once-off homeowner passes. No surprise recurring subscription.</span></div></div>
 
       <div className="mt-9 grid gap-4 lg:grid-cols-3">{customerPlans.map((plan) => {
         const Icon = plan.visual.icon;
         const theme = customerTheme(plan.code);
         const background = customerPlanBackgrounds[plan.code] ?? customerPlanBackgrounds.basic_30;
-        return <article key={plan.name} className={`group relative isolate overflow-hidden rounded-[2rem] border p-2 shadow-2xl transition duration-300 hover:-translate-y-1 ${theme.card}`}>
+        return <article key={plan.name} className={`${styles.homeownerCard} group relative isolate overflow-hidden rounded-[2rem] border p-2 shadow-2xl transition duration-300 hover:-translate-y-1 ${theme.card}`}>
           <Image src={background} alt="" fill className="-z-30 object-cover opacity-90 transition duration-700 group-hover:scale-105" sizes="(min-width:1024px) 33vw, 100vw" />
           <div className="-z-20 absolute inset-0 bg-[linear-gradient(180deg,rgba(3,8,6,.20),rgba(3,8,6,.80)_48%,rgba(2,6,4,.95))]" />
           <div className="-z-10 absolute inset-0 bg-[radial-gradient(circle_at_72%_8%,rgba(255,213,95,.30),transparent_14rem)]" />
           {plan.featured && <span className="absolute left-6 top-4 z-20 rounded-full border border-[#ffe17a]/45 bg-[#120e05]/75 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.15em] text-[#ffe17a] backdrop-blur-xl">Best value</span>}
-          <div className="relative flex min-h-[190px] flex-col justify-end overflow-hidden rounded-[1.55rem] border border-white/15 bg-black/15 p-5 backdrop-blur-[2px]">
+          <div className={`${styles.cardImage} relative flex min-h-[190px] flex-col justify-end overflow-hidden rounded-[1.55rem] border border-white/15 bg-black/15 p-5 backdrop-blur-[2px]`}>
             <div className="absolute -right-10 -top-12 size-40 rounded-full bg-[#ffd75f]/20 blur-3xl" />
             <div className="relative flex items-end justify-between gap-4">
               <div><p className="text-[10px] font-black uppercase tracking-[.18em] text-[#ffe17a]">{plan.visual.eyebrow}</p><p className="mt-2 max-w-[15rem] text-lg font-black leading-tight text-white">{plan.visual.outcome}</p></div>
               <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-[#ffe17a]/45 bg-[#080703]/55 text-[#ffd75f] shadow-[0_0_28px_rgba(255,215,95,.17)] backdrop-blur-xl"><Icon size={22} /></span>
             </div>
           </div>
-          <div className="relative mt-2 rounded-[1.55rem] border border-white/12 bg-black/42 px-4 pb-4 pt-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-2xl">
+          <div className={`${styles.planDetails} relative mt-2 rounded-[1.55rem] border border-white/12 bg-black/42 px-4 pb-4 pt-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-2xl`}>
             <p className={`text-[11px] font-black uppercase tracking-[.16em] ${theme.price}`}>{plan.name === 'Home Project Pass' ? 'Complete workspace' : 'Project workspace'}</p>
-            <div className="mt-2 flex items-end justify-between gap-3"><h3 className="text-3xl font-black tracking-[-.035em] text-white">{plan.name}</h3><p className={`shrink-0 text-2xl font-black ${theme.price}`}>{plan.price}<span className="ml-1 text-xs font-bold text-white/65">{plan.period}</span></p></div>
+            <div className={`${styles.planTitle} mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1`}><h3 className="text-3xl font-black tracking-[-.035em] text-white">{plan.name}</h3><p className={`text-2xl font-black ${theme.price}`}>{plan.price} <span className="text-xs font-bold text-white/65">{plan.period}</span></p></div>
             <p className="mt-4 min-h-12 text-sm leading-6 text-white/70">{plan.description}</p>
             <ul className="mt-5 space-y-2.5 text-sm leading-5 text-white/90">{plan.features.map((feature) => <li key={feature} className="flex gap-2.5"><Check className={`mt-0.5 shrink-0 ${theme.check}`} size={16} />{feature}</li>)}</ul>
             <Link href={plan.code === 'free' ? '/assistant' : `/customer-checkout?plan=${plan.code}`} className={`mt-6 flex items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-black transition ${theme.button}`}>{plan.code === 'free' ? plan.button : `${plan.button} · ${plan.price}`}<ArrowRight size={17} /></Link>
@@ -186,7 +186,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
         </article>;
       })}</div>
 
-      <div className="mt-10 overflow-x-auto rounded-[2rem] border border-white/15 bg-[#101811]/70 shadow-xl shadow-black/20 backdrop-blur-2xl"><table className="min-w-[720px] w-full text-left text-sm"><caption className="caption-top px-6 pb-4 pt-6 text-left text-xl font-black text-[#fff8e8]">Compare project-plan access</caption><thead className="border-y border-white/10 text-xs uppercase tracking-[0.12em] text-white/55"><tr><th className="px-6 py-4">Feature</th><th className="px-4 py-4 text-[#66efa8]">Free</th><th className="px-4 py-4 text-[#7bc0ff]">Basic</th><th className="px-4 py-4 text-[#ffe17a]">Home Project Pass</th></tr></thead><tbody>{comparisonRows.map(([feature, free, basic, pass]) => <tr key={feature} className="border-b border-white/10 last:border-0"><th scope="row" className="px-6 py-3.5 font-bold text-white">{feature}</th><td className="px-4 py-3.5 text-white/62">{free}</td><td className="px-4 py-3.5 text-white/62">{basic}</td><td className="px-4 py-3.5 font-bold text-[#ffe698]">{pass}</td></tr>)}</tbody></table></div>
+      <div className={`${styles.comparison} mt-10 overflow-x-auto rounded-[2rem] border border-white/15 bg-[#101811]/70 shadow-xl shadow-black/20 backdrop-blur-2xl`}><table className="w-full text-left text-sm"><caption className="caption-top px-6 pb-4 pt-6 text-left text-xl font-black text-[#fff8e8]">Compare project-plan access</caption><thead className="border-y border-white/10 text-xs uppercase tracking-[0.12em] text-white/55"><tr><th scope="col" className="px-6 py-4">Feature</th><th scope="col" className="px-4 py-4 text-[#66efa8]">Free</th><th scope="col" className="px-4 py-4 text-[#7bc0ff]">Basic</th><th scope="col" className="px-4 py-4 text-[#ffe17a]">Home Project Pass</th></tr></thead><tbody>{comparisonRows.map(([feature, free, basic, pass]) => <tr key={feature} className="border-b border-white/10 last:border-0"><th scope="row" className="px-6 py-3.5 font-bold text-white">{feature}</th><td className="px-4 py-3.5 text-white/62">{free}</td><td className="px-4 py-3.5 text-white/62">{basic}</td><td className="px-4 py-3.5 font-bold text-[#ffe698]">{pass}</td></tr>)}</tbody></table></div>
       <p className="mt-5 text-xs leading-5 text-white/45">Project plans provide private planning and workspace access. A provider may still need to inspect the site before confirming work, price or construction detail.</p>
     </div></section>
     )}

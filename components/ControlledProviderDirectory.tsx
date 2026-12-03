@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Filter,
   Loader2,
   MapPin,
@@ -20,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { ProviderBanner } from './ProviderBanner';
+import { ThemeModeToggle } from './ThemeModeToggle';
 import styles from './ControlledProviderDirectory.module.css';
 
 type Provider = {
@@ -88,8 +90,15 @@ export const ControlledProviderDirectory = () => {
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(18);
   const resultsStart = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const profileDialog = useRef<HTMLDialogElement>(null);
   const searchText = search.trim();
   const filtered = Boolean(searchText || category !== 'All services');
+
+  useEffect(() => {
+    const dialog = profileDialog.current;
+    if (selected && dialog && !dialog.open) dialog.showModal();
+  }, [selected]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -154,7 +163,7 @@ export const ControlledProviderDirectory = () => {
   }
 
   function exploreMoreProviders() {
-    setSelected(null);
+    profileDialog.current?.close();
     setSearch('');
     setCategory('All services');
     setPage(1);
@@ -185,29 +194,42 @@ export const ControlledProviderDirectory = () => {
   }
 
   const selectedGallery = selected ? providerGallery(selected) : [];
+  const resultsLabel = total === 1 ? '1 provider' : `${total} providers`;
 
   return (
     <main className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <Link href="/" className={styles.backLink}><ArrowLeft size={18} /> Home</Link>
-          <Link href="/get-help" className={styles.headerCta}>Let us find providers</Link>
+          <div className={styles.headerActions}>
+            <Link href="/get-help" className={styles.headerCta}>Describe your job <ArrowRight size={15} aria-hidden="true" /></Link>
+            <ThemeModeToggle inline />
+          </div>
         </div>
       </header>
 
       <section className={styles.intro}>
         <h1>Find a local provider</h1>
+        <p>Search by business name, service or area. View profiles and invite providers to your job.</p>
       </section>
 
-      <section className={styles.searchPanel}>
-        <label>
-          <span>Search providers</span>
-          <div className={styles.searchField}><Search size={18} /><input value={search} maxLength={300} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Name, trade or area" /></div>
-        </label>
-        <label>
-          <span>Service</span>
-          <div className={styles.searchField}><Filter size={18} /><select value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}><option>All services</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></div>
-        </label>
+      <section className={styles.searchPanel} aria-label="Provider filters">
+        <div className={styles.filterGroup}>
+          <label htmlFor="directory-search">Search providers</label>
+          <div className={styles.searchField}>
+            <Search size={18} aria-hidden="true" />
+            <input id="directory-search" ref={searchInput} type="search" autoComplete="off" value={search} maxLength={300} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Name, trade or area" />
+            {search && <button type="button" className={styles.clearSearch} aria-label="Clear search" onClick={() => { setSearch(''); setPage(1); searchInput.current?.focus(); }}><X size={17} aria-hidden="true" /></button>}
+          </div>
+        </div>
+        <div className={styles.filterGroup}>
+          <label htmlFor="directory-service">Service</label>
+          <div className={styles.searchField}>
+            <Filter size={17} aria-hidden="true" />
+            <select id="directory-service" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}><option>All services</option>{categories.map((item) => <option key={item}>{item}</option>)}</select>
+            <ChevronDown className={styles.filterChevron} size={16} aria-hidden="true" />
+          </div>
+        </div>
       </section>
 
       <div ref={resultsStart} tabIndex={-1} className={styles.resultsStart} aria-label="Directory results" />
@@ -226,14 +248,13 @@ export const ControlledProviderDirectory = () => {
         <section className={styles.resultsSection}>
           <div className={styles.resultsHeading}>
             <div>
-              <span>Local provider profiles</span>
-              <h2 aria-live="polite">{total} available to explore</h2>
+              <h2 aria-live="polite">{filtered ? `${resultsLabel} found` : resultsLabel}</h2>
             </div>
           </div>
 
           {providers.length === 0 ? (
             <div className={styles.empty}>
-              <UserRound size={34} />
+              <UserRound size={28} aria-hidden="true" />
               <h3>{filtered ? 'No matching profiles' : 'No profiles available yet'}</h3>
               <p>{filtered ? 'Try another trade, name or area.' : 'Tell us what you need and we’ll help you find a provider.'}</p>
               <div className={styles.recoveryActions}>
@@ -254,7 +275,7 @@ export const ControlledProviderDirectory = () => {
                   <article key={provider.id} className={styles.card}>
                     <button type="button" className={styles.imageButton} onClick={() => setSelected(provider)} aria-label={`View ${name} profile`}>
                       {provider.image_url ? (
-                        <Image src={provider.image_url} alt={name} fill sizes="(max-width: 700px) 100vw, 33vw" />
+                          <Image src={provider.image_url} alt="" fill sizes="(max-width: 700px) 100vw, 33vw" />
                       ) : (
                         <div className={styles.imageFallback}><Wrench size={34} /></div>
                       )}
@@ -294,9 +315,8 @@ export const ControlledProviderDirectory = () => {
       )}
 
       {selected && (
-        <div className={styles.modalBackdrop} role="presentation" onClick={() => setSelected(null)}>
-          <section className={styles.modal} role="dialog" aria-modal="true" aria-label={`${displayName(selected)} profile`} onClick={(event) => event.stopPropagation()}>
-            <button type="button" className={styles.closeButton} onClick={() => setSelected(null)} aria-label="Close profile"><X size={22} /></button>
+          <dialog ref={profileDialog} className={styles.modal} aria-labelledby="directory-profile-title" onClose={() => setSelected(null)} onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+            <button type="button" className={styles.closeButton} onClick={() => profileDialog.current?.close()} aria-label="Close profile" autoFocus><X size={22} /></button>
             <ProviderBanner url={selected.banner_url} />
             <div className={styles.modalBody}>
               <div className={styles.identityPanel}>
@@ -304,7 +324,7 @@ export const ControlledProviderDirectory = () => {
               <div className={styles.modalTitleRow}>
                 <div>
                   <span>{selected.category || 'Home services'}</span>
-                  <h2>{displayName(selected)}</h2>
+                  <h2 id="directory-profile-title">{displayName(selected)}</h2>
                 </div>
                 {selected.verified && <ShieldCheck size={27} />}
               </div>
@@ -359,8 +379,7 @@ export const ControlledProviderDirectory = () => {
                 <button type="button" onClick={exploreMoreProviders}>Explore more providers <Search size={17} /></button>
               </section>
             </div>
-          </section>
-        </div>
+          </dialog>
       )}
     </main>
   );

@@ -6,44 +6,23 @@ import { ArrowRight, BriefcaseBusiness, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import styles from './AppIntro.module.css';
 
-const SESSION_KEY = 'scp:intro-seen:v1';
+type AppIntroProps = { onClose: () => void };
 
-type AppIntroProps = { onReveal?: () => void };
-
-export function AppIntro({ onReveal }: AppIntroProps) {
-  const [visible, setVisible] = useState(true);
+export function AppIntro({ onClose }: AppIntroProps) {
   const [exiting, setExiting] = useState(false);
   const [staticMode, setStaticMode] = useState(false);
   const autoTimer = useRef<number | null>(null);
   const exitTimer = useRef<number | null>(null);
-
-  const remember = () => {
-    try {
-      window.sessionStorage.setItem(SESSION_KEY, '1');
-    } catch {
-      // Storage can be unavailable in hardened/private browser modes.
-    }
-  };
+  const intro = useRef<HTMLDialogElement>(null);
 
   const dismiss = () => {
     if (exiting) return;
-    remember();
-    onReveal?.();
     setExiting(true);
     if (autoTimer.current) window.clearTimeout(autoTimer.current);
-    exitTimer.current = window.setTimeout(() => setVisible(false), 620);
+    exitTimer.current = window.setTimeout(() => { intro.current?.close(); onClose(); }, 620);
   };
 
   useEffect(() => {
-    try {
-      if (window.sessionStorage.getItem(SESSION_KEY) === '1') {
-        setVisible(false);
-        return;
-      }
-    } catch {
-      // Continue with the intro when session storage is unavailable.
-    }
-
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const connection = navigator as Navigator & { connection?: { saveData?: boolean } };
     const shouldStayStatic = reducedMotion || Boolean(connection.connection?.saveData);
@@ -52,12 +31,12 @@ export function AppIntro({ onReveal }: AppIntroProps) {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    if (shouldStayStatic) {
-      autoTimer.current = window.setTimeout(dismiss, 3000);
-    }
+    const dialog = intro.current;
+    if (dialog && !dialog.open) dialog.showModal();
 
     return () => {
       document.body.style.overflow = previousOverflow;
+      dialog?.close();
       if (autoTimer.current) window.clearTimeout(autoTimer.current);
       if (exitTimer.current) window.clearTimeout(exitTimer.current);
     };
@@ -65,22 +44,18 @@ export function AppIntro({ onReveal }: AppIntroProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!visible) document.body.style.overflow = '';
-  }, [visible]);
-
-  if (!visible) return null;
-
   return (
-    <section
+    <dialog
+      ref={intro}
       className={styles.intro}
       data-exiting={exiting ? 'true' : 'false'}
       aria-label="Welcome to Skills Connect Pro"
+      onCancel={(event) => { event.preventDefault(); dismiss(); }}
     >
       <div className={styles.goldLine} aria-hidden="true" />
 
-      <button type="button" className={styles.skip} onClick={dismiss} aria-label="Skip introduction">
-        Skip <X size={15} aria-hidden="true" />
+      <button type="button" className={styles.skip} onClick={dismiss} aria-label="Close introduction" autoFocus>
+        Close <X size={15} aria-hidden="true" />
       </button>
 
       <div className={styles.copy}>
@@ -104,7 +79,7 @@ export function AppIntro({ onReveal }: AppIntroProps) {
           <button type="button" className={styles.primary} onClick={dismiss}>
             Get connected <ArrowRight size={19} aria-hidden="true" />
           </button>
-          <Link href="/join" className={styles.provider} onClick={remember}>
+          <Link href="/join" className={styles.provider}>
             <BriefcaseBusiness size={17} aria-hidden="true" />
             Join as provider
           </Link>
@@ -132,14 +107,13 @@ export function AppIntro({ onReveal }: AppIntroProps) {
             autoPlay
             muted
             playsInline
-            preload="auto"
+            preload="metadata"
             aria-hidden="true"
             onEnded={() => {
               autoTimer.current = window.setTimeout(dismiss, 1350);
             }}
             onError={() => {
               setStaticMode(true);
-              autoTimer.current = window.setTimeout(dismiss, 3000);
             }}
           />
         )}
@@ -149,6 +123,6 @@ export function AppIntro({ onReveal }: AppIntroProps) {
       <div className={styles.progress} aria-hidden="true">
         <span />
       </div>
-    </section>
+    </dialog>
   );
 }

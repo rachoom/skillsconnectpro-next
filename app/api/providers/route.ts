@@ -5,7 +5,7 @@ import { supabase } from '@/services/supabase';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const columns = 'id, first_name, last_name, category, location, image_url, banner_url, verified, status, bio, marketplace_rating, marketplace_review_count, portfolio_urls, proof_of_work';
+const columns = 'id, name, first_name, last_name, category, location, image_url, banner_url, verified, status, bio, marketplace_rating, marketplace_review_count, portfolio_urls, proof_of_work';
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;

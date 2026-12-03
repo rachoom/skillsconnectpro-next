@@ -13,3 +13,36 @@
 .page :is(a,button,input):focus-visible { outline:3px solid #ffda69; outline-offset:4px; }
 @media(max-width:480px) { .page { padding-inline:14px; }.header { padding:10px 12px; }.header img { width:150px; }.home { padding-inline:10px; }.content h1 { font-size:28px; line-height:1.2; }.content section { padding:24px 20px; }.content [class*='grid-cols-[1fr_auto]'] { grid-template-columns:1fr; }.label { font-size:12px; } }
 @media(prefers-reduced-motion:reduce) { .page * { transition:none!important; } }
+.actions { display: flex; gap: .5rem; align-items: center; }
+.brand { min-width: 0; display: inline-flex; align-items: center; }
+:global(html[data-scp-theme='light']) .page { background: var(--customer-canvas); color: var(--customer-ink); }
+:global(html[data-scp-theme='light']) .header { background: var(--customer-paper); border-color: var(--customer-line); }
+:global(html[data-scp-theme='light']) .brand { background: #15221d; border-radius: .7rem; padding: .25rem .55rem; }
+:global(html[data-scp-theme='light']) :is(.label,.home) { color: var(--customer-focus); }
+:global(html[data-scp-theme='light']) .home { border-color: var(--customer-field-line); }
+:global(html[data-scp-theme='light']) .content section {
+  background: var(--customer-paper);
+  border-color: var(--customer-line);
+  color: var(--customer-ink);
+  box-shadow: var(--customer-elevation);
+}
+:global(html[data-scp-theme='light']) .content :is(h1,h2,p[class*='text-white']):not([role='alert']) { color: var(--customer-ink); }
+:global(html[data-scp-theme='light']) .content p[class*='text-white/'] { color: var(--customer-muted); }
+:global(html[data-scp-theme='light']) .content [class*='text-[#ffe17a]'] { color: var(--customer-gold-ink); }
+:global(html[data-scp-theme='light']) .content :global([data-transaction-panel]) { background: var(--customer-soft); border-color: var(--customer-line); color: var(--customer-ink); }
+:global(html[data-scp-theme='light']) .content :global([data-transaction-panel='secure']) { background: #e5efe9; }
+:global(html[data-scp-theme='light']) .content :global([data-transaction-panel='secure']) svg { color: var(--customer-focus); }
+:global(html[data-scp-theme='light']) .content :global([data-transaction-secondary]) { color: var(--customer-ink); border-color: var(--customer-field-line); }
+:global(html[data-scp-theme='light']) .content :global([data-transaction-status='error']) { background: #f8e7e2; color: #9d342f; border-color: #e2b8ac; }
+:global(html[data-scp-theme='light']) .content :global([data-transaction-status='success']) { background: #e5efe9; color: #1d684f; border-color: #b6d6c6; }
+:global(html[data-scp-theme='light']) .content :global([data-transaction-status='pending']) { background: #f8edd5; color: #725010; border-color: #dec799; }
+:global(html[data-scp-theme='light']) .content :global([data-customer-payment-action]) { background: var(--customer-gold); border-color: transparent; box-shadow: none; }
+
+@media (max-width: 400px) {
+  .header { gap: .6rem; }
+  .header img { width: 124px; }
+  .home span { display: none; }
+  .home { width: 44px; justify-content: center; }
+  .content section { padding-inline: 1rem; }
+  .content :global([data-transaction-panel='summary']) { grid-template-columns: minmax(0, 1fr) auto; gap: .65rem; padding: .8rem; }
+}

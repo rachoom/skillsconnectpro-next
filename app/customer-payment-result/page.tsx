@@ -107,7 +107,7 @@ export default async function CustomerPaymentResultPage({
   return (
     <CustomerTransactionShell label="Your payment status">
       <section className="mx-auto max-w-xl rounded-[2rem] border border-white/12 bg-white/[.045] p-7 text-center shadow-2xl shadow-black/30 backdrop-blur-xl md:p-10">
-        <Icon className={cancelled || failed ? 'mx-auto text-[#ff8c7f]' : complete ? 'mx-auto text-[#65f3a7]' : 'mx-auto text-[#ffe17a]'} size={48} />
+        <Icon data-transaction-status={!payment || cancelled || failed ? 'error' : complete ? 'success' : 'pending'} className={cancelled || failed ? 'mx-auto text-[#ff8c7f]' : complete ? 'mx-auto text-[#65f3a7]' : 'mx-auto text-[#ffe17a]'} size={48} />
         <h1 className="mt-5 text-3xl font-black text-white">{title}</h1>
         <p className="mt-4 text-sm leading-7 text-white/65">
           {!payment
@@ -128,7 +128,7 @@ export default async function CustomerPaymentResultPage({
         </p>
 
         {guestPaid && !user && (
-          <div className="mt-6 rounded-2xl border border-[#ffd75f]/25 bg-[#ffd75f]/[.07] p-5 text-left">
+          <div data-transaction-panel="details" className="mt-6 rounded-2xl border border-[#ffd75f]/25 bg-[#ffd75f]/[.07] p-5 text-left">
             <div className="flex gap-3">
               <LockKeyhole className="mt-0.5 shrink-0 text-[#ffe17a]" size={20} />
               <div>
@@ -147,11 +147,11 @@ export default async function CustomerPaymentResultPage({
         )}
 
         <div className="mt-7 grid gap-3 sm:grid-cols-2">
-          <Link href="/plans?audience=homeowners" className="rounded-xl border border-white/15 px-4 py-3.5 text-sm font-black text-white">Back to plans</Link>
+          <Link href="/plans?audience=homeowners" data-transaction-secondary className="rounded-xl border border-white/15 px-4 py-3.5 text-sm font-black text-white">Back to plans</Link>
           {owned ? (
             <Link href="/my-projects" className="rounded-xl bg-[#ffd75f] px-4 py-3.5 text-sm font-black text-[#211800]">Open My Projects</Link>
           ) : (
-            <Link href="/" className="rounded-xl border border-white/15 px-4 py-3.5 text-sm font-black text-white">Home</Link>
+            <Link href="/" data-transaction-secondary className="rounded-xl border border-white/15 px-4 py-3.5 text-sm font-black text-white">Home</Link>
           )}
         </div>
       </section>

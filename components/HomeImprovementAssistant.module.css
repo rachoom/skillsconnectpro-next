@@ -378,3 +378,9 @@
 .page .actionButton small { font-size:13px; line-height:1.6; }
 .page :is(button,a,input,textarea):focus-visible { outline:3px solid #edcb67; outline-offset:4px; }
 @media(max-width:480px) { .page .assistantCard { padding:16px; border-radius:22px; }.page .intro > p { font-size:16px; }.page .actionButton { min-height:146px; }.page textarea { font-size:16px; } }
+:global(html[data-scp-theme='light']) .page { background: var(--customer-canvas); }
+:global(html[data-scp-theme='light']) .page .assistantCard { border-color: var(--customer-line); box-shadow: var(--customer-elevation); }
+:global(html[data-scp-theme='light']) .page :is(.actionIcon,.assistantMark) { background: #e5efe9; color: var(--customer-focus); border-color: #b4cdbf; box-shadow: none; }
+:global(html[data-scp-theme='light']) .page :is(.actionButton,.composer textarea) { border-color: var(--customer-field-line); }
+:global(html[data-scp-theme='light']) .page :is(.actionSelected,.composer textarea:focus) { background: #f5f8f5; border-color: var(--customer-focus); }
+:global(html[data-scp-theme='light']) .page .sendButton { background: var(--customer-gold); color: var(--customer-ink); box-shadow: none; }

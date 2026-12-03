@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-[#0b0d0c] px-5 py-12 text-[#f4f3ed] sm:py-20">
+    <main data-customer-policy className="min-h-screen bg-[#0b0d0c] px-5 py-12 text-[#f4f3ed] sm:py-20">
       <article className="mx-auto max-w-3xl">
         <Link href="/" className="text-sm font-semibold text-[#f9c62b] hover:underline">← Skills Connect Pro</Link>
         <p className="mt-12 text-xs font-bold uppercase tracking-[0.22em] text-[#f9c62b]">Using the service</p>

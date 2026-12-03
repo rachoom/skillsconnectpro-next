@@ -43,3 +43,20 @@
 .emailField input { font-size:16px; }
 .page :is(button,a,input):focus-visible { outline:3px solid #edcb67; outline-offset:4px; }
 @media(max-width:480px) { .nav { gap:12px; }.nav img { width:150px; height:auto; }.shell { padding-top:28px; gap:28px; }.promise h1 { font-size:38px; line-height:1.08; }.promise p { font-size:16px; }.card { padding:24px 20px; border-radius:22px; } }
+:global(html[data-scp-theme='light']) .page { background: var(--customer-canvas); color: var(--customer-ink); }
+:global(html[data-scp-theme='light']) .glow { opacity: .2; }
+:global(html[data-scp-theme='light']) .nav { border-color: var(--customer-line); }
+:global(html[data-scp-theme='light']) .nav img { background: #15221d; border-radius: .6rem; padding: .3rem .5rem; }
+:global(html[data-scp-theme='light']) .card { background: var(--customer-paper); border-color: var(--customer-line); box-shadow: var(--customer-elevation); }
+:global(html[data-scp-theme='light']) :is(.promise p,.cardCopy,.privacy,.divider,.sent span) { color: var(--customer-muted); }
+:global(html[data-scp-theme='light']) :is(.eyebrow,.kicker) { color: var(--customer-gold-ink); }
+:global(html[data-scp-theme='light']) :is(.benefits span,.back,.emailField input) { color: var(--customer-ink); }
+:global(html[data-scp-theme='light']) :is(.benefits svg,.privacy svg,.sent svg,.emailField svg) { color: var(--customer-focus); }
+:global(html[data-scp-theme='light']) :is(.emailField,.back,.google) { border: 1px solid var(--customer-field-line); background: var(--customer-paper); }
+:global(html[data-scp-theme='light']) .emailField input::placeholder { color: var(--customer-muted); opacity: 1; }
+:global(html[data-scp-theme='light']) .emailField:focus-within { outline: 2px solid var(--customer-focus); outline-offset: 2px; box-shadow: none; }
+:global(html[data-scp-theme='light']) .page .emailField input:focus-visible { outline: 0 !important; box-shadow: none !important; }
+:global(html[data-scp-theme='light']) .divider::before, :global(html[data-scp-theme='light']) .divider::after { background: var(--customer-line); }
+:global(html[data-scp-theme='light']) :is(.sent,.lock) { color: var(--customer-focus); background: #e5efe9; border-color: #b4cdbf; box-shadow: none; }
+:global(html[data-scp-theme='light']) .primary { background: var(--customer-gold); border-color: transparent; box-shadow: none; }
+:global(html[data-scp-theme='light']) .error { background: #f9e8e5; color: #852f2b; border-color: #d49a90; }

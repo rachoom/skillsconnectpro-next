@@ -56,7 +56,7 @@ export const SiteDesignAuditPolish = () => {
 
     /* A visible focus ring that works on both the darkest and palest surfaces. */
     :where(a, button, input, textarea, select, summary):focus-visible {
-      outline: 3px solid var(--scp-gold) !important;
+      outline: 3px solid var(--customer-focus, var(--scp-gold)) !important;
       outline-offset: 3px !important;
       box-shadow: 0 0 0 6px rgba(23, 56, 39, .28) !important;
     }
@@ -64,45 +64,6 @@ export const SiteDesignAuditPolish = () => {
     html[data-scp-theme='light'] body {
       background: #ede7da;
       color: var(--scp-ink);
-    }
-
-    /* Directory: restore the labels and navigation that became pale-on-pale. */
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] header a:first-child {
-      color: var(--scp-ink) !important;
-    }
-
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] main > section > div:first-child > span,
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='resultsHeading'] span,
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='searchPanel'] label > span {
-      color: var(--scp-gold-deep) !important;
-    }
-
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='searchPanel'] {
-      border: 1px solid rgba(23, 56, 39, .28) !important;
-      background: rgba(255, 253, 247, .92) !important;
-      box-shadow: 0 20px 48px -38px rgba(23, 56, 39, .38) !important;
-    }
-
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='searchField'] {
-      border: 2px solid #6f8172 !important;
-      background: #fff !important;
-      color: var(--scp-ink) !important;
-    }
-
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='searchField'] input,
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='searchField'] select,
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='loading'] {
-      color: #34433a !important;
-    }
-
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='searchField'] input::placeholder {
-      color: #68736b !important;
-      opacity: 1 !important;
-    }
-
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='cardBody'] > strong,
-    html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='reputationRow'] span {
-      color: #6b4a00 !important;
     }
 
     /* Join: use a dark brand rail where the white logo and onboarding copy live. */
@@ -218,18 +179,6 @@ export const SiteDesignAuditPolish = () => {
       body[data-scp-surface='home'] main > section#support {
         padding-top: 3.25rem;
         padding-bottom: 3.25rem;
-      }
-
-      body[data-scp-surface='directory'] [class*='intro'] {
-        padding-top: 2.25rem;
-      }
-
-      body[data-scp-surface='directory'] [class*='intro'] h1 {
-        font-size: clamp(2.35rem, 12vw, 3.15rem) !important;
-      }
-
-      body[data-scp-surface='directory'] [class*='searchPanel'] {
-        padding: .85rem !important;
       }
 
       body[data-scp-surface='join'] main {
