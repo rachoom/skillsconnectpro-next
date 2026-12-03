@@ -18,6 +18,7 @@ interface Application {
   proof_of_work?: string[] | null;
   portfolio_images?: string[] | null;
   status: string;
+  needsRecovery?: boolean;
 }
 
 interface Provider {
@@ -212,7 +213,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
 
   const applicationCountByPhone = useMemo(() => {
     const counts = new Map<string, number>();
+    const seenIds = new Set<number>();
     for (const app of [...applications, ...applicationsAwaitingConsent]) {
+      if (seenIds.has(app.id)) continue;
+      seenIds.add(app.id);
       const phone = whatsappNumber(app.phone || '');
       if (phone) counts.set(phone, (counts.get(phone) || 0) + 1);
     }
@@ -250,6 +254,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
       setPreparedWhatsAppLinks(previous => ({ ...previous, [app.id]: url }));
     } catch (caught) {
       alert(caught instanceof Error ? caught.message : 'Unable to create consent invitation.');
+    } finally {
+      setProcessing(null);
+    }
+  };
+
+  const recoverInterruptedApplication = async (app: Application) => {
+    setProcessing(`recover-${app.id}`);
+    try {
+      await dashboardAction('recover_orphan_application', { id: app.id });
+      await fetchData();
+    } catch (caught) {
+      alert(caught instanceof Error ? caught.message : 'Unable to restore this application.');
     } finally {
       setProcessing(null);
     }
@@ -391,7 +407,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
         <section className="mb-14">
           <div className="mb-5">
             <h2 className="text-2xl font-black">1. New Applications</h2>
-            <p className="mt-1 text-sm text-zinc-400">Review the submission, then complete onboarding or invite the provider to confirm their details.</p>
+            <p className="mt-1 text-sm text-zinc-400">Review new submissions and interrupted registrations, then complete onboarding or invite the provider to confirm their details.</p>
           </div>
           {loading ? <div className="rounded-2xl bg-zinc-900 p-8 text-zinc-500">Loading…</div> : applications.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-white/10 bg-zinc-900/40 p-8 text-sm text-zinc-500">No new applications waiting.</div>
@@ -409,7 +425,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
                       {(applicationCountByPhone.get(phone) || 0) > 1 ? (
                         <p className="text-sm text-amber-200">Another application uses this phone number. Check both submissions before proceeding.</p>
                       ) : null}
-                      {preparedLink ? (
+                      {app.needsRecovery ? (
+                        <div className="space-y-3 border-t border-amber-400/20 pt-4">
+                          <p role="status" className="text-sm text-amber-200">
+                            This registration was interrupted before the provider profile or consent invitation was created.
+                            Restore it to the normal application queue to finish onboarding.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => void recoverInterruptedApplication(app)}
+                            disabled={processing !== null}
+                            className="min-h-11 rounded-xl border border-amber-400/40 bg-amber-400/15 px-4 py-3 text-sm font-bold text-amber-100 hover:bg-amber-400/25 disabled:opacity-50"
+                          >
+                            {processing === `recover-${app.id}` ? 'Restoring…' : 'Restore application to review'}
+                          </button>
+                        </div>
+                      ) : preparedLink ? (
                         <div className="space-y-3 border-t border-white/10 pt-4">
                           <p role="status" className="text-sm text-zinc-300">Draft profile and invite are ready. Send the message from WhatsApp when you’re ready.</p>
                           <a href={preparedLink} target="_blank" rel="noopener noreferrer" onClick={() => void fetchData()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold hover:bg-teal-600">
@@ -427,7 +458,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
                           </div>
                         </div>
                       )}
-                        <ProfileEditorLink reference={`application-${app.id}`} />
+                        {!app.needsRecovery && <ProfileEditorLink reference={`application-${app.id}`} />}
                     </ApplicationReview>
                   </div>
                 );
