@@ -102,8 +102,28 @@ export async function GET(request: Request) {
     }
 
     const applications = applicationsResult.data || [];
+    // A partially completed assisted registration can be marked awaiting_claim
+    // before a corresponding provider / invitation has been created. Surface
+    // these applications for recovery instead of leaving them invisible.
+    const awaitingApplicationIds = applications
+      .filter(app => app.status === 'awaiting_claim')
+      .map(app => app.id as number);
+    const { data: linkedApplications, error: linkedApplicationsError } = awaitingApplicationIds.length
+      ? await supabase.from('provider_claim_invites')
+        .select('application_id')
+        .in('application_id', awaitingApplicationIds)
+      : { data: [], error: null };
+    if (linkedApplicationsError) throw linkedApplicationsError;
+    const linkedIds = new Set((linkedApplications || []).map(invite => invite.application_id));
+    const recoverableApplications = applications
+      .filter(app => app.status === 'awaiting_claim' && !linkedIds.has(app.id))
+      .map(app => ({ ...app, needsRecovery: true }));
+
     return NextResponse.json({
-      applications: applications.filter(app => app.status === 'pending'),
+      applications: [
+        ...applications.filter(app => app.status === 'pending'),
+        ...recoverableApplications,
+      ],
       applicationsAwaitingConsent: applications.filter(app => app.status === 'awaiting_claim'),
       awaitingClaims: awaitingClaimResult.data || [],
       finalApprovals: finalApprovalResult.data || [],
@@ -128,6 +148,55 @@ export async function POST(request: Request) {
     const body = await readBoundedJson(request, 80_000);
     const action = typeof body.action === 'string' ? body.action : '';
     const supabase = getSupabaseAdmin();
+
+    if (action === 'recover_orphan_application') {
+      const id = numericId(body.id);
+      const { data: app, error: appError } = await supabase
+        .from('artisan_applications')
+        .select('id, phone, status')
+        .eq('id', id)
+        .eq('status', 'awaiting_claim')
+        .maybeSingle();
+      if (appError) throw appError;
+      if (!app) return NextResponse.json({ error: 'Application already changed. Refresh the dashboard.' }, { status: 409 });
+
+      const { data: linkedInvite, error: inviteError } = await supabase
+        .from('provider_claim_invites')
+        .select('id')
+        .eq('application_id', id)
+        .limit(1)
+        .maybeSingle();
+      if (inviteError) throw inviteError;
+      if (linkedInvite) {
+        return NextResponse.json({ error: 'An invitation is linked to this application. Review the existing provider.' }, { status: 409 });
+      }
+
+      // Never restore to a new-application state when a provider with the
+      // same contact number already exists (including common ZA variants).
+      const digits = String(app.phone || '').replace(/\D/g, '');
+      const local = digits.startsWith('27') ? `0${digits.slice(2)}` : digits;
+      const intl = digits.startsWith('0') ? `+27${digits.slice(1)}` : `+${digits}`;
+      const forms = Array.from(new Set([String(app.phone || ''), digits, `+${digits}`, local, intl])).filter(Boolean);
+      const [{ data: matchingPhone, error: phoneError }, { data: matchingWhatsapp, error: whatsError }] = await Promise.all([
+        supabase.from('artisans').select('id').in('phone', forms).limit(1),
+        supabase.from('artisans').select('id').in('whatsapp', forms).limit(1),
+      ]);
+      if (phoneError || whatsError) throw phoneError || whatsError;
+      if (matchingPhone?.length || matchingWhatsapp?.length) {
+        return NextResponse.json({ error: 'This contact already belongs to a provider. Search existing profiles before continuing.' }, { status: 409 });
+      }
+
+      const { data: updated, error: updateError } = await supabase
+        .from('artisan_applications')
+        .update({ status: 'pending' })
+        .eq('id', id)
+        .eq('status', 'awaiting_claim')
+        .select('id')
+        .maybeSingle();
+      if (updateError) throw updateError;
+      if (!updated) return NextResponse.json({ error: 'Application already changed. Refresh the dashboard.' }, { status: 409 });
+      return NextResponse.json({ ok: true, id });
+    }
 
     if (action === 'update_application') {
       const id = numericId(body.id);
