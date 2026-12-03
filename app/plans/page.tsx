@@ -1,244 +1,199 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { Metadata } from 'next';
-import Image, { getImageProps } from 'next/image';
+import Image from 'next/image';
 import Link from 'next/link';
-import styles from './plans-hero.module.css';
-import {
-  ArrowRight,
-  BadgeCheck,
-  Check,
-  ClipboardCheck,
-  FolderKanban,
-  Gauge,
-  HardHat,
-  House,
-  ShieldCheck,
-  Sparkles,
-  UsersRound,
-} from 'lucide-react';
+import { ArrowDown, ArrowRight, BriefcaseBusiness, Check, ChevronDown, ClipboardCheck, HardHat, House, Layers3, ShieldCheck, Sparkles, Ticket } from 'lucide-react';
 import { providerPlans } from '@/app/provider-plans/planCatalog';
-import { hardwareQuotesEnabled } from '@/services/hardwareFeature';
-import { customerPlanBenefits, customerTheme, providerTheme } from '@/services/planPresentation';
 import { ThemeModeToggle } from '@/components/ThemeModeToggle';
+import { hardwareQuotesEnabled } from '@/services/hardwareFeature';
+import { customerPlanBenefits } from '@/services/planPresentation';
+import styles from './plans-hero.module.css';
 
 export const metadata: Metadata = {
   title: 'Plans | Skills Connect Pro',
-  description: 'Customer project plans and provider access plans for Skills Connect Pro.',
+  description: 'Compare once-off homeowner passes, monthly provider subscriptions and flexible lead credits on Skills Connect Pro.',
 };
 
-type PlanVisual = {
-  icon: ComponentType<{ size?: number; className?: string }>;
-  image: string;
-  eyebrow: string;
-  outcome: string;
-};
+const customerPlans = [
+  { code: 'free', name: 'Free', price: 'R0', cadence: 'Free to start', summary: 'Plan one job, track your budget and find a suitable provider.', cta: 'Start for free', icon: House, accent: 'green', topFeatures: [2, 5, 6] },
+  { code: 'basic_30', name: 'Basic', price: 'R29', cadence: 'Once-off · 30 days', summary: 'Keep quotes, receipts and work photos together for a focused project.', cta: 'Choose Basic', icon: ClipboardCheck, accent: 'blue', topFeatures: [1, 2, 3] },
+  { code: 'project_pass_90', name: 'Home Project Pass', price: 'R79', cadence: 'Once-off · 90 days', summary: 'Manage longer jobs with more project space and milestone tracking.', cta: 'Choose Project Pass', icon: Layers3, accent: 'gold', topFeatures: [1, 2, 6], featured: true },
+] as const;
 
-const customerPlans: Array<{
-  code: string; name: string; price: string; period: string; description: string; button: string; featured: boolean; features: string[]; visual: PlanVisual;
-}> = [
-  {
-    code: 'free', name: 'Free', price: 'R0', period: 'to get started', description: 'A practical starting point for understanding one job and taking the first step.', button: 'Start for free', featured: false,
-    features: [...customerPlanBenefits.free, ...(hardwareQuotesEnabled() ? ['Hardware quotation requests'] : [])],
-    visual: { icon: Sparkles, image: '/mzansi-services-hero-v2.webp', eyebrow: 'Get started', outcome: 'Turn a problem into a clear next step.' },
-  },
-  {
-    code: 'basic_30', name: 'Basic', price: 'R29', period: 'for 30 days', description: 'More photo analyses and four times the document slots for a focused project. Same easy tools, more room to use them.', button: 'Choose Basic', featured: false,
-    features: [...customerPlanBenefits.basic_30, ...(hardwareQuotesEnabled() ? ['Hardware quotation requests'] : [])],
-    visual: { icon: ClipboardCheck, image: '/calculator-planning-desk.jpg', eyebrow: 'For a focused project', outcome: 'Keep costs, materials and project details together.' },
-  },
-  {
-    code: 'project_pass_90', name: 'Home Project Pass', price: 'R79', period: 'for 90 days', description: 'More active projects, more analyses, more document storage and milestone management for a longer project.', button: 'Choose Project Pass', featured: true,
-    features: [...customerPlanBenefits.project_pass_90, ...(hardwareQuotesEnabled() ? ['Hardware quotation requests'] : [])],
-    visual: { icon: HardHat, image: '/Cards/builders.png', eyebrow: 'Best value', outcome: 'Stay in control from first idea to final handover.' },
-  },
-];
+const providerAccents = {
+  starter: { icon: HardHat, accent: 'green' },
+  growth: { icon: Sparkles, accent: 'gold', featured: true },
+  pro: { icon: BriefcaseBusiness, accent: 'blue' },
+} as const;
 
-const customerPlanBackgrounds: Record<string, string> = {
-  free: '/plan-backgrounds/plan-starter.webp',
-  basic_30: '/plan-backgrounds/plan-lead4.webp',
-  project_pass_90: '/plan-backgrounds/plan-lead10.webp',
-};
-
-const providerPlanVisuals: Record<string, { image: string; icon: PlanVisual['icon']; wash: string; glow: string }> = {
-  starter: { image: '/plan-backgrounds/plan-starter.webp', icon: HardHat, wash: 'bg-[radial-gradient(circle_at_12%_10%,rgba(255,215,95,.17),transparent_16rem),linear-gradient(180deg,rgba(4,8,5,.22),rgba(3,7,4,.91))]', glow: 'shadow-[0_24px_70px_rgba(0,0,0,.34)]' },
-  growth: { image: '/plan-backgrounds/plan-growth.webp', icon: Sparkles, wash: 'bg-[radial-gradient(circle_at_18%_8%,rgba(255,215,95,.31),transparent_17rem),linear-gradient(180deg,rgba(10,8,2,.16),rgba(5,5,3,.92))]', glow: 'shadow-[0_26px_78px_rgba(255,215,95,.12)]' },
-  pro: { image: '/plan-backgrounds/plan-pro.webp', icon: BadgeCheck, wash: 'bg-[radial-gradient(circle_at_18%_8%,rgba(227,195,109,.23),transparent_17rem),linear-gradient(180deg,rgba(9,7,3,.16),rgba(4,4,3,.93))]', glow: 'shadow-[0_24px_72px_rgba(227,195,109,.10)]' },
-  'lead-pack-4': { image: '/plan-backgrounds/plan-lead4.webp', icon: Gauge, wash: 'bg-[radial-gradient(circle_at_18%_10%,rgba(255,255,255,.10),transparent_14rem),linear-gradient(180deg,rgba(4,6,4,.18),rgba(4,6,4,.91))]', glow: 'shadow-[0_18px_55px_rgba(0,0,0,.27)]' },
-  'lead-pack-10': { image: '/plan-backgrounds/plan-lead10.webp', icon: ClipboardCheck, wash: 'bg-[radial-gradient(circle_at_18%_10%,rgba(217,189,98,.20),transparent_14rem),linear-gradient(180deg,rgba(8,7,3,.16),rgba(5,5,3,.92))]', glow: 'shadow-[0_18px_55px_rgba(217,189,98,.09)]' },
-  'lead-pack-25': { image: '/plan-backgrounds/plan-lead25.webp', icon: UsersRound, wash: 'bg-[radial-gradient(circle_at_18%_10%,rgba(255,215,95,.25),transparent_14rem),linear-gradient(180deg,rgba(9,7,2,.16),rgba(5,5,3,.92))]', glow: 'shadow-[0_18px_58px_rgba(255,215,95,.10)]' },
-};
-
-const comparisonRows = [
-  ['Account registration', 'Included', 'Included', 'Included'],
+const customerComparison = [
+  ['Price', ...customerPlans.map(plan => plan.price)],
+  ['Access period', 'Free', '30 days', '90 days'],
+  ['Private project access', 'Included', 'Included', 'Included'],
   ['AI Project Assistant', 'Included', 'Included', 'Included'],
-  ['Project photo analyses', '1', '2', '5'],
-  ['Active project workspaces', '1', '1', '3'],
+  ['Photo analyses', '1', '2', '5'],
+  ['Active projects', '1', '1', '3'],
   ['Documents per project', '5', '20', '50'],
   ['Maximum document size', '5 MB', '10 MB', '10 MB'],
   ['Storage per project', '25 MB', '200 MB', '500 MB'],
   ['Materials estimates and editable lists', 'Included', 'Included', 'Included'],
-  ['Expense and budget records', 'Included', 'Included', 'Included'],
-  ...(hardwareQuotesEnabled() ? [['Hardware quotation requests', '1', '3', '10']] : []),
+  ['Expenses and budgets', 'Included', 'Included', 'Included'],
   ['Find and contact artisans', 'Included', 'Included', 'Included'],
-  ['Milestone management', '—', '—', 'Included'],
-  ['Expanded pass duration', '—', '30 days', '90 days'],
+  ['Milestone tracking', '—', '—', 'Included'],
 ];
+
+function FeatureList({ items }: { items: readonly string[] }) {
+  return (
+    <ul className={styles.features}>
+      {items.map(item => <li key={item}><Check size={16} aria-hidden="true" /><span>{item}</span></li>)}
+    </ul>
+  );
+}
+
+function PlanCard({ name, price, cadence, summary, cta, href, icon: Icon, accent, featured = false, highlights, more }: {
+  name: string;
+  price: string;
+  cadence: string;
+  summary: string;
+  cta: string;
+  href: string;
+  icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
+  accent: string;
+  featured?: boolean;
+  highlights: readonly string[];
+  more?: readonly string[];
+}) {
+  return (
+    <article className={styles.card} data-accent={accent} data-featured={featured || undefined}>
+      <div className={styles.cardHeader}>
+        <span className={styles.cardIcon}><Icon size={21} aria-hidden /></span>
+        <h3>{name}</h3>
+      </div>
+      <p className={styles.price}><strong>{price}</strong><span>{cadence}</span></p>
+      <p className={styles.summary}>{summary}</p>
+      <Link className={styles.selectPlan} href={href}>{cta}<ArrowRight size={17} aria-hidden="true" /></Link>
+      <FeatureList items={highlights} />
+      {more && more.length > 0 && (
+        <details className={styles.more}>
+          <summary>More features<span className={styles.srOnly}> for {name}</span><ChevronDown size={17} aria-hidden="true" /></summary>
+          <FeatureList items={more} />
+        </details>
+      )}
+    </article>
+  );
+}
+
+function Comparison({ id, title, names, rows }: { id: string; title: string; names: readonly string[]; rows: string[][] }) {
+  return (
+    <section id={id} className={styles.compare} aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`}>{title}</h2>
+      <div className={styles.tableFrame}>
+        <table aria-labelledby={`${id}-title`}>
+          <thead><tr><th scope="col">Feature</th>{names.map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
+          <tbody>{rows.map(([feature, ...values]) => (
+            <tr key={feature}>
+              <th scope="row">{feature}</th>
+              {values.map((value, index) => <td key={names[index]}>{value === '—' ? <><span aria-hidden="true">—</span><span className={styles.srOnly}>Not included</span></> : value}</td>)}
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function PlanSection({ id, title, note, children }: { id: string; title: string; note: string; children: ReactNode }) {
+  return (
+    <section id={id} className={styles.planSection} aria-labelledby={`${id}-title`}>
+      <header className={styles.sectionHeading}><h2 id={`${id}-title`}>{title}</h2><p>{note}</p></header>
+      {children}
+    </section>
+  );
+}
 
 export default async function PlansPage({ searchParams }: { searchParams: Promise<{ provider?: string; audience?: string }> }) {
   const params = await searchParams;
-  const provider = params.provider;
-  const providerId = provider && /^\d+$/.test(provider) ? provider : '';
+  const providerId = params.provider && /^\d+$/.test(params.provider) ? params.provider : '';
   const audience = params.audience === 'providers' ? 'providers' : 'homeowners';
-  const providerTabHref = providerId
-    ? `/plans?audience=providers&provider=${encodeURIComponent(providerId)}`
-    : '/plans?audience=providers';
-  const providerCheckoutHref = (slug: string) =>
-    `/provider-checkout?plan=${encodeURIComponent(slug)}${providerId ? `&provider=${encodeURIComponent(providerId)}` : ''}`;
-  const subscriptions = providerPlans.filter((plan) => plan.kind === 'subscription');
-  const packs = providerPlans.filter((plan) => plan.kind === 'lead_pack');
-  const { props: mobileHero } = getImageProps({
-    src: '/plan-backgrounds/plans-township-growth.webp',
-    alt: '', width: 1122, height: 1402, sizes: '100vw',
-  });
-  const { props: desktopHero } = getImageProps({
-    src: '/plan-backgrounds/plans-township-growth.webp',
-    alt: '', width: 1122, height: 1402, sizes: '100vw',
-    priority: true,
-  });
+  const providerView = audience === 'providers';
+  const providerParam = providerId ? `&provider=${encodeURIComponent(providerId)}` : '';
+  const providerCheckoutHref = (slug: string) => `/provider-checkout?plan=${encodeURIComponent(slug)}${providerParam}`;
+  const subscriptions = providerPlans.filter(plan => plan.kind === 'subscription');
+  const packs = providerPlans.filter(plan => plan.kind === 'lead_pack');
+  const hardware = hardwareQuotesEnabled();
 
-  return <main className={`min-h-screen overflow-hidden bg-[#061008] text-[#f8f3e5] ${audience === 'homeowners' ? styles.homeownerPage : ''}`}>
-    <nav className="relative z-30 border-b border-white/10 bg-[#061008]/88 px-4 py-3.5 backdrop-blur-xl md:px-8"><div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-      <Link href="/" aria-label="Skills Connect Pro home"><Image src="/logo-new.svg" alt="Skills Connect Pro" width={188} height={50} priority /></Link>
-      <ThemeModeToggle inline />
-    </div></nav>
-
-    <section className={styles.hero}>
-      <picture className={styles.art} aria-hidden="true">
-        <source media="(max-width: 767px)" srcSet={mobileHero.srcSet} sizes={mobileHero.sizes} />
-        <img {...desktopHero} className={styles.image} />
-      </picture>
-      <div className={styles.shade} aria-hidden="true" />
-      <div className={styles.content}>
-        <p className="text-xs font-black uppercase tracking-[0.18em] text-[#ffd21f]">Skills Connect Pro pricing</p>
-        <h1 className="mt-3 text-5xl font-black tracking-[-0.05em] text-white md:text-6xl">Plans</h1>
-        <p className="mt-4 max-w-md text-base leading-7 text-white/85">Choose whether you are planning a project or growing your service business.</p>
-
-        <div className="mt-7 max-w-lg">
-          <p className="mb-2.5 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-[#ffe17a]"><span className="inline-block size-1.5 rounded-full bg-[#ffd75f] shadow-[0_0_12px_rgba(255,215,95,.9)]" />Choose your plan type</p>
-          <div role="tablist" aria-label="Plan audience" className="relative grid grid-cols-2 rounded-full border border-[#ffd75f]/28 bg-[#09140c]/90 p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.07),0_16px_45px_rgba(0,0,0,.28)] backdrop-blur-2xl">
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-y-1.5 left-1.5 w-[calc(50%-0.375rem)] rounded-full border border-[#ffe99a]/70 bg-[linear-gradient(135deg,#fff0aa_0%,#ffd75f_52%,#efbe29_100%)] shadow-[0_8px_28px_rgba(255,215,95,.28),inset_0_1px_0_rgba(255,255,255,.55)] transition-transform duration-300 ease-out ${audience === 'providers' ? 'translate-x-full' : 'translate-x-0'}`}
-            />
-            <Link
-              role="tab"
-              aria-selected={audience === 'homeowners'}
-              href="/plans?audience=homeowners"
-              className={`relative z-10 flex min-h-14 items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-black transition-colors duration-300 ${audience === 'homeowners' ? 'text-[#1b1608]' : 'text-white/72 hover:text-white'}`}
-            >
-              <House size={17} />
-              <span>Homeowner</span>
-            </Link>
-            <Link
-              role="tab"
-              aria-selected={audience === 'providers'}
-              href={providerTabHref}
-              className={`relative z-10 flex min-h-14 items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-black transition-colors duration-300 ${audience === 'providers' ? 'text-[#1b1608]' : 'text-white/72 hover:text-white'}`}
-            >
-              <HardHat size={17} />
-              <span>Provider</span>
-            </Link>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between gap-4 px-2 text-[11px] font-semibold text-white/80">
-            <span>{audience === 'homeowners' ? 'Plan and manage your project' : 'Switch to homeowner plans'}</span>
-            <span>{audience === 'providers' ? 'Grow your service business' : 'Switch to provider plans'}</span>
-          </div>
+  return (
+    <main className={styles.page}>
+      <header className={styles.siteHeader}>
+        <div className={styles.topBar}>
+          <Link href="/" className={styles.brand} aria-label="Skills Connect Pro home"><Image src="/logo-new.svg" width={160} height={42} alt="Skills Connect Pro" /></Link>
+          <ThemeModeToggle inline />
         </div>
-      </div>
-    </section>
+      </header>
 
-    {audience === 'homeowners' && (
-    <section id="homeowners" className={`${styles.homeownerPlans} relative scroll-mt-5 px-4 py-10 md:px-8 md:py-20`}><div className="pointer-events-none absolute left-1/2 top-16 h-80 w-[min(90vw,68rem)] -translate-x-1/2 rounded-full bg-[#f9ca32]/[.08] blur-3xl" /><div className="relative mx-auto max-w-7xl">
-      <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end"><div className="max-w-3xl"><div className="flex items-center gap-2 text-[#ffe17a]"><FolderKanban size={19} /><span className="text-xs font-black uppercase tracking-[0.16em]">Homeowner plans</span></div><h2 className="mt-3 text-3xl font-black tracking-[-.035em] text-[#fff8e8] md:text-5xl">Choose your project plan.</h2><p className="mt-4 max-w-2xl text-sm leading-7 text-white/68 md:text-base">Free, 30-day and 90-day options for different levels of project support.</p></div><div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[.045] px-4 py-3 text-sm text-white/70 backdrop-blur-xl"><ShieldCheck className="shrink-0 text-[#ffe17a]" size={20} /><span>Once-off homeowner passes. No surprise recurring subscription.</span></div></div>
-
-      <div className="mt-9 grid gap-4 lg:grid-cols-3">{customerPlans.map((plan) => {
-        const Icon = plan.visual.icon;
-        const theme = customerTheme(plan.code);
-        const background = customerPlanBackgrounds[plan.code] ?? customerPlanBackgrounds.basic_30;
-        return <article key={plan.name} className={`${styles.homeownerCard} group relative isolate overflow-hidden rounded-[2rem] border p-2 shadow-2xl transition duration-300 hover:-translate-y-1 ${theme.card}`}>
-          <Image src={background} alt="" fill className="-z-30 object-cover opacity-90 transition duration-700 group-hover:scale-105" sizes="(min-width:1024px) 33vw, 100vw" />
-          <div className="-z-20 absolute inset-0 bg-[linear-gradient(180deg,rgba(3,8,6,.20),rgba(3,8,6,.80)_48%,rgba(2,6,4,.95))]" />
-          <div className="-z-10 absolute inset-0 bg-[radial-gradient(circle_at_72%_8%,rgba(255,213,95,.30),transparent_14rem)]" />
-          {plan.featured && <span className={`${styles.planBadge} absolute left-6 top-4 z-20 rounded-full border border-[#ffe17a]/45 bg-[#120e05]/75 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.15em] text-[#ffe17a] backdrop-blur-xl`}>Best value</span>}
-          <div className={`${styles.cardImage} relative flex min-h-[190px] flex-col justify-end overflow-hidden rounded-[1.55rem] border border-white/15 bg-black/15 p-5 backdrop-blur-[2px]`}>
-            <div className="absolute -right-10 -top-12 size-40 rounded-full bg-[#ffd75f]/20 blur-3xl" />
-            <div className="relative flex items-end justify-between gap-4">
-              <div><p className="text-[10px] font-black uppercase tracking-[.18em] text-[#ffe17a]">{plan.visual.eyebrow}</p><p className="mt-2 max-w-[15rem] text-lg font-black leading-tight text-white">{plan.visual.outcome}</p></div>
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-[#ffe17a]/45 bg-[#080703]/55 text-[#ffd75f] shadow-[0_0_28px_rgba(255,215,95,.17)] backdrop-blur-xl"><Icon size={22} /></span>
+      <div className={styles.shell}>
+        <section className={styles.hero} aria-labelledby="plans-title">
+          <div className={styles.heroCopy}>
+            <nav className={styles.audiences} aria-label="Choose a plan audience">
+              <Link aria-current={!providerView ? 'page' : undefined} href={`/plans?audience=homeowners${providerParam}`}><House size={17} aria-hidden="true" />Homeowner</Link>
+              <Link aria-current={providerView ? 'page' : undefined} href={`/plans?audience=providers${providerParam}`}><HardHat size={17} aria-hidden="true" />Provider</Link>
+            </nav>
+            <h1 id="plans-title">{providerView ? 'Provider plans' : 'Homeowner plans'}</h1>
+            <p>{providerView ? 'Choose monthly access or buy lead credits when you need them.' : 'Start free or choose a once-off pass for more project tools and storage.'}</p>
+            <div className={styles.heroActions}>
+              <a href={`#${audience}`} className={styles.primaryJump}>See {providerView ? 'monthly plans' : 'plans'}<ArrowDown size={16} aria-hidden="true" /></a>
+              <a href={providerView ? '#lead-packs' : '#compare-homeowner'} className={styles.secondaryJump}>{providerView ? 'View lead packs' : 'Compare features'}</a>
             </div>
           </div>
-          <div className={`${styles.planDetails} relative mt-2 rounded-[1.55rem] border border-white/12 bg-black/42 px-4 pb-4 pt-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-2xl`}>
-            <p className={`text-[11px] font-black uppercase tracking-[.16em] ${theme.price}`}>{plan.name === 'Home Project Pass' ? 'Complete workspace' : 'Project workspace'}</p>
-            <div className={`${styles.planTitle} mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1`}><h3 className="text-3xl font-black tracking-[-.035em] text-white">{plan.name}</h3><p className={`text-2xl font-black ${theme.price}`}>{plan.price} <span className="text-xs font-bold text-white/65">{plan.period}</span></p></div>
-            <p className="mt-4 min-h-12 text-sm leading-6 text-white/70">{plan.description}</p>
-            <ul className="mt-5 space-y-2.5 text-sm leading-5 text-white/90">{plan.features.map((feature) => <li key={feature} className="flex gap-2.5"><Check className={`mt-0.5 shrink-0 ${theme.check}`} size={16} />{feature}</li>)}</ul>
-            <Link href={plan.code === 'free' ? '/assistant' : `/customer-checkout?plan=${plan.code}`} className={`mt-6 flex items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-black transition ${theme.button}`}>{plan.code === 'free' ? plan.button : `${plan.button} · ${plan.price}`}<ArrowRight size={17} /></Link>
+          <div className={styles.heroArt} aria-hidden="true">
+            <Image src={providerView ? '/plan-backgrounds/plans-township-growth.webp' : '/plan-backgrounds/plans-hero-homeowner-artisan.webp'} alt="" fill sizes="(min-width: 900px) 42vw, 0px" />
           </div>
-        </article>;
-      })}</div>
+        </section>
 
-      <div className={`${styles.comparison} mt-10 overflow-x-auto rounded-[2rem] border border-white/15 bg-[#101811]/70 shadow-xl shadow-black/20 backdrop-blur-2xl`}><table className="w-full text-left text-sm"><caption className="caption-top px-6 pb-4 pt-6 text-left text-xl font-black text-[#fff8e8]">Compare project-plan access</caption><thead className="border-y border-white/10 text-xs uppercase tracking-[0.12em] text-white/55"><tr><th scope="col" className="px-6 py-4">Feature</th><th scope="col" className="px-4 py-4 text-[#66efa8]">Free</th><th scope="col" className="px-4 py-4 text-[#7bc0ff]">Basic</th><th scope="col" className="px-4 py-4 text-[#ffe17a]">Home Project Pass</th></tr></thead><tbody>{comparisonRows.map(([feature, free, basic, pass]) => <tr key={feature} className="border-b border-white/10 last:border-0"><th scope="row" className="px-6 py-3.5 font-bold text-white">{feature}</th><td className="px-4 py-3.5 text-white/62">{free}</td><td className="px-4 py-3.5 text-white/62">{basic}</td><td className="px-4 py-3.5 font-bold text-[#ffe698]">{pass}</td></tr>)}</tbody></table></div>
-      <p className="mt-5 text-xs leading-5 text-white/45">Project plans provide private planning and workspace access. A provider may still need to inspect the site before confirming work, price or construction detail.</p>
-    </div></section>
-    )}
-
-    {audience === 'providers' && (
-    <section id="providers" className="relative scroll-mt-5 border-t border-white/10 px-4 py-14 md:px-8 md:py-20">
-      <div className="mx-auto max-w-7xl">
-        <div className="max-w-3xl">
-          <div className="flex items-center gap-2 text-[#ffe17a]"><UsersRound size={19} /><span className="text-xs font-black uppercase tracking-[0.16em]">Provider plans</span></div>
-          <h2 className="mt-3 text-3xl font-black tracking-[-.035em] text-[#fff8e8] md:text-5xl">Turn Skills Connect Pro into a steady source of work.</h2>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-white/68 md:text-base">Start small, unlock more opportunities as you grow, and choose the level that matches your business momentum.</p>
-        </div>
-
-        <div className="mt-9 grid gap-4 md:grid-cols-3">{subscriptions.map((plan) => {
-          const theme = providerTheme(plan.slug);
-          const visual = providerPlanVisuals[plan.slug] ?? providerPlanVisuals.starter;
-          const Icon = visual.icon;
-          return <article key={plan.slug} className={`group relative isolate overflow-hidden rounded-[2rem] border p-2 transition hover:-translate-y-1 ${theme.card} ${visual.glow}`}>
-            <Image src={visual.image} alt="" fill className="-z-30 object-cover opacity-95 transition duration-700 group-hover:scale-105" sizes="(min-width:768px) 33vw, 100vw" />
-            <div className={`-z-20 absolute inset-0 ${visual.wash}`} /><div className="-z-10 absolute inset-0 bg-[radial-gradient(circle_at_75%_0%,rgba(255,215,95,.28),transparent_12rem)]" />
-            {plan.name === 'Growth' && <span className="absolute left-6 top-0 z-20 rounded-b-xl border-x border-b border-[#ffe17a]/35 bg-[#120e05]/80 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-[#ffe17a] backdrop-blur-xl">Most popular</span>}
-            <div className="relative rounded-[1.55rem] border border-white/14 bg-black/38 p-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.09)] backdrop-blur-2xl">
-              <div className="flex items-start justify-between gap-4"><div><p className={`text-[11px] font-black uppercase tracking-[0.14em] ${theme.price}`}>{plan.audience}</p><h3 className="mt-5 text-3xl font-black tracking-[-.035em] text-white">{plan.name}</h3></div><span className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-[#ffe17a]/45 bg-[#090703]/60 text-[#ffd75f] shadow-[0_0_30px_rgba(255,215,95,.18)] backdrop-blur-xl"><Icon size={22} /></span></div>
-              <p className={`mt-3 text-4xl font-black ${theme.price}`}>{plan.price}<span className="text-sm font-bold text-white/65"> / month</span></p>
-              <div className="mt-5 h-px bg-white/15" />
-              <ul className="mt-5 space-y-3 text-sm leading-5 text-white/90">{plan.included.map((feature) => <li key={feature} className="flex gap-2.5"><Check className={`mt-0.5 shrink-0 ${theme.check}`} size={16} />{feature}</li>)}</ul>
-              <Link href={providerCheckoutHref(plan.slug)} className={`mt-7 flex items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-black ${theme.button}`}>Choose {plan.name}<ArrowRight size={17} /></Link>
-            </div>
-          </article>;
-        })}</div>
-
-        <div className="mt-6 overflow-hidden rounded-[2rem] border border-white/15 bg-white/[.04] p-5 shadow-xl shadow-black/20 backdrop-blur-2xl md:p-7">
-          <div><div className="flex items-center gap-2 text-[#ffe17a]"><BadgeCheck size={18} /><span className="text-xs font-black uppercase tracking-[0.14em]">Flexible lead packs</span></div><h3 className="mt-3 text-2xl font-black text-[#fff8e8]">Prefer to top up only when you need to?</h3><p className="mt-2 max-w-2xl text-sm leading-6 text-white/65">Use lead credits when your capacity and appetite for new work changes.</p></div>
-          <div className="mt-5 grid gap-3 md:grid-cols-3">{packs.map((pack) => {
-            const theme = providerTheme(pack.slug);
-            const visual = providerPlanVisuals[pack.slug] ?? providerPlanVisuals['lead-pack-4'];
-            const Icon = visual.icon;
-            return <Link key={pack.slug} href={providerCheckoutHref(pack.slug)} className={`group/pack relative isolate min-h-[190px] overflow-hidden rounded-[1.5rem] border p-2 transition hover:-translate-y-1 ${theme.card} ${visual.glow}`}>
-              <Image src={visual.image} alt="" fill className="-z-30 object-cover opacity-95 transition duration-700 group-hover/pack:scale-105" sizes="(min-width:768px) 33vw, 100vw" />
-              <div className={`-z-20 absolute inset-0 ${visual.wash}`} /><div className="-z-10 absolute inset-0 bg-[radial-gradient(circle_at_80%_0%,rgba(255,215,95,.25),transparent_10rem)]" />
-              <div className="flex h-full min-h-[174px] flex-col justify-between rounded-[1.2rem] border border-white/14 bg-black/36 p-4 text-white backdrop-blur-xl">
-                <div className="flex items-start justify-between gap-3"><div><span className={`text-[10px] font-black uppercase tracking-[.15em] ${theme.price}`}>{pack.audience}</span><h4 className="mt-2 text-xl font-black leading-tight">{pack.name}</h4></div><span className="flex size-10 items-center justify-center rounded-xl border border-[#ffe17a]/45 bg-black/50 text-[#ffd75f]"><Icon size={18} /></span></div>
-                <div className="mt-6 flex items-end justify-between gap-3"><span className={`text-2xl font-black ${theme.price}`}>{pack.price}</span><span className="inline-flex items-center gap-1 text-xs font-black text-white/80">Choose pack <ArrowRight size={15} /></span></div>
+        {providerView ? (
+          <>
+            <PlanSection id="providers" title="Monthly subscriptions" note="Start with your first three complimentary leads. Compare monthly options when you need ongoing access.">
+              <div className={styles.cardGrid}>
+                {subscriptions.map(plan => {
+                  const style = providerAccents[plan.slug as keyof typeof providerAccents] || providerAccents.starter;
+                  return <PlanCard key={plan.slug} name={plan.name} price={plan.price} cadence={plan.cadence} summary={plan.audience} cta={`Choose ${plan.name}`} href={providerCheckoutHref(plan.slug)} highlights={plan.included} {...style} />;
+                })}
               </div>
-            </Link>;
-          })}</div>
-        </div>
-      </div>
-    </section>
-    )}
+            </PlanSection>
 
-    <footer className="border-t border-white/10 px-4 py-8 text-center text-xs text-white/40 md:px-8">Homeowner project passes are once-off access periods. Provider subscriptions and lead packs are shown separately.</footer>
-  </main>;
+            <PlanSection id="lead-packs" title="Once-off lead packs" note="Each credit unlocks an opportunity brief and response tools. Buy credits as you need them, with no monthly commitment.">
+              <div className={styles.packGrid}>
+                {packs.map(pack => (
+                  <article key={pack.slug} className={styles.pack}>
+                    <span className={styles.cardIcon}><Ticket size={21} aria-hidden="true" /></span>
+                    <div><h3>{pack.name}</h3><p><strong>{pack.price}</strong> <span>{pack.cadence}</span></p></div>
+                    <Link href={providerCheckoutHref(pack.slug)} className={styles.packLink} aria-label={`Choose ${pack.name}`}>Choose<ArrowRight size={16} aria-hidden="true" /></Link>
+                  </article>
+                ))}
+              </div>
+            </PlanSection>
+          </>
+        ) : (
+          <>
+            <PlanSection id="homeowners" title="Choose your project access" note="Paid homeowner passes end after 30 or 90 days. They don’t renew automatically.">
+              <div className={styles.cardGrid}>
+                {customerPlans.map(plan => {
+                  const features = [...customerPlanBenefits[plan.code], ...(hardware ? ['Hardware quotation requests'] : [])];
+                  const highlights = plan.topFeatures.map(index => features[index]);
+                  const more = features.filter(feature => !highlights.includes(feature));
+                  return <PlanCard key={plan.code} name={plan.name} price={plan.price} cadence={plan.cadence} summary={plan.summary} cta={plan.cta} icon={plan.icon} accent={plan.accent} featured={'featured' in plan} href={plan.code === 'free' ? '/assistant' : `/customer-checkout?plan=${plan.code}`} highlights={highlights} more={more} />;
+                })}
+              </div>
+            </PlanSection>
+            <Comparison id="compare-homeowner" title="Compare homeowner plan features" names={['Free', 'Basic', 'Project Pass']} rows={hardware ? [...customerComparison, ['Hardware quote requests', '1', '3', '10']] : customerComparison} />
+          </>
+        )}
+
+        <footer className={styles.footer}>
+          <p><ShieldCheck size={17} aria-hidden="true" /> {providerView ? 'Paid provider access activates after PayFast confirms payment.' : 'Paid passes cover planning and workspace access. Your provider quotes separately for the work.'}</p>
+          <div><Link href="/terms">Terms</Link><Link href="/privacy-policy">Privacy</Link></div>
+        </footer>
+      </div>
+    </main>
+  );
 }
