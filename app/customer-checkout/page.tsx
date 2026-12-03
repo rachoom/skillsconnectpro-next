@@ -47,7 +47,7 @@ export default async function CustomerCheckoutPage({
         </Link>
 
         <section className="mt-7 overflow-hidden rounded-[2rem] border border-[#ffd75f]/30 bg-[linear-gradient(145deg,rgba(20,30,22,.92),rgba(6,14,8,.98))] p-6 shadow-2xl shadow-black/35 md:p-9">
-          <div className="flex size-12 items-center justify-center rounded-2xl border border-[#ffd75f]/35 bg-[#ffd75f]/10 text-[#ffe17a]">
+          <div data-transaction-panel="icon" className="flex size-12 items-center justify-center rounded-2xl border border-[#ffd75f]/35 bg-[#ffd75f]/10 text-[#ffe17a]">
             <CreditCard size={23} />
           </div>
           <h1 className="mt-3 text-3xl font-black text-white">{plan.name} · {price}</h1>

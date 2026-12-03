@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ChevronLeft, House, MessageCircleQuestion, PencilLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ThemeModeToggle } from './ThemeModeToggle';
 
 export const IntakeNavigation = () => {
   const [isEditingBrief, setIsEditingBrief] = useState(false);
@@ -81,6 +82,7 @@ export const IntakeNavigation = () => {
             <span data-intake-nav-icon aria-hidden="true"><MessageCircleQuestion size={17} /></span>
             <span data-intake-nav-label>Help</span>
           </a>
+          <ThemeModeToggle inline />
         </div>
       </div>
       <style>{`

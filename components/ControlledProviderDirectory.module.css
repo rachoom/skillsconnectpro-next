@@ -533,4 +533,10 @@
   .intro > p { font-size: .875rem; }
   .searchPanel { padding: 1rem; }
   .modalBody { padding-inline: 1rem; }
+  .page .card .imageButton { min-height: 156px; height: 156px; }
+  .page .card .imageButton[data-has-photo='false'] { min-height: 88px; height: 88px; }
+  .page .card .imageFallback { min-height: inherit; }
 }
+
+:global(html[data-scp-theme='light']) .imageButton[data-has-photo='false'] .imageFallback { background: #e5efe9; color: var(--customer-focus); }
+:global(html[data-scp-theme='light']) .imageButton[data-has-photo='false'] .imageShade { display: none; }

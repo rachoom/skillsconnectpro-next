@@ -273,7 +273,7 @@ export const ControlledProviderDirectory = () => {
                 const galleryImages = providerGallery(provider);
                 return (
                   <article key={provider.id} className={styles.card}>
-                    <button type="button" className={styles.imageButton} onClick={() => setSelected(provider)} aria-label={`View ${name} profile`}>
+                    <button type="button" className={styles.imageButton} data-has-photo={Boolean(provider.image_url)} onClick={() => setSelected(provider)} aria-label={`View ${name} profile`}>
                       {provider.image_url ? (
                           <Image src={provider.image_url} alt="" fill sizes="(max-width: 700px) 100vw, 33vw" />
                       ) : (

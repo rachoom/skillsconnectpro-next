@@ -69,11 +69,28 @@
 :global(html[data-scp-theme='light']) .comparison thead { background: var(--customer-soft); }
 :global(html[data-scp-theme='light']) .homeownerPage > footer { border-color: var(--customer-line); }
 
+:global(html[data-scp-theme='light']) .homeownerPage > nav img { width: min(36vw, 155px); height: 40px; object-fit: cover; }
+:global(html[data-scp-theme='light']) .homeownerPage .hero { background: var(--customer-paper); border-color: var(--customer-line); }
+:global(html[data-scp-theme='light']) .homeownerPage .hero :is(.art,.shade) { display: none; }
+:global(html[data-scp-theme='light']) .homeownerPage .content { text-shadow: none; }
+:global(html[data-scp-theme='light']) .homeownerPage .content h1 { color: var(--customer-ink); }
+:global(html[data-scp-theme='light']) .homeownerPage .content :is(p, [class*='text-white/']) { color: var(--customer-muted); }
+:global(html[data-scp-theme='light']) .homeownerPage .content :is(p[class*='text-[#'],[class*='text-[#ffe']) { color: var(--customer-gold-ink); }
+:global(html[data-scp-theme='light']) .homeownerPage .content [role='tablist'] { background: var(--customer-soft); border-color: var(--customer-field-line); }
+:global(html[data-scp-theme='light']) .homeownerPage .content [role='tab'] { color: var(--customer-ink); }
+
 @media (max-width: 640px) {
   .homeownerCard .cardImage { min-height: 138px; }
+  .homeownerPage .content h1 { font-size: 2.35rem; }
   .planTitle h3 { font-size: clamp(1.45rem, 7vw, 1.8rem); }
   .comparison { border-radius: 1.25rem; }
   .comparison table { table-layout: fixed; }
   .comparison :is(th,td) { padding: .65rem .35rem; font-size: .75rem; overflow-wrap: anywhere; letter-spacing: normal; }
   .comparison :is(th,td):first-child { width: 36%; padding-inline-start: .7rem; }
+  :global(html[data-scp-theme='light']) .homeownerPlans { padding-top: 1.5rem; }
+  :global(html[data-scp-theme='light']) .homeownerCard :is(.cardImage,img) { display: none; }
+  :global(html[data-scp-theme='light']) .homeownerCard { background: var(--customer-paper); padding: 0; }
+  :global(html[data-scp-theme='light']) .homeownerCard > [class*='absolute inset-0'] { display: none; }
+  :global(html[data-scp-theme='light']) .homeownerCard .planDetails { margin: 0; border: 0; }
+  :global(html[data-scp-theme='light']) .homeownerCard .planBadge { position: static; display: inline-flex; margin: .9rem 1rem 0; background: #f8ebc6; }
 }

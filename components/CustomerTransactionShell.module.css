@@ -32,6 +32,7 @@
 :global(html[data-scp-theme='light']) .content :global([data-transaction-panel]) { background: var(--customer-soft); border-color: var(--customer-line); color: var(--customer-ink); }
 :global(html[data-scp-theme='light']) .content :global([data-transaction-panel='secure']) { background: #e5efe9; }
 :global(html[data-scp-theme='light']) .content :global([data-transaction-panel='secure']) svg { color: var(--customer-focus); }
+:global(html[data-scp-theme='light']) .content :global([data-transaction-panel='icon']) { background: #e5efe9; color: var(--customer-focus); border-color: #b4cdbf; box-shadow: none; }
 :global(html[data-scp-theme='light']) .content :global([data-transaction-secondary]) { color: var(--customer-ink); border-color: var(--customer-field-line); }
 :global(html[data-scp-theme='light']) .content :global([data-transaction-status='error']) { background: #f8e7e2; color: #9d342f; border-color: #e2b8ac; }
 :global(html[data-scp-theme='light']) .content :global([data-transaction-status='success']) { background: #e5efe9; color: #1d684f; border-color: #b6d6c6; }
@@ -40,7 +41,7 @@
 
 @media (max-width: 400px) {
   .header { gap: .6rem; }
-  .header img { width: 124px; }
+  .header img { width: 124px; height: 37px; object-fit: cover; }
   .home span { display: none; }
   .home { width: 44px; justify-content: center; }
   .content section { padding-inline: 1rem; }

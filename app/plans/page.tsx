@@ -19,6 +19,7 @@ import {
 import { providerPlans } from '@/app/provider-plans/planCatalog';
 import { hardwareQuotesEnabled } from '@/services/hardwareFeature';
 import { customerPlanBenefits, customerTheme, providerTheme } from '@/services/planPresentation';
+import { ThemeModeToggle } from '@/components/ThemeModeToggle';
 
 export const metadata: Metadata = {
   title: 'Plans | Skills Connect Pro',
@@ -108,7 +109,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   return <main className={`min-h-screen overflow-hidden bg-[#061008] text-[#f8f3e5] ${audience === 'homeowners' ? styles.homeownerPage : ''}`}>
     <nav className="relative z-30 border-b border-white/10 bg-[#061008]/88 px-4 py-3.5 backdrop-blur-xl md:px-8"><div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
       <Link href="/" aria-label="Skills Connect Pro home"><Image src="/logo-new.svg" alt="Skills Connect Pro" width={188} height={50} priority /></Link>
-      <span className="text-xs font-black uppercase tracking-[0.2em] text-white/55">Plans</span>
+      <ThemeModeToggle inline />
     </div></nav>
 
     <section className={styles.hero}>
@@ -168,7 +169,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
           <Image src={background} alt="" fill className="-z-30 object-cover opacity-90 transition duration-700 group-hover:scale-105" sizes="(min-width:1024px) 33vw, 100vw" />
           <div className="-z-20 absolute inset-0 bg-[linear-gradient(180deg,rgba(3,8,6,.20),rgba(3,8,6,.80)_48%,rgba(2,6,4,.95))]" />
           <div className="-z-10 absolute inset-0 bg-[radial-gradient(circle_at_72%_8%,rgba(255,213,95,.30),transparent_14rem)]" />
-          {plan.featured && <span className="absolute left-6 top-4 z-20 rounded-full border border-[#ffe17a]/45 bg-[#120e05]/75 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.15em] text-[#ffe17a] backdrop-blur-xl">Best value</span>}
+          {plan.featured && <span className={`${styles.planBadge} absolute left-6 top-4 z-20 rounded-full border border-[#ffe17a]/45 bg-[#120e05]/75 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.15em] text-[#ffe17a] backdrop-blur-xl`}>Best value</span>}
           <div className={`${styles.cardImage} relative flex min-h-[190px] flex-col justify-end overflow-hidden rounded-[1.55rem] border border-white/15 bg-black/15 p-5 backdrop-blur-[2px]`}>
             <div className="absolute -right-10 -top-12 size-40 rounded-full bg-[#ffd75f]/20 blur-3xl" />
             <div className="relative flex items-end justify-between gap-4">
