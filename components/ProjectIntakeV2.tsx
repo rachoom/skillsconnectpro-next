@@ -371,6 +371,7 @@ export const ProjectIntakeV2: React.FC = () => {
           image: imageData,
           answers: collectedAnswers,
           questionsAsked: questionsAskedForRequest,
+          checklistOnly: includeCurrentAnswers && usedFallback,
         }),
       });
       const payload = await response.json().catch(() => ({}));

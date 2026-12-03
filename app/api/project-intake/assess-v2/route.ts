@@ -1,6 +1,6 @@
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
 import { customerProjectUsage, readAiResponseCache, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie, writeAiResponseCache } from '@/services/aiUsageGuard';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   buildBaselineQuestions,
@@ -427,7 +427,7 @@ export async function POST(request: NextRequest) {
 
     const apiKey = process.env.GEMINI_API_KEY;
 
-    if (!apiKey) {
+    if (body.checklistOnly === true || !apiKey) {
       return intakeResponse(
         fallbackAssessment(description, answers),
         true,
@@ -444,7 +444,9 @@ export async function POST(request: NextRequest) {
     }
 
     const guarded = await reserveAiUsage(request, customerProjectUsage(Boolean(image)));
-    if (!guarded.allowed) return guarded.response;
+    if (!guarded.allowed) {
+      return intakeResponse(fallbackAssessment(description, answers), true, description, answers, questionsAlreadyAsked);
+    }
     reservation = guarded.reservation;
 
     const answerContext = answers.length > 0
@@ -471,6 +473,7 @@ Question progress:
 - Answers collected: ${answers.length}
 - Normal total target: ${NORMAL_QUESTION_TARGET}
 - Absolute total maximum: ${HARD_QUESTION_LIMIT}
+- Keep summaries to two short sentences and each question and option concise. Suggest at most four materials.
 - Questions remaining before the hard limit: ${hardRemaining}
 
 Return ONLY valid JSON with this exact shape:
@@ -515,11 +518,15 @@ Rules:
       if (data) contents.push({ inlineData: { mimeType: 'image/jpeg', data } });
     }
 
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: image ? 25_000 : 15_000 } });
     const response = await ai.models.generateContent({
       model: 'gemini-3.6-flash',
       contents,
-      config: { responseMimeType: 'application/json', maxOutputTokens: 1100 },
+      config: {
+        responseMimeType: 'application/json',
+        maxOutputTokens: 1100,
+        thinkingConfig: !image && !isFloorPlanRequest(description) ? { thinkingLevel: ThinkingLevel.MINIMAL } : undefined,
+      },
     });
 
     const assessment = normaliseAssessment(parseModelJson(response.text ?? '{}'), 'gemini-3.6-flash');
