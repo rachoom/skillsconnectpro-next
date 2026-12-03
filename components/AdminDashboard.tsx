@@ -149,6 +149,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
   const [search, setSearch] = useState('');
   const [legacyOpen, setLegacyOpen] = useState(false);
   const [error, setError] = useState('');
+  const [assistedOpen, setAssistedOpen] = useState(false);
+  const [assistedSavedId, setAssistedSavedId] = useState<number | null>(null);
+  const [assistedIntake, setAssistedIntake] = useState({ name: '', phone: '', trade: '', location: '', bio: '' });
 
   const fetchData = async () => {
     setLoading(true);
@@ -191,6 +194,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
 
   useEffect(() => {
     void fetchData();
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('assisted') !== '1') return;
+    setAssistedOpen(true);
+    setAssistedIntake({
+      name: params.get('name')?.slice(0, 120) || '',
+      phone: params.get('phone')?.slice(0, 40) || '',
+      trade: params.get('trade')?.slice(0, 600) || '',
+      location: params.get('location')?.slice(0, 250) || '',
+      bio: params.get('bio')?.slice(0, 2000) || '',
+    });
   }, []);
 
   const inviteByArtisan = useMemo(() => {
@@ -254,6 +270,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
       setPreparedWhatsAppLinks(previous => ({ ...previous, [app.id]: url }));
     } catch (caught) {
       alert(caught instanceof Error ? caught.message : 'Unable to create consent invitation.');
+    } finally {
+      setProcessing(null);
+    }
+  };
+
+  const createAssistedApplication = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setProcessing('create-assisted');
+    setAssistedSavedId(null);
+    try {
+      const payload = await dashboardAction('create_assisted_application', assistedIntake);
+      setAssistedSavedId(payload.application.id);
+      await fetchData();
+    } catch (caught) {
+      alert(caught instanceof Error ? caught.message : 'Unable to save this application.');
     } finally {
       setProcessing(null);
     }
@@ -402,6 +433,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
             <div className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Ready for final approval</div>
             <div className="mt-2 text-3xl font-black text-amber-300">{finalApprovals.length}</div>
           </div>
+        </section>
+
+        <section className="mb-8 rounded-2xl border border-amber-300/20 bg-zinc-900/80 p-5 md:p-6" aria-label="Admin-assisted provider registration">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-black text-amber-200">Add an assisted provider application</h2>
+              <p className="mt-1 text-sm text-zinc-400">For providers who send their details through WhatsApp. Saves to the admin review queue, not the public directory.</p>
+            </div>
+            <button type="button" onClick={() => setAssistedOpen(current => !current)} aria-expanded={assistedOpen}
+              className="min-h-11 rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-sm font-bold text-amber-100 hover:bg-amber-300/20">
+              {assistedOpen ? 'Hide form' : '+ Add provider'}
+            </button>
+          </div>
+          {assistedOpen ? (
+            <form onSubmit={(event) => void createAssistedApplication(event)} className="mt-5 space-y-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                {([
+                  ['name', 'Business name'],
+                  ['phone', 'WhatsApp / phone'],
+                  ['trade', 'Services / trades (include every service)'],
+                  ['location', 'Service areas'],
+                ] as const).map(([key, label]) => (
+                  <label key={key} className="block text-sm font-semibold text-zinc-200">
+                    <span>{label}</span>
+                    <input type={key === 'phone' ? 'tel' : 'text'} required
+                      maxLength={key === 'trade' ? 600 : key === 'location' ? 250 : key === 'name' ? 120 : 40}
+                      value={assistedIntake[key]}
+                      onChange={event => setAssistedIntake(current => ({ ...current, [key]: event.target.value }))}
+                      className="mt-2 block min-h-11 w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-white outline-offset-2 outline-amber-300 focus:border-amber-300" />
+                  </label>
+                ))}
+              </div>
+              <label className="block text-sm font-semibold text-zinc-200">
+                <span>Profile description / experience (optional)</span>
+                <textarea rows={3} maxLength={2000} value={assistedIntake.bio}
+                  onChange={event => setAssistedIntake(current => ({ ...current, bio: event.target.value }))}
+                  className="mt-2 block w-full rounded-xl border border-white/15 bg-black/40 px-3 py-3 text-white outline-offset-2 outline-amber-300 focus:border-amber-300" />
+              </label>
+              <p className="text-xs text-zinc-400">Confirm the provider has asked to be registered. Photos and final approval can be completed in the editor after saving.</p>
+              <button type="submit" disabled={processing !== null}
+                className="min-h-12 w-full rounded-xl bg-amber-400 px-5 py-3 font-black text-black hover:bg-amber-300 disabled:opacity-50 sm:w-auto">
+                {processing === 'create-assisted' ? 'Saving application…' : 'Save to New Applications'}
+              </button>
+              {assistedSavedId != null ? (
+                <div role="status" className="rounded-xl border border-teal-400/30 bg-teal-500/10 p-4 text-sm text-teal-100">
+                  Saved application #{assistedSavedId}. It now appears in New Applications below.
+                  <div className="mt-3"><ProfileEditorLink reference={`application-${assistedSavedId}`} /></div>
+                </div>
+              ) : null}
+            </form>
+          ) : null}
         </section>
 
         <section className="mb-14">

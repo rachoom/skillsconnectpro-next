@@ -198,6 +198,57 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, id });
     }
 
+
+    if (action === 'create_assisted_application') {
+      // Admin-only intake for applications collected through WhatsApp or in person.
+      // This inserts into the review queue, never into the public provider directory.
+      const field = (value: unknown, limit: number) =>
+        typeof value === 'string' ? value.trim().slice(0, limit) : '';
+      const name = field(body.name, 120);
+      const phoneInput = field(body.phone, 40);
+      const trade = field(body.trade, 600);
+      const location = field(body.location, 250);
+      const bio = field(body.bio, 2000);
+      const digits = phoneInput.replace(/\D/g, '');
+      const saDigits = digits.startsWith('27') ? digits.slice(2) : digits.startsWith('0') ? digits.slice(1) : '';
+      if (!name || !trade || !location || !/^\d{9}$/.test(saDigits)) {
+        return NextResponse.json({ error: 'Enter a business name, valid South African contact number, services and service areas.' }, { status: 400 });
+      }
+      const phone = `+27${saDigits}`;
+      const forms = Array.from(new Set([phone, `0${saDigits}`, `27${saDigits}`, saDigits, phoneInput]));
+      const [
+        existingApplications,
+        existingProviders,
+        existingWhatsapp,
+      ] = await Promise.all([
+        supabase.from('artisan_applications').select('id, status').in('phone', forms).limit(1),
+        supabase.from('artisans').select('id').in('phone', forms).limit(1),
+        supabase.from('artisans').select('id').in('whatsapp', forms).limit(1),
+      ]);
+      if (existingApplications.error || existingProviders.error || existingWhatsapp.error) {
+        throw existingApplications.error || existingProviders.error || existingWhatsapp.error;
+      }
+      if (existingApplications.data?.length || existingProviders.data?.length || existingWhatsapp.data?.length) {
+        return NextResponse.json({ error: 'This number is already associated with an application or provider. Search the existing record to avoid duplicates.' }, { status: 409 });
+      }
+      const { data: application, error: insertError } = await supabase
+        .from('artisan_applications')
+        .insert({
+          first_name: name,
+          last_name: '',
+          phone,
+          trade,
+          location,
+          bio: bio || 'Submitted through administrator-assisted onboarding.',
+          status: 'pending',
+          referral_source: 'Admin assisted onboarding',
+        })
+        .select('id, first_name, status')
+        .single();
+      if (insertError || !application) throw insertError || new Error('Unable to create application.');
+      return NextResponse.json({ ok: true, application }, { status: 201 });
+    }
+
     if (action === 'update_application') {
       const id = numericId(body.id);
       const changes = (body.changes && typeof body.changes === 'object' && !Array.isArray(body.changes))
