@@ -197,39 +197,6 @@ export const MarketplaceVisualConsistency = () => {
         color: #173827 !important;
       }
 
-      html[data-scp-theme='light'] body[data-scp-surface='directory'] main {
-        background:
-          radial-gradient(circle at 10% 0%, rgba(72, 116, 82, .14), transparent 30rem),
-          #efe8da !important;
-        color: #172019 !important;
-      }
-
-      html[data-scp-theme='light'] body[data-scp-surface='directory'] header {
-        border-color: rgba(52, 82, 61, .12) !important;
-        background: rgba(255, 253, 247, .9) !important;
-        color: #172019 !important;
-      }
-
-      html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='privacyCard'],
-      html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='searchPanel'],
-      html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='card'],
-      html[data-scp-theme='light'] body[data-scp-surface='directory'] [class*='empty'] {
-        border-color: rgba(52, 82, 61, .15) !important;
-        background: rgba(255, 253, 247, .9) !important;
-        color: #172019 !important;
-      }
-
-      html[data-scp-theme='light'] body[data-scp-surface='directory'] :is(p, small):not([role='dialog'] *) {
-        color: #5e695f !important;
-      }
-
-      html[data-scp-theme='light'] body[data-scp-surface='directory'] input,
-      html[data-scp-theme='light'] body[data-scp-surface='directory'] select {
-        border-color: #9faf9f !important;
-        background: #ffffff !important;
-        color: #172019 !important;
-      }
-
       html[data-scp-theme='light'] body[data-scp-surface='join'] main {
         background:
           radial-gradient(circle at 10% 0%, rgba(72, 116, 82, .15), transparent 30rem),

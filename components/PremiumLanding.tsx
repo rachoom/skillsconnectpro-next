@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import styles from './PremiumLanding.module.css';
 import { AppIntro } from './AppIntro';
+import { ThemeModeToggle } from './ThemeModeToggle';
 
 const services = [
   { label: 'Mechanics', icon: Car, detail: 'Vehicle service & repairs', image: '/artisans/Cards/Mechanic.png' },
@@ -93,16 +94,11 @@ const mzansiPhrases = [
 export function PremiumLanding() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [languageIndex, setLanguageIndex] = useState(0);
-  const [introReveal, setIntroReveal] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false);
   const [homeContext, setHomeContext] = useState<HomeContext | null>(null);
-  const revealTimer = useRef<number | null>(null);
+  const introButton = useRef<HTMLButtonElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const closeMenu = () => setMenuOpen(false);
-  const revealHomepage = () => {
-    setIntroReveal(true);
-    if (revealTimer.current) window.clearTimeout(revealTimer.current);
-    revealTimer.current = window.setTimeout(() => setIntroReveal(false), 1100);
-  };
 
   useEffect(() => {
     let cancelled = false;
@@ -124,7 +120,6 @@ export function PremiumLanding() {
     void loadHomeContext();
     return () => {
       cancelled = true;
-      if (revealTimer.current) window.clearTimeout(revealTimer.current);
     };
   }, []);
 
@@ -143,7 +138,7 @@ export function PremiumLanding() {
 
   return (
     <main className={styles.page} data-design="premium-2026">
-      <AppIntro onReveal={revealHomepage} />
+      {introOpen && <AppIntro onClose={() => { setIntroOpen(false); introButton.current?.focus(); }} />}
       <a className={styles.skip} href="#start-request">Skip to request a service</a>
 
       <nav
@@ -170,6 +165,7 @@ export function PremiumLanding() {
             <Link href="/plans?audience=providers">Provider plans</Link>
           </div>
           <div className={styles.navActions}>
+            <ThemeModeToggle inline />
             <Link href={homeContext?.providerAccess ? "/artisan-business" : "/join"} className={styles.join}>
               <span className={styles.joinIcon}><BriefcaseBusiness size={16} aria-hidden="true" /></span>
               <span>{homeContext?.providerAccess ? 'Provider workspace' : 'Join as provider'}</span>
@@ -203,17 +199,17 @@ export function PremiumLanding() {
         )}
       </nav>
 
-      <section className={styles.spotlight} data-intro-reveal={introReveal ? 'true' : 'false'} aria-labelledby="home-heading">
-        <picture className={styles.heroArt}>
-          <source media="(max-width: 640px)" srcSet="https://d2jqrm6oza8nb6.cloudfront.net/datasets/8133b34a-2556-461d-97e5-ff08cf09c865.png?_jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJrZXlIYXNoIjoiNzkxMzc2ZTYwZmJlMjRmYiIsImJ1Y2tldCI6InJ1bndheS1kYXRhc2V0cyIsInN0YWdlIjoicHJvZCIsImV4cCI6MTc5NTI3Mzk1OH0.mJFOZQIpEfYtK0Zusjyy_Q-ADT3JxjqhAXpxw_sDUhU" />
-          <img
-            src="https://d2jqrm6oza8nb6.cloudfront.net/datasets/74c396be-2754-4182-a72c-c93cacdc52c4.png?_jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJrZXlIYXNoIjoiMWVkYzI5ZTIxOWQ2NmMwMSIsImJ1Y2tldCI6InJ1bndheS1kYXRhc2V0cyIsInN0YWdlIjoicHJvZCIsImV4cCI6MTc5NTI1NTUyMn0.DyYiXqMzfMvZVpVsGwTPTXKYSXHwUYeAKPuQ28syTw0"
-            alt="A South African family outside their home while local skilled workers complete renovations"
+      <section className={styles.spotlight} aria-labelledby="home-heading">
+        <div className={styles.heroArt} aria-hidden="true">
+          <Image
+            src="/plan-backgrounds/plans-hero-homeowner-artisan.webp"
+            alt=""
             className={styles.heroImage}
-            fetchPriority="high"
-            onError={(event) => { event.currentTarget.style.display = 'none'; }}
+            fill
+            priority
+            sizes="100vw"
           />
-        </picture>
+        </div>
         <div className={styles.scrim} aria-hidden="true" />
         <div className={styles.spotlightInner}>
           <div className={styles.pitch}>
@@ -332,7 +328,7 @@ export function PremiumLanding() {
           </div>
         </div>
         <div className={styles.mzansiVisual}>
-          <Image src="https://images.pexels.com/photos/5298215/pexels-photo-5298215.jpeg?auto=compress&cs=tinysrgb&w=1600" alt="South African construction workers collaborating on a project" fill sizes="(max-width: 640px) calc(100vw - 40px), (max-width: 1280px) 48vw, 584px" />
+          <Image src="/artisans/Cards/builders.png" alt="Builders working on a property" fill sizes="(max-width: 640px) calc(100vw - 40px), (max-width: 1280px) 48vw, 584px" />
           <div className={styles.networkCard}>
             <span><span className={styles.liveDot} /> LOCAL NETWORK</span>
             <strong>Rooted in Mzansi.<br />Built around you.</strong>
@@ -362,7 +358,7 @@ export function PremiumLanding() {
       <section id="how-it-works" className={`${styles.section} ${styles.process}`}>
         <div className={styles.headingRow}>
           <div><span className={styles.kicker}>LESS SEARCHING. MORE PROGRESS.</span><h2>A smarter route from need to done.</h2></div>
-          <p>Describe it. Compare. Choose. We keep the steps together.</p>
+          <button type="button" ref={introButton} className={styles.introButton} onClick={() => setIntroOpen(true)}>Watch the introduction <ArrowRight size={16} aria-hidden="true" /></button>
         </div>
         <div className={styles.stepGrid}>
           {steps.map((step, index) => (
@@ -457,7 +453,7 @@ export function PremiumLanding() {
 
       <footer className={styles.footer}>
         <Link href="/" className={styles.brand} aria-label="Skills Connect Pro home"><Image src="/logo-new.svg" alt="Skills Connect Pro" width={220} height={58} /></Link>
-        <div><Link href="/get-help">Request a service</Link><Link href="/browse-providers">Find a provider</Link><Link href="/assistant">AI Project Assistant</Link><Link href="/plans?audience=providers">Provider plans</Link></div>
+        <div><Link href="/get-help">Request a service</Link><Link href="/browse-providers">Find a provider</Link><Link href="/assistant">AI Project Assistant</Link><Link href="/plans?audience=providers">Provider plans</Link><Link href="/terms">Terms</Link><Link href="/privacy-policy">Privacy</Link></div>
         <p>Starting in Ekurhuleni. Built to grow across Mzansi. Customers contract directly with independent providers.</p>
       </footer>
     </main>

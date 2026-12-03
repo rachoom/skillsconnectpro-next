@@ -448,3 +448,89 @@
   .discoveryPrompt { grid-template-columns: 1.45fr auto; align-items: center; }
   .discoveryPrompt button { padding-inline: 1rem; }
 }
+.headerActions { display: flex; align-items: center; gap: .55rem; }
+.headerActions :is(a,button), .backLink { min-height: 44px; }
+.intro { padding-bottom: 1.25rem; }
+.intro > p { max-width: 42rem; margin-top: .6rem; color: #d3d5ca; line-height: 1.6; }
+.filterGroup { display: grid; gap: .45rem; min-width: 0; }
+.filterGroup label { font-size: .875rem; font-weight: 750; }
+.searchField { position: relative; }
+.searchField :is(input, select) { min-width: 0; padding-block: .6rem; }
+.searchField select { appearance: none; padding-inline-end: 2rem; }
+.searchField input::-webkit-search-cancel-button { appearance: none; }
+.filterChevron { position: absolute; inset-inline-end: .85rem; pointer-events: none; }
+.clearSearch { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: .6rem; color: inherit; }
+.page .searchField :is(input,select):focus-visible { outline: 0 !important; box-shadow: none !important; }
+.searchField:focus-within { outline: 2px solid #ffda69; outline-offset: 3px; }
+.resultsHeading h2 { font-size: clamp(1.3rem, 5vw, 1.85rem); }
+.empty { border-style: solid; }
+.empty > svg { margin-inline: auto; }
+.modal { position: fixed; inset: auto 0 0; margin-inline: auto; max-height: calc(100dvh - .75rem); overscroll-behavior: contain; }
+.modal::backdrop { background: rgba(13, 24, 20, .68); }
+:global(html):has(.modal[open]) { overflow: hidden; }
+.modalBody { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+
+:global(html[data-scp-theme='light']) .page {
+  background: var(--customer-canvas);
+  color: var(--customer-ink);
+}
+:global(html[data-scp-theme='light']) .header {
+  background: var(--customer-paper);
+  border-color: var(--customer-line);
+}
+:global(html[data-scp-theme='light']) :is(.backLink,.modalTitleRow h2,.about p,.workHeading strong) { color: var(--customer-ink); }
+:global(html[data-scp-theme='light']) :is(.intro > p,.empty p,.loading,.cardBody > p,.reputationRow small,.location,.modalReputation span,.workHeading small,.discoveryPrompt p) { color: var(--customer-muted); }
+:global(html[data-scp-theme='light']) .page :is(.searchPanel,.card,.empty,.about,.workSection) {
+  background: var(--customer-paper);
+  border-color: var(--customer-line);
+  box-shadow: var(--customer-elevation);
+}
+:global(html[data-scp-theme='light']) .searchField {
+  background: var(--customer-paper);
+  border: 1px solid var(--customer-field-line);
+  color: var(--customer-ink);
+}
+:global(html[data-scp-theme='light']) .searchField :is(input,select,option) { background: var(--customer-paper); color: var(--customer-ink); }
+:global(html[data-scp-theme='light']) .searchField input::placeholder { color: var(--customer-muted); opacity: 1; }
+:global(html[data-scp-theme='light']) .searchField:focus-within { outline-color: var(--customer-focus); }
+:global(html[data-scp-theme='light']) .searchField svg { color: var(--customer-focus); }
+:global(html[data-scp-theme='light']) :is(.recoveryActions button,.cardActions button,.shareCta) {
+  background: var(--customer-paper);
+  border: 1px solid var(--customer-field-line);
+  color: var(--customer-ink);
+}
+:global(html[data-scp-theme='light']) :is(.recoveryActions button,.cardActions button,.shareCta):hover { background: var(--customer-soft); }
+:global(html[data-scp-theme='light']) .page :is(.headerCta,.cardActions a,.empty a,.modalCta) {
+  background: var(--customer-gold);
+  border-color: transparent;
+  color: var(--customer-ink);
+}
+:global(html[data-scp-theme='light']) .page .empty > svg { background: #e5efe9; border-color: #d2e4d9; color: var(--customer-focus); }
+:global(html[data-scp-theme='light']) :is(.modal,.modalBody,.identityPanel) {
+  background: var(--customer-paper);
+  color: var(--customer-ink);
+  border-color: var(--customer-line);
+}
+:global(html[data-scp-theme='light']) .identityPanel h2 { color: var(--customer-ink); text-shadow: none; }
+:global(html[data-scp-theme='light']) .identityPanel > img { box-shadow: 0 0 0 4px var(--customer-paper), var(--customer-elevation); }
+:global(html[data-scp-theme='light']) :is(.identityPanel .location,.identityPanel .modalReputation span,.discoveryPrompt p) { color: var(--customer-muted); }
+:global(html[data-scp-theme='light']) :is(.identityPanel .modalReputation,.reputationRow,.privacyNotice,.discoveryPrompt) {
+  background: var(--customer-soft);
+  color: var(--customer-ink);
+  border-color: var(--customer-line);
+  box-shadow: none;
+}
+:global(html[data-scp-theme='light']) :is(.cardBody > strong,.reputationRow span,.identityPanel .modalTitleRow span,.identityPanel .modalReputation strong,.about > span,.workHeading span,.discoveryPrompt span,.shareStatus) { color: var(--customer-gold-ink); }
+:global(html[data-scp-theme='light']) :is(.identityPanel svg,.privacyNotice svg) { color: var(--customer-focus); }
+:global(html[data-scp-theme='light']) .discoveryPrompt strong { color: var(--customer-ink); }
+
+@media (min-width: 640px) { .modal { inset: 0; margin: auto; max-height: 90dvh; } }
+@media (max-width: 480px) {
+  .page .headerInner { flex-wrap: nowrap; }
+  .headerActions .headerCta { font-size: .8rem; padding-inline: .65rem; }
+  .headerCta svg { display: none; }
+  .intro h1 { font-size: clamp(1.85rem, 8vw, 2.4rem); letter-spacing: -.04em; }
+  .intro > p { font-size: .875rem; }
+  .searchPanel { padding: 1rem; }
+  .modalBody { padding-inline: 1rem; }
+}

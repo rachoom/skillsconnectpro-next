@@ -42,7 +42,7 @@ export default async function CustomerCheckoutPage({
   return (
     <CustomerTransactionShell label="Secure homeowner checkout">
       <div className="mx-auto max-w-2xl">
-        <Link href="/plans?audience=homeowners" className="inline-flex items-center gap-2 text-sm font-bold text-[#ffe17a]">
+        <Link href="/plans?audience=homeowners" data-transaction-secondary className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#ffe17a]">
           <ArrowLeft size={17} /> Back to homeowner plans
         </Link>
 
@@ -50,13 +50,12 @@ export default async function CustomerCheckoutPage({
           <div className="flex size-12 items-center justify-center rounded-2xl border border-[#ffd75f]/35 bg-[#ffd75f]/10 text-[#ffe17a]">
             <CreditCard size={23} />
           </div>
-          <p className="mt-6 text-xs font-black uppercase tracking-[0.15em] text-[#ffe17a]">Secure homeowner checkout</p>
           <h1 className="mt-3 text-3xl font-black text-white">{plan.name} · {price}</h1>
           <p className="mt-4 text-sm leading-7 text-white/68">
             This is a once-off {plan.duration_days}-day project pass. Continue straight to PayFast — no Skills Connect Pro account is required before payment.
           </p>
 
-          <div className="mt-7 grid grid-cols-[1fr_auto] items-end gap-5 rounded-2xl border border-[#ffd75f]/22 bg-[#ffd75f]/[.07] p-5">
+          <div data-transaction-panel="summary" className="mt-7 grid grid-cols-[1fr_auto] items-end gap-5 rounded-2xl border border-[#ffd75f]/22 bg-[#ffd75f]/[.07] p-5">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[.16em] text-[#ffe17a]">Order summary</p>
               <p className="mt-2 text-sm font-bold text-white">{plan.name}</p>
@@ -68,7 +67,9 @@ export default async function CustomerCheckoutPage({
             </div>
           </div>
 
-          <div className="mt-5 rounded-2xl border border-white/12 bg-black/25 p-5 backdrop-blur-xl">
+          <CustomerCheckoutForm planCode={plan.code} price={price} />
+
+          <div data-transaction-panel="details" className="mt-5 rounded-2xl border border-white/12 bg-black/25 p-5 backdrop-blur-xl">
             <div className="flex gap-3">
               <LockKeyhole className="mt-0.5 shrink-0 text-[#ffe17a]" size={19} />
               <div>
@@ -80,22 +81,23 @@ export default async function CustomerCheckoutPage({
             </div>
           </div>
 
-          <div className="mt-6 flex gap-3 rounded-2xl border border-[#55d995]/20 bg-[#0b2a19] p-4 text-white">
+          <div data-transaction-panel="secure" className="mt-6 flex gap-3 rounded-2xl border border-[#55d995]/20 bg-[#0b2a19] p-4 text-white">
             <ShieldCheck className="shrink-0 text-[#65f3a7]" size={19} />
             <p className="text-sm leading-6">Your card details are entered on PayFast and are not stored by Skills Connect Pro.</p>
           </div>
 
           {user ? (
-            <div className="mt-6 rounded-2xl border border-[#55d995]/25 bg-[#0b2a19] p-5">
+            <div data-transaction-panel="secure" className="mt-6 rounded-2xl border border-[#55d995]/25 bg-[#0b2a19] p-5">
               <p className="font-bold text-white">You are signed in</p>
               <p className="mt-2 text-sm leading-6 text-white/70">Your plan will be linked to your account once PayFast confirms payment.</p>
             </div>
           ) : (
-            <div className="mt-6 rounded-2xl border border-[#ffd75f]/25 bg-[#ffd75f]/[.07] p-5">
-              <h2 className="font-black text-white">Choose how to continue</h2>
-              <p className="mt-2 text-sm leading-6 text-white/70">Pay as a guest using the button below, or sign in first to link your purchase to your account automatically.</p>
+            <div data-transaction-panel="details" className="mt-6 rounded-2xl border border-[#ffd75f]/25 bg-[#ffd75f]/[.07] p-5">
+              <h2 className="font-black text-white">Prefer to sign in first?</h2>
+              <p className="mt-2 text-sm leading-6 text-white/70">Sign in to link your purchase to your account automatically.</p>
               <Link
                 href={`/sign-in?next=${encodeURIComponent(checkoutPath)}`}
+                data-transaction-secondary
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-[#ffd75f]/60 px-4 py-3.5 text-sm font-black text-[#ffe17a] transition hover:bg-[#ffd75f]/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ffd75f]"
               >
                 <Mail size={18} aria-hidden="true" /> Sign in with email or Google
@@ -104,7 +106,6 @@ export default async function CustomerCheckoutPage({
             </div>
           )}
 
-          <CustomerCheckoutForm planCode={plan.code} price={price} />
         </section>
       </div>
     </CustomerTransactionShell>

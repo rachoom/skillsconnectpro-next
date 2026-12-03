@@ -48,3 +48,32 @@
       linear-gradient(0deg, #061008, rgba(6,16,8,.25) 46%, transparent);
   }
 }
+:global(html[data-scp-theme='light']) .homeownerPage { background: var(--customer-canvas); color: var(--customer-ink); }
+:global(html[data-scp-theme='light']) .homeownerPage > nav { background: var(--customer-paper); border-color: var(--customer-line); }
+:global(html[data-scp-theme='light']) .homeownerPage > nav img { background: #15221d; border-radius: .65rem; padding: .3rem .6rem; }
+:global(html[data-scp-theme='light']) .homeownerPage > nav span,
+:global(html[data-scp-theme='light']) .homeownerPage > footer,
+:global(html[data-scp-theme='light']) .homeownerPlans :is(p[class*='text-white/'], span[class*='text-white/'], td) { color: var(--customer-muted); }
+:global(html[data-scp-theme='light']) .homeownerPlans :is(h2,h3, li, caption, th) { color: var(--customer-ink); }
+:global(html[data-scp-theme='light']) .homeownerPlans [class*='text-[#ffe17a]'] { color: var(--customer-gold-ink); }
+:global(html[data-scp-theme='light']) .homeownerPlans [class*='text-white/70']:has(> svg) { background: #e5efe9; color: var(--customer-focus); border-color: #c3d8cd; }
+:global(html[data-scp-theme='light']) :is(.homeownerCard,.comparison) { background: var(--customer-paper); border-color: var(--customer-line); box-shadow: var(--customer-elevation); }
+:global(html[data-scp-theme='light']) .homeownerCard .cardImage { background: #172d23; }
+:global(html[data-scp-theme='light']) .homeownerCard .cardImage p:first-child { color: #ffe17a; }
+:global(html[data-scp-theme='light']) .planDetails { background: var(--customer-paper); color: var(--customer-ink); border-color: var(--customer-line); box-shadow: none; }
+:global(html[data-scp-theme='light']) .planDetails > p:first-child,
+:global(html[data-scp-theme='light']) .planTitle > p { color: var(--customer-gold-ink); }
+:global(html[data-scp-theme='light']) .planDetails li svg { color: var(--customer-focus); }
+:global(html[data-scp-theme='light']) .planDetails a { color: var(--customer-ink); background: var(--customer-gold); border-color: transparent; box-shadow: none; }
+:global(html[data-scp-theme='light']) .comparison :is(thead,tr) { border-color: var(--customer-line); }
+:global(html[data-scp-theme='light']) .comparison thead { background: var(--customer-soft); }
+:global(html[data-scp-theme='light']) .homeownerPage > footer { border-color: var(--customer-line); }
+
+@media (max-width: 640px) {
+  .homeownerCard .cardImage { min-height: 138px; }
+  .planTitle h3 { font-size: clamp(1.45rem, 7vw, 1.8rem); }
+  .comparison { border-radius: 1.25rem; }
+  .comparison table { table-layout: fixed; }
+  .comparison :is(th,td) { padding: .65rem .35rem; font-size: .75rem; overflow-wrap: anywhere; letter-spacing: normal; }
+  .comparison :is(th,td):first-child { width: 36%; padding-inline-start: .7rem; }
+}

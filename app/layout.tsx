@@ -14,12 +14,12 @@ const themeInitialiser = `
   (function () {
     try {
       var saved = window.localStorage.getItem('scp-theme');
-      var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+      var theme = saved === 'light' || saved === 'dark' ? saved : 'light';
       document.documentElement.dataset.scpTheme = theme;
       document.documentElement.style.colorScheme = theme;
     } catch (error) {
-      document.documentElement.dataset.scpTheme = 'dark';
-      document.documentElement.style.colorScheme = 'dark';
+      document.documentElement.dataset.scpTheme = 'light';
+      document.documentElement.style.colorScheme = 'light';
     }
   })();
 `;
