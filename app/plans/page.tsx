@@ -21,10 +21,21 @@ const customerPlans = [
 ] as const;
 
 const providerAccents = {
-  starter: { icon: HardHat, accent: 'green' },
+  starter: { icon: HardHat, accent: 'blue' },
   growth: { icon: Sparkles, accent: 'gold', featured: true },
-  pro: { icon: BriefcaseBusiness, accent: 'blue' },
+  pro: { icon: BriefcaseBusiness, accent: 'violet' },
 } as const;
+
+const packAccents: Record<string, string> = {
+  'lead-pack-4': 'blue',
+  'lead-pack-10': 'gold',
+  'lead-pack-25': 'violet',
+};
+
+const customerColumns = customerPlans.map(plan => ({
+  name: plan.code === 'project_pass_90' ? 'Project Pass' : plan.name,
+  accent: plan.accent,
+}));
 
 const customerComparison = [
   ['Price', ...customerPlans.map(plan => plan.price)],
@@ -50,7 +61,8 @@ function FeatureList({ items }: { items: readonly string[] }) {
   );
 }
 
-function PlanCard({ name, price, cadence, summary, cta, href, icon: Icon, accent, featured = false, highlights, more }: {
+function PlanCard({ id, name, price, cadence, summary, cta, href, icon: Icon, accent, featured = false, highlights, more }: {
+  id: string;
   name: string;
   price: string;
   cadence: string;
@@ -64,36 +76,57 @@ function PlanCard({ name, price, cadence, summary, cta, href, icon: Icon, accent
   more?: readonly string[];
 }) {
   return (
-    <article className={styles.card} data-accent={accent} data-featured={featured || undefined}>
-      <div className={styles.cardHeader}>
-        <span className={styles.cardIcon}><Icon size={21} aria-hidden /></span>
-        <h3>{name}</h3>
+    <article id={id} aria-labelledby={`${id}-title`} className={`${styles.card} ${styles.tier}`} data-accent={accent} data-featured={featured || undefined}>
+      <div className={styles.cardLead}>
+        <div className={styles.cardHeader}>
+          <span className={styles.cardIcon}><Icon size={22} aria-hidden /></span>
+          <h3 id={`${id}-title`}>{name}</h3>
+        </div>
+        <p className={styles.price}><strong>{price}</strong><span>{cadence}</span></p>
       </div>
-      <p className={styles.price}><strong>{price}</strong><span>{cadence}</span></p>
-      <p className={styles.summary}>{summary}</p>
-      <Link className={styles.selectPlan} href={href}>{cta}<ArrowRight size={17} aria-hidden="true" /></Link>
-      <FeatureList items={highlights} />
-      {more && more.length > 0 && (
-        <details className={styles.more}>
-          <summary>More features<span className={styles.srOnly}> for {name}</span><ChevronDown size={17} aria-hidden="true" /></summary>
-          <FeatureList items={more} />
-        </details>
-      )}
+      <div className={styles.cardBody}>
+        <p className={styles.summary}>{summary}</p>
+        <Link className={styles.selectPlan} href={href}>
+          {cta}<span className={styles.actionIcon}><ArrowRight size={17} aria-hidden="true" /></span>
+        </Link>
+        <FeatureList items={highlights} />
+        {more && more.length > 0 && (
+          <details className={styles.more}>
+            <summary>More features<span className={styles.srOnly}> for {name}</span><ChevronDown size={17} aria-hidden="true" /></summary>
+            <FeatureList items={more} />
+          </details>
+        )}
+      </div>
     </article>
   );
 }
 
-function Comparison({ id, title, names, rows }: { id: string; title: string; names: readonly string[]; rows: string[][] }) {
+function PlanShortcuts({ plans }: { plans: Array<{ id: string; name: string; price: string; accent: string }> }) {
+  return (
+    <nav className={styles.shortcuts} aria-label="Jump to a plan">
+      {plans.map(plan => (
+        <a key={plan.id} className={styles.tier} data-accent={plan.accent} href={`#${plan.id}`}>
+          <span>{plan.name}</span>
+          <span><strong>{plan.price}</strong><ArrowDown size={14} aria-hidden="true" /></span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+function Comparison({ id, title, rows }: { id: string; title: string; rows: string[][] }) {
   return (
     <section id={id} className={styles.compare} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{title}</h2>
       <div className={styles.tableFrame}>
         <table aria-labelledby={`${id}-title`}>
-          <thead><tr><th scope="col">Feature</th>{names.map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
+          <thead><tr><th scope="col">Feature</th>{customerColumns.map(({ name, accent }) => (
+            <th scope="col" key={name} className={styles.tier} data-accent={accent}>{name}</th>
+          ))}</tr></thead>
           <tbody>{rows.map(([feature, ...values]) => (
             <tr key={feature}>
               <th scope="row">{feature}</th>
-              {values.map((value, index) => <td key={names[index]}>{value === '—' ? <><span aria-hidden="true">—</span><span className={styles.srOnly}>Not included</span></> : value}</td>)}
+              {values.map((value, index) => <td key={customerColumns[index].name}>{value === '—' ? <><span aria-hidden="true">—</span><span className={styles.srOnly}>Not included</span></> : value}</td>)}
             </tr>
           ))}</tbody>
         </table>
@@ -121,6 +154,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   const subscriptions = providerPlans.filter(plan => plan.kind === 'subscription');
   const packs = providerPlans.filter(plan => plan.kind === 'lead_pack');
   const hardware = hardwareQuotesEnabled();
+  const subscriptionAccent = (slug: string) => providerAccents[slug as keyof typeof providerAccents] ?? providerAccents.starter;
 
   return (
     <main className={styles.page}>
@@ -153,18 +187,18 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
         {providerView ? (
           <>
             <PlanSection id="providers" title="Monthly subscriptions" note="Start with your first three complimentary leads. Compare monthly options when you need ongoing access.">
+              <PlanShortcuts plans={subscriptions.map(plan => ({ id: plan.slug, name: plan.name, price: plan.price, accent: subscriptionAccent(plan.slug).accent }))} />
               <div className={styles.cardGrid}>
-                {subscriptions.map(plan => {
-                  const style = providerAccents[plan.slug as keyof typeof providerAccents] || providerAccents.starter;
-                  return <PlanCard key={plan.slug} name={plan.name} price={plan.price} cadence={plan.cadence} summary={plan.audience} cta={`Choose ${plan.name}`} href={providerCheckoutHref(plan.slug)} highlights={plan.included} {...style} />;
-                })}
+                {subscriptions.map(plan => (
+                  <PlanCard key={plan.slug} id={plan.slug} name={plan.name} price={plan.price} cadence={plan.cadence} summary={plan.audience} cta={`Choose ${plan.name}`} href={providerCheckoutHref(plan.slug)} highlights={plan.included} {...subscriptionAccent(plan.slug)} />
+                ))}
               </div>
             </PlanSection>
 
             <PlanSection id="lead-packs" title="Once-off lead packs" note="Each credit unlocks an opportunity brief and response tools. Buy credits as you need them, with no monthly commitment.">
               <div className={styles.packGrid}>
                 {packs.map(pack => (
-                  <article key={pack.slug} className={styles.pack}>
+                  <article key={pack.slug} className={`${styles.pack} ${styles.tier}`} data-accent={packAccents[pack.slug] ?? 'gold'}>
                     <span className={styles.cardIcon}><Ticket size={21} aria-hidden="true" /></span>
                     <div><h3>{pack.name}</h3><p><strong>{pack.price}</strong> <span>{pack.cadence}</span></p></div>
                     <Link href={providerCheckoutHref(pack.slug)} className={styles.packLink} aria-label={`Choose ${pack.name}`}>Choose<ArrowRight size={16} aria-hidden="true" /></Link>
@@ -176,16 +210,17 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
         ) : (
           <>
             <PlanSection id="homeowners" title="Choose your project access" note="Paid homeowner passes end after 30 or 90 days. They don’t renew automatically.">
+              <PlanShortcuts plans={customerPlans.map((plan, index) => ({ id: plan.code, name: customerColumns[index].name, price: plan.price, accent: plan.accent }))} />
               <div className={styles.cardGrid}>
                 {customerPlans.map(plan => {
                   const features = [...customerPlanBenefits[plan.code], ...(hardware ? ['Hardware quotation requests'] : [])];
                   const highlights = plan.topFeatures.map(index => features[index]);
                   const more = features.filter(feature => !highlights.includes(feature));
-                  return <PlanCard key={plan.code} name={plan.name} price={plan.price} cadence={plan.cadence} summary={plan.summary} cta={plan.cta} icon={plan.icon} accent={plan.accent} featured={'featured' in plan} href={plan.code === 'free' ? '/assistant' : `/customer-checkout?plan=${plan.code}`} highlights={highlights} more={more} />;
+                  return <PlanCard key={plan.code} id={plan.code} name={plan.name} price={plan.price} cadence={plan.cadence} summary={plan.summary} cta={plan.cta} icon={plan.icon} accent={plan.accent} featured={'featured' in plan} href={plan.code === 'free' ? '/assistant' : `/customer-checkout?plan=${plan.code}`} highlights={highlights} more={more} />;
                 })}
               </div>
             </PlanSection>
-            <Comparison id="compare-homeowner" title="Compare homeowner plan features" names={['Free', 'Basic', 'Project Pass']} rows={hardware ? [...customerComparison, ['Hardware quote requests', '1', '3', '10']] : customerComparison} />
+            <Comparison id="compare-homeowner" title="Compare homeowner plan features" rows={hardware ? [...customerComparison, ['Hardware quote requests', '1', '3', '10']] : customerComparison} />
           </>
         )}
 
