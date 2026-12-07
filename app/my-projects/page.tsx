@@ -47,6 +47,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
   const activePlan = (subscriptions ?? []).find((subscription) => !subscription.ends_at || new Date(subscription.ends_at).getTime() > Date.now()) ?? null;
   const activePlanLabel = activePlan?.plan_code === 'project_pass_90' ? 'Home Project Pass' : activePlan?.plan_code === 'basic_30' ? 'Basic' : 'Free';
   const claimState = Array.isArray(params.claim) ? params.claim[0] : params.claim;
+  const dashboardState = Array.isArray(params.dashboard) ? params.dashboard[0] : params.dashboard;
 
   return (
     <main className={styles.page} data-workspace-shell>
@@ -54,6 +55,8 @@ export default async function MyProjectsPage({ searchParams }: Props) {
       <div className={styles.shell}>
         {claimState === 'saved' && <div className={styles.notice}>Project saved. You can now reopen it from any device.</div>}
         {claimState === 'failed' && <div className={styles.error}>We could not attach that guest project. Its original secure project link still works.</div>}
+        {dashboardState === 'not-authorised' && <div className={styles.error} role="alert">This dashboard could not be opened with your current account. Please check that you are signed in to the account that owns the project, or use your original secure project link.</div>}
+        {dashboardState === 'unavailable' && <div className={styles.error} role="alert">We could not open your project dashboard right now. Your saved project has not been changed. Please try Open Project Dashboard again, or use Manage Project.</div>}
         {error && <div className={styles.error}>Your workspace could not be loaded: {error.message}</div>}
 
         <section className={styles.hero}>
@@ -72,6 +75,42 @@ export default async function MyProjectsPage({ searchParams }: Props) {
           <div className={styles.stat}><i className={styles.statIcon}><ShieldCheck aria-hidden="true" /></i><span>Account access</span><strong style={{ fontSize: '1.05rem', textTransform: 'capitalize' }}>{roleLabels.join(' · ') || 'Customer'}</strong></div>
         </section>
 
+        <h2 id="saved-projects-heading" style={{ margin: '28px 0 16px' }}>Your projects</h2>
+        <section className={styles.grid} aria-labelledby="saved-projects-heading">
+          {(projects ?? []).map((project) => (
+            <article className={styles.projectCard} key={project.id}>
+              <div className={styles.cardTop}>
+                <span className={styles.category}>{project.category}</span>
+                <span className={styles.status}>{customerProjectStatusLabel(project.status)}</span>
+              </div>
+              <h2>{project.title}</h2>
+              <p className={styles.description}>{project.customer_description}</p>
+              <div className={styles.meta}>
+                <span><MapPin size={15} /> {project.location_text}</span>
+                <span><CalendarDays size={15} /> {new Date(project.updated_at).toLocaleDateString('en-ZA', { dateStyle: 'medium' })}</span>
+              </div>
+              <div className={styles.open}><span>{money(project.estimated_min, project.estimated_max)}</span></div>
+              <div className={styles.projectActions}>
+                <Link href={`/my-projects/${project.id}/dashboard`} prefetch={false} className={styles.dashboardAction} aria-label={`Open project dashboard: ${project.title}`}>
+                  <LayoutDashboard size={17} aria-hidden="true" /> Open Project Dashboard
+                </Link>
+                <Link href={`/my-projects/${project.id}`} className={styles.secondaryProjectAction}>
+                  Manage Project <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              </div>
+            </article>
+          ))}
+          {!projects?.length && (
+            <div className={styles.empty}>
+              <div className={styles.emptyIcon}><FolderKanban size={30} /></div>
+              <h2>Your first workspace is ready when you are.</h2>
+              <p>Use the AI Project Assistant to clarify a job, build a preliminary estimate and save it as a project.</p>
+              <Link href="/assistant" className={styles.primaryLink} style={{ display: 'inline-flex' }}><Plus size={17} /> Plan a project</Link>
+            </div>
+          )}
+        </section>
+
+        <h2 style={{ margin: '32px 0 16px' }}>Workspace tools</h2>
         <section className={styles.grid} aria-label="Workspace shortcuts" style={{ marginBottom: 28 }}>
           {linkedArtisanRole ? (
             <Link href="/artisan-business" className={styles.projectCard}>
@@ -114,40 +153,6 @@ export default async function MyProjectsPage({ searchParams }: Props) {
             <p className={styles.description}>See material-price requests and compare quotations sent back by participating hardware suppliers.</p>
             <div className={styles.open}><span>Open hardware quotations</span><ArrowRight size={19} /></div>
           </Link>)}
-        </section>
-
-        <section className={styles.grid} aria-label="Saved projects">
-          {(projects ?? []).map((project) => (
-            <article className={styles.projectCard} key={project.id}>
-              <div className={styles.cardTop}>
-                <span className={styles.category}>{project.category}</span>
-                <span className={styles.status}>{customerProjectStatusLabel(project.status)}</span>
-              </div>
-              <h2>{project.title}</h2>
-              <p className={styles.description}>{project.customer_description}</p>
-              <div className={styles.meta}>
-                <span><MapPin size={15} /> {project.location_text}</span>
-                <span><CalendarDays size={15} /> {new Date(project.updated_at).toLocaleDateString('en-ZA', { dateStyle: 'medium' })}</span>
-              </div>
-              <div className={styles.open}><span>{money(project.estimated_min, project.estimated_max)}</span></div>
-              <div className={styles.projectActions}>
-                <Link href={`/my-projects/${project.id}`} className={styles.secondaryProjectAction}>
-                  Manage project <ArrowRight size={17} />
-                </Link>
-                <Link href={`/my-projects/${project.id}/dashboard`} className={styles.dashboardAction}>
-                  <LayoutDashboard size={17} /> Provider updates
-                </Link>
-              </div>
-            </article>
-          ))}
-          {!projects?.length && (
-            <div className={styles.empty}>
-              <div className={styles.emptyIcon}><FolderKanban size={30} /></div>
-              <h2>Your first workspace is ready when you are.</h2>
-              <p>Use the AI Project Assistant to clarify a job, build a preliminary estimate and save it as a project.</p>
-              <Link href="/assistant" className={styles.primaryLink} style={{ display: 'inline-flex' }}><Plus size={17} /> Plan a project</Link>
-            </div>
-          )}
         </section>
       </div>
     </main>

@@ -64,8 +64,8 @@ export default async function ProjectWorkspacePage({ params }: Props) {
           <Link href="/my-projects" className={styles.back}><ArrowLeft size={18} /> All projects</Link>
           <div className={styles.navActions}>
             {project.customer_id === user.id && (
-              <Link href={`/my-projects/${id}/dashboard`} className={styles.primaryLink}>
-                <LayoutDashboard size={17} /> Provider updates
+              <Link href={`/my-projects/${id}/dashboard`} prefetch={false} className={styles.primaryLink}>
+                <LayoutDashboard size={17} aria-hidden="true" /> Open Project Dashboard
               </Link>
             )}
             <span className={styles.status}>{customerProjectStatusLabel(project.status)}</span>

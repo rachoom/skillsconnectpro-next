@@ -23,17 +23,25 @@ export async function GET(
     .eq('id', id)
     .maybeSingle();
 
-  if (error || !project || project.customer_id !== user.id) {
+  if (error) {
+    return NextResponse.redirect(new URL('/my-projects?dashboard=unavailable', request.url));
+  }
+
+  if (!project || project.customer_id !== user.id) {
     return NextResponse.redirect(new URL('/my-projects?dashboard=not-authorised', request.url));
   }
 
-  const token = createAccountProjectAccessToken({
-    projectId: id,
-    userId: user.id,
-  });
+  try {
+    const token = createAccountProjectAccessToken({
+      projectId: id,
+      userId: user.id,
+    });
 
-  const destination = new URL(`/project/${encodeURIComponent(id)}`, request.url);
-  destination.searchParams.set('token', token);
-  destination.searchParams.set('source', 'my-projects');
-  return NextResponse.redirect(destination);
+    const destination = new URL(`/project/${encodeURIComponent(id)}`, request.url);
+    destination.searchParams.set('token', token);
+    destination.searchParams.set('source', 'my-projects');
+    return NextResponse.redirect(destination, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch {
+    return NextResponse.redirect(new URL('/my-projects?dashboard=unavailable', request.url));
+  }
 }
