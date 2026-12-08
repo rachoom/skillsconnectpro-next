@@ -3,7 +3,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FolderOpen, Loader2, LockKeyhole, Mail, ReceiptText, Wallet } from 'lucide-react';
+import { ThemeModeToggle } from '@/components/ThemeModeToggle';
 import { createBrowserSupabaseClient } from '@/services/supabase/client';
 import styles from './sign-in.module.css';
 
@@ -23,8 +24,8 @@ export function SignInCard({ nextPath, projectId, projectToken, initialError }: 
   const supabase = useMemo(() => createBrowserSupabaseClient(), []);
   const googleAuthEnabled = process.env.NEXT_PUBLIC_SUPABASE_GOOGLE_AUTH_ENABLED !== 'false';
   const [email, setEmail] = useState('');
-  const [working, setWorking] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [working, setWorking] = useState<'email' | 'google' | null>(null);
+  const [sentTo, setSentTo] = useState('');
   const [error, setError] = useState(errorMessages[initialError] ?? '');
 
   const callbackUrl = () => {
@@ -78,91 +79,122 @@ export function SignInCard({ nextPath, projectId, projectToken, initialError }: 
 
   const sendMagicLink = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (working) return;
     setError('');
-    setWorking(true);
+    setWorking('email');
+    const address = email.trim();
     await rememberReturnPath();
     const { error: signInError } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
+      email: address,
       options: { emailRedirectTo: callbackUrl(), shouldCreateUser: true },
     });
-    setWorking(false);
+    setWorking(null);
     if (signInError) {
       setError(signInError.message);
       return;
     }
-    setSent(true);
+    setSentTo(address);
   };
 
   const signInWithGoogle = async () => {
+    if (working) return;
     setError('');
-    setWorking(true);
+    setWorking('google');
     await rememberReturnPath();
     const { error: signInError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: callbackUrl(), queryParams: { access_type: 'offline', prompt: 'consent' } },
     });
     if (signInError) {
-      setWorking(false);
+      setWorking(null);
       setError(signInError.message);
     }
   };
 
   return (
     <main className={styles.page}>
-      <div className={styles.glow} aria-hidden="true" />
-      <nav className={styles.nav}>
-        <Link href="/" className={styles.back}><ArrowLeft size={18} /> Home</Link>
-        <Image src="/logo-new.svg" alt="Skills Connect Pro" width={218} height={58} priority />
+      <nav className={styles.nav} aria-label="Sign-in navigation">
+        <Link href="/" className={styles.back}>
+          <ArrowLeft size={17} aria-hidden="true" /> Home
+        </Link>
+        <Image className={styles.logo} src="/logo-new.svg" alt="Skills Connect Pro" width={168} height={45} priority />
+        <div className={styles.themeControl}><ThemeModeToggle inline /></div>
       </nav>
 
-      <section className={styles.shell}>
-        <div className={styles.promise}>
-          <span className={styles.eyebrow}>Accounts & My Projects</span>
-          <h1>Keep the whole job together.</h1>
-          <p>Save your AI brief, estimates, materials, milestones and documents in one private project workspace.</p>
-          <div className={styles.benefits}>
-            <span><CheckCircle2 /> Reopen any saved project</span>
-            <span><CheckCircle2 /> Track materials and spending</span>
-            <span><CheckCircle2 /> Keep plans, quotes and receipts</span>
+      <div className={styles.shell}>
+        <section className={styles.card} aria-labelledby="sign-in-title">
+          <div className={styles.heading}>
+            <span className={styles.lock}><LockKeyhole size={23} aria-hidden="true" /></span>
+            <h1 id="sign-in-title">{projectId ? 'Save this project' : 'Sign in'}</h1>
           </div>
-        </div>
-
-        <div className={styles.card}>
-          <div className={styles.lock}><LockKeyhole /></div>
-          <span className={styles.kicker}>Private workspace</span>
-          <h2>{projectId ? 'Save this project' : 'Sign in to continue'}</h2>
-          <p className={styles.cardCopy}>{projectId ? 'Your current project will be attached to your account after sign-in.' : googleAuthEnabled ? 'Use Google or receive a secure sign-in link by email.' : 'Receive a secure sign-in link by email.'}</p>
+          <p className={styles.cardCopy}>
+            {projectId
+              ? 'Sign in to add this project to your account.'
+              : googleAuthEnabled
+                ? 'Use Google or get a secure sign-in link by email.'
+                : 'Enter your email to receive a secure sign-in link.'}
+          </p>
 
           {error && <div role="alert" className={styles.error}>{error}</div>}
-          {sent ? (
-            <div className={styles.sent}>
-              <Mail size={28} />
-              <strong>Check your email</strong>
-              <span>We sent a secure sign-in link to {email}.</span>
+
+          {sentTo ? (
+            <div className={styles.sent} role="status">
+              <Mail size={24} aria-hidden="true" />
+              <div>
+                <h2>Check your email</h2>
+                <p>We sent a sign-in link to <strong>{sentTo}</strong>.</p>
+              </div>
             </div>
           ) : (
             <>
               {googleAuthEnabled && (
                 <>
-                  <button type="button" className={styles.google} onClick={signInWithGoogle} disabled={working}>
-                    <span aria-hidden="true">G</span> Continue with Google
+                  <button type="button" className={styles.google} onClick={signInWithGoogle} disabled={Boolean(working)} aria-busy={working === 'google'}>
+                    {working === 'google'
+                      ? <Loader2 className={styles.spin} size={18} aria-hidden="true" />
+                      : <span className={styles.googleMark} aria-hidden="true">G</span>}
+                    {working === 'google' ? 'Opening Google…' : 'Continue with Google'}
                   </button>
                   <div className={styles.divider}><span>or use email</span></div>
                 </>
               )}
-              <form onSubmit={sendMagicLink}>
+              <form className={styles.form} onSubmit={sendMagicLink}>
                 <label htmlFor="account-email">Email address</label>
-                <div className={styles.emailField}><Mail size={18} /><input id="account-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></div>
-                <button className={styles.primary} disabled={working}>
-                  {working ? <Loader2 className={styles.spin} /> : <>Email me a secure link <ArrowRight size={18} /></>}
+                <div className={styles.emailField}>
+                  <Mail size={18} aria-hidden="true" />
+                  <input
+                    id="account-email"
+                    type="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="you@example.com"
+                  />
+                </div>
+                <button className={styles.primary} type="submit" disabled={Boolean(working)} aria-busy={working === 'email'}>
+                  <span>{working === 'email' ? 'Sending link…' : 'Email me a secure link'}</span>
+                  {working === 'email'
+                    ? <Loader2 className={styles.spin} size={18} aria-hidden="true" />
+                    : <ArrowRight size={19} aria-hidden="true" />}
                 </button>
               </form>
             </>
           )}
+        </section>
 
-          <p className={styles.privacy}><ShieldCheck size={16} /> Your public provider profile and private project workspace remain separate.</p>
-        </div>
-      </section>
+        <aside className={styles.promise} aria-labelledby="workspace-benefits">
+          <h2 id="workspace-benefits">Keep the whole job together.</h2>
+          <p>Your AI briefs, estimates and milestones stay in your private project workspace.</p>
+          <ul className={styles.benefits}>
+            <li><span><FolderOpen size={18} aria-hidden="true" /></span> Reopen any saved project</li>
+            <li><span><Wallet size={18} aria-hidden="true" /></span> Track materials and spending</li>
+            <li><span><ReceiptText size={18} aria-hidden="true" /></span> Keep plans, quotes and receipts</li>
+          </ul>
+        </aside>
+      </div>
     </main>
   );
 }
