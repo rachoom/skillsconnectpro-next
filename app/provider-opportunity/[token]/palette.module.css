@@ -72,7 +72,6 @@
 
 .shell :global(header),
 .shell :global(article),
-.shell :global(form),
 .shell :global(main > section) {
   background: var(--surface) !important;
   border-color: var(--border) !important;
@@ -81,8 +80,7 @@
 }
 
 .shell :global(header),
-.shell :global(article),
-.shell :global(form) {
+.shell :global(article) {
   box-shadow: 0 22px 54px var(--shadow) !important;
 }
 
@@ -93,8 +91,7 @@
 .shell :global(header h1),
 .shell :global(article h1),
 .shell :global(article h2),
-.shell :global(form h2),
-.shell :global(main strong) {
+.shell :global(main strong:not(:where([data-provider-reply] *, [data-provider-receipt] *))) {
   color: var(--text) !important;
   text-shadow: none !important;
 }
@@ -141,47 +138,6 @@
   color: #090909 !important;
 }
 
-.shell :global(form) {
-  border-color: var(--accent-border) !important;
-}
-
-.shell :global(form button) {
-  background-color: var(--surface-muted) !important;
-  border-color: var(--border) !important;
-  color: var(--text) !important;
-  box-shadow: none !important;
-}
-
-.shell :global(form button:hover) {
-  border-color: var(--border-strong) !important;
-}
-
-.shell :global(form button:not([class*="ring"]) span:last-child) {
-  color: var(--muted);
-}
-
-.shell :global(input),
-.shell :global(textarea) {
-  background: var(--field) !important;
-  border-color: var(--border-strong) !important;
-  color: var(--text) !important;
-  caret-color: var(--accent) !important;
-  box-shadow: none !important;
-}
-
-.shell :global(input:focus),
-.shell :global(textarea:focus) {
-  border-color: var(--accent) !important;
-}
-
-.shell :global(input::placeholder),
-.shell :global(textarea::placeholder) {
-  color: var(--faint) !important;
-  opacity: 1 !important;
-}
-
-.shell :global(input:focus-visible),
-.shell :global(textarea:focus-visible),
 .shell :global(button:focus-visible),
 .shell :global(a:focus-visible),
 .shell :global(summary:focus-visible) {
@@ -294,12 +250,7 @@
   }
 
   .shell :global(header),
-  .shell :global(article),
-  .shell :global(form) {
+  .shell :global(article) {
     border-radius: 1.4rem !important;
-  }
-
-  .shell :global(form button) {
-    min-height: 3.15rem;
   }
 }

@@ -1,11 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Banknote,
   BriefcaseBusiness,
   CheckCircle2,
   Clock3,
@@ -15,11 +14,19 @@ import {
   MessageCircle,
   Phone,
   ShieldCheck,
-  Sparkles,
   Wrench,
 } from 'lucide-react';
 import type { ProviderOpportunity } from '@/services/marketplace/providerResponses';
 import type { ProviderResponseType } from '@/types/marketplace';
+import {
+  ProviderReplyActions,
+  ProviderReplyChoice,
+  ProviderReplyHeading,
+  ProviderReplyReceipt,
+  ProviderReplyShortcut,
+  providerReplyOptions,
+} from '@/components/ProviderReply';
+import replyStyles from '@/components/ProviderReply.module.css';
 import styles from './opportunity.module.css';
 
 type FormState = {
@@ -30,21 +37,7 @@ type FormState = {
   providerMessage: string;
 };
 
-const RESPONSE_OPTIONS: Array<{
-  value: ProviderResponseType;
-  title: string;
-  helper: string;
-}> = [
-  { value: 'available_now', title: 'Available now', helper: 'I can attend as soon as possible' },
-  { value: 'available_today', title: 'Available today', helper: 'I can assist later today' },
-  { value: 'available_tomorrow', title: 'Available tomorrow', helper: 'I can assist tomorrow' },
-  { value: 'available_this_week', title: 'This week', helper: 'I have availability this week' },
-  { value: 'available_next_week', title: 'Next week', helper: 'I can assist next week' },
-  { value: 'site_visit', title: 'Site visit first', helper: 'I need to inspect before confirming' },
-  { value: 'estimate', title: 'Send estimate', helper: 'I can provide a preliminary price range' },
-  { value: 'need_information', title: 'Need information', helper: 'Ask the customer a clarifying question' },
-  { value: 'declined', title: 'Decline', helper: 'This job is not suitable for me' },
-];
+const responseOptions = Object.keys(providerReplyOptions) as ProviderResponseType[];
 
 const INITIAL_FORM: FormState = {
   responseType: 'available_today',
@@ -86,6 +79,7 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
+  const [choiceMade, setChoiceMade] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const endpoint = useMemo(
@@ -93,38 +87,42 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
     [invitationId],
   );
 
-  const load = async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const payload = await readJson(await fetch(endpoint, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal,
+    }));
+    return payload.opportunity as ProviderOpportunity;
+  }, [endpoint]);
+
+  const syncOpportunity = useCallback((next: ProviderOpportunity) => {
     setError(null);
-    try {
-      const payload = await readJson(await fetch(endpoint, {
-        cache: 'no-store',
-        credentials: 'same-origin',
-      }));
-      const next = payload.opportunity as ProviderOpportunity;
-      setOpportunity(next);
-      setForm((current) => ({
-        ...current,
-        responseType: (next.currentResponse?.responseType as ProviderResponseType) || current.responseType,
-        siteVisitFee: next.currentResponse?.siteVisitFee === null || next.currentResponse?.siteVisitFee === undefined ? current.siteVisitFee : String(next.currentResponse.siteVisitFee),
-        estimateMin: next.currentResponse?.estimateMin === null || next.currentResponse?.estimateMin === undefined ? current.estimateMin : String(next.currentResponse.estimateMin),
-        estimateMax: next.currentResponse?.estimateMax === null || next.currentResponse?.estimateMax === undefined ? current.estimateMax : String(next.currentResponse.estimateMax),
-        providerMessage: next.currentResponse?.providerMessage || current.providerMessage,
-      }));
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Unable to load opportunity.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    setOpportunity(next);
+    const reply = next.currentResponse;
+    setForm((current) => ({
+      ...current,
+      responseType: (reply?.responseType as ProviderResponseType) || current.responseType,
+      siteVisitFee: reply?.siteVisitFee == null ? current.siteVisitFee : String(reply.siteVisitFee),
+      estimateMin: reply?.estimateMin == null ? current.estimateMin : String(reply.estimateMin),
+      estimateMax: reply?.estimateMax == null ? current.estimateMax : String(reply.estimateMax),
+      providerMessage: reply?.providerMessage || current.providerMessage,
+    }));
+  }, []);
 
   useEffect(() => {
-    void load();
-    // invitationId/endpoint uniquely identifies this screen.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endpoint]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    void load(signal)
+      .then((next) => { if (!signal.aborted) syncOpportunity(next); })
+      .catch((cause) => { if (!signal.aborted) setError(cause instanceof Error ? cause.message : 'Unable to load opportunity.'); })
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [load, syncOpportunity]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setError(null);
     setSuccess(null);
@@ -145,14 +143,19 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
       }));
       setSuccess(form.responseType === 'declined'
         ? 'Opportunity declined. Your workspace has been updated.'
-        : 'Response sent. The customer can now review it in their project.');
-      await load();
+        : 'The customer can now review your reply in their project.');
+      syncOpportunity(await load());
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to save response.');
     } finally {
       setSubmitting(false);
     }
   };
+
+  function updateReply(changes: Partial<FormState>) {
+    setForm((current) => ({ ...current, ...changes }));
+    setError(null);
+  }
 
   if (loading) {
     return (
@@ -248,10 +251,13 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
               <span><MapPin size={12} /> {project.serviceArea}</span>
             </div>
           </div>
-          <div className={styles.deadline}>
-            <Clock3 size={17} />
-            <span>Reply by</span>
-            <strong>{dateLabel(opportunity.responseDeadline)}</strong>
+          <div className={styles.heroActions}>
+            <div className={styles.deadline}>
+              <Clock3 size={17} />
+              <span>Reply by</span>
+              <strong>{dateLabel(opportunity.responseDeadline)}</strong>
+            </div>
+            {!opportunity.leadAccess.locked && <ProviderReplyShortcut />}
           </div>
         </section>
 
@@ -316,66 +322,83 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
               )}
             </section>
 
-            <form className={styles.responseCard} onSubmit={submit}>
-              <div className={styles.responseHeading}>
-                <div>
-                  <span className={styles.kicker}>RESPOND</span>
-                  <h2>Can you assist?</h2>
-                </div>
-                <Sparkles size={21} />
-              </div>
-
-              <div className={styles.options}>
-                {RESPONSE_OPTIONS.map((option) => (
+            {success ? (
+              <div id="provider-reply" className={replyStyles.receiptTarget} tabIndex={-1} ref={(node) => { node?.focus(); }}>
+                <ProviderReplyReceipt title={form.responseType === 'declined' ? 'Decline sent' : 'Reply sent'} message={success}>
                   <button
                     type="button"
-                    key={option.value}
-                    aria-pressed={form.responseType === option.value}
-                    onClick={() => setForm((current) => ({ ...current, responseType: option.value }))}
+                    className={replyStyles.receiptAction}
+                    onClick={() => {
+                      setSuccess(null);
+                      requestAnimationFrame(() => document.getElementById('provider-reply-heading')?.focus());
+                    }}
                   >
-                    <strong>{option.title}</strong>
-                    {form.responseType === option.value && <CheckCircle2 size={18} className={styles.selectedIcon} aria-hidden="true" />}
-                    <span>{option.helper}</span>
+                    Edit reply
                   </button>
-                ))}
+                </ProviderReplyReceipt>
               </div>
-
-              {showSiteVisit && (
-                <label className={styles.field}>
-                  <span>Site visit fee (optional)</span>
-                  <div><Banknote size={16} /><input inputMode="decimal" value={form.siteVisitFee} onChange={(event) => setForm((current) => ({ ...current, siteVisitFee: event.target.value }))} placeholder="e.g. 250" /></div>
-                </label>
-              )}
-
-              {showEstimate && (
-                <div className={styles.priceGrid}>
-                  <label className={styles.field}><span>Estimate from</span><div><Banknote size={16} /><input inputMode="decimal" value={form.estimateMin} onChange={(event) => setForm((current) => ({ ...current, estimateMin: event.target.value }))} placeholder="e.g. 800" /></div></label>
-                  <label className={styles.field}><span>Estimate to</span><div><Banknote size={16} /><input inputMode="decimal" value={form.estimateMax} onChange={(event) => setForm((current) => ({ ...current, estimateMax: event.target.value }))} placeholder="e.g. 1500" /></div></label>
-                </div>
-              )}
-
-              <label className={styles.field}>
-                <span>{form.responseType === 'need_information' ? 'Your question' : 'Message to customer (optional)'}</span>
-                <textarea
-                  value={form.providerMessage}
-                  onChange={(event) => setForm((current) => ({ ...current, providerMessage: event.target.value }))}
-                  maxLength={1200}
-                  placeholder={form.responseType === 'need_information' ? 'What do you need the customer to clarify?' : 'Add timing, scope or pricing context…'}
+            ) : (
+              <form id="provider-reply" tabIndex={-1} className={replyStyles.form} data-provider-reply aria-labelledby="provider-reply-heading" onSubmit={submit}>
+                <ProviderReplyHeading
+                  state={choiceMade || submitting || opportunity.currentResponse ? 'ready' : 'choose'}
+                  updating={Boolean(opportunity.currentResponse)}
                 />
-              </label>
 
-              {error && <p className={styles.error}>{error}</p>}
-              {success && <p className={styles.success}>{success}</p>}
+                <fieldset className={replyStyles.controls} disabled={submitting}>
+                  <div className={replyStyles.choices} role="group" aria-label="Choose your reply">
+                    {responseOptions.map((value) => (
+                      <ProviderReplyChoice
+                        key={value}
+                        value={value}
+                        selected={form.responseType === value}
+                        onChoose={(responseType) => {
+                          updateReply({ responseType });
+                          setChoiceMade(true);
+                        }}
+                      />
+                    ))}
+                  </div>
 
-              <button className={styles.submit} disabled={submitting}>
-                {submitting ? <Loader2 className={styles.spin} size={18} /> : <ArrowRight size={18} />}
-                {form.responseType === 'declined' ? 'Submit decline' : form.responseType === 'need_information' ? 'Send question' : 'Send response'}
-              </button>
+                  {showSiteVisit && (
+                    <label className={replyStyles.field}>
+                      <span className={replyStyles.fieldLabel}>Site visit fee (optional)</span>
+                      <input inputMode="decimal" value={form.siteVisitFee} onChange={(event) => updateReply({ siteVisitFee: event.target.value })} placeholder="e.g. 250" />
+                    </label>
+                  )}
 
-              {opportunity.currentResponse && (
-                <p className={styles.saved}>Existing response: {opportunity.currentResponse.responseType.replaceAll('_', ' ')}. Submitting again updates it.</p>
-              )}
-            </form>
+                  {showEstimate && (
+                    <div className={replyStyles.priceGrid}>
+                      <label className={replyStyles.field}>
+                        <span className={replyStyles.fieldLabel}>Estimate from (R)</span>
+                        <input inputMode="decimal" value={form.estimateMin} onChange={(event) => updateReply({ estimateMin: event.target.value })} placeholder="e.g. 800" />
+                      </label>
+                      <label className={replyStyles.field}>
+                        <span className={replyStyles.fieldLabel}>Estimate to (R)</span>
+                        <input inputMode="decimal" value={form.estimateMax} onChange={(event) => updateReply({ estimateMax: event.target.value })} placeholder="e.g. 1500" />
+                      </label>
+                    </div>
+                  )}
+
+                  <label className={replyStyles.field}>
+                    <span className={replyStyles.fieldLabel}>{form.responseType === 'need_information' ? 'Your question' : 'Message to customer (optional)'}</span>
+                    <textarea
+                      value={form.providerMessage}
+                      onChange={(event) => updateReply({ providerMessage: event.target.value })}
+                      maxLength={1200}
+                      placeholder={form.responseType === 'need_information' ? 'What should the customer clarify?' : 'Add timing, scope or pricing context'}
+                    />
+                  </label>
+                </fieldset>
+
+                {error && <p className={replyStyles.problem} role="alert">{error}</p>}
+                <ProviderReplyActions
+                  value={form.responseType}
+                  suggested={!choiceMade && !opportunity.currentResponse}
+                  submitting={submitting}
+                  updating={Boolean(opportunity.currentResponse)}
+                />
+              </form>
+            )}
           </div>
         )}
 
@@ -383,7 +406,7 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
           <form className={styles.declineOnly} onSubmit={submit}>
             <p>You can always decline without using paid lead access.</p>
             {error && <p className={styles.error}>{error}</p>}
-            {success && <p className={styles.success}>{success}</p>}
+            {success && <p className={styles.success} role="status">{success}</p>}
             <button className={styles.submit} disabled={submitting}>
               {submitting ? <Loader2 className={styles.spin} size={18} /> : <ArrowRight size={18} />}
               Confirm decline
