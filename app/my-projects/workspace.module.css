@@ -394,3 +394,11 @@
   .page :is(.panel,.sidePanel) { min-width: 0; padding: 17px; }
   .page .row { grid-template-columns: minmax(0, 1fr) auto; }
 }
+
+.projectViewControls { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:16px; border:1px solid #7775; border-radius:16px; }
+.projectViewControls > div:first-child { flex:1 1 250px; min-width:0; }
+.projectViewControls strong { display:block; margin-bottom:4px; font-size:1rem; }
+.projectViewControls p { margin:0; }
+.projectViewActions { display:flex; flex-wrap:wrap; gap:8px; }
+.projectViewActions form { margin:0; }
+@media(max-width:600px) { .projectViewActions { width:100%; display:grid; grid-template-columns:1fr; } .projectViewActions .secondaryProjectAction { width:100%; } }
