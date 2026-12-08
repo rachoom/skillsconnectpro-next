@@ -30,7 +30,10 @@ export async function GET(request: Request) {
   catch { return NextResponse.json({ error: 'Unauthorised.' }, { status: 401 }); }
   try {
     const db = getSupabaseAdmin();
-    const since = new Date(Date.now() - 7 * 86400000).toISOString();
+    // First verified delivery following the December authentication incident.
+    // Preserve all historical records; only reset the operational reporting window.
+    const recoveryBaseline = '2026-12-08T17:38:42.000Z';
+    const since = new Date(Math.max(Date.parse(recoveryBaseline), Date.now() - 7 * 86400000)).toISOString();
     const invitations = () => db.from('lead_invitations').select('id', { count: 'exact', head: true })
       .eq('delivery_provider', 'meta_cloud_api').gte('created_at', since);
     const [auth, total, accepted, delivered, failed, lastDelivery, lastFailure, lastTest, deliveredTest] = await Promise.all([
@@ -55,7 +58,7 @@ export async function GET(request: Request) {
     const readiness = getWhatsAppAutomationReadiness();
     const testConfigured = isPlausibleWhatsAppRecipient(normaliseWhatsAppRecipient(process.env.MARKETPLACE_CONTROLLED_TEST_WHATSAPP_NUMBER)) && readiness.provider.configured;
     return NextResponse.json({
-      checkedAt: new Date().toISOString(), auth, since, testConfigured,
+      checkedAt: new Date().toISOString(), auth, since, recoveryBaseline, testConfigured,
       autoSend: readiness.provider.autoSendEnabled && readiness.provider.deliveryMode.toLowerCase() === 'automatic',
       total: total.count ?? 0, accepted: accepted.count ?? 0, delivered: delivered.count ?? 0, failed: failed.count ?? 0,
       lastDelivery: lastDelivery.data?.delivered_at ?? null,
