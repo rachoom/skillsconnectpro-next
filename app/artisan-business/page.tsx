@@ -98,7 +98,7 @@ export default async function ArtisanBusinessPage() {
         </nav>
 
         <div className={styles.shell}>
-          <section className={`${styles.hero} ${businessStyles.businessHero}`}>
+          <section className={styles.hero}>
             <div>
               <span className={styles.eyebrow}>Provider access</span>
               <h1>Artisan tools stay separate until you join the provider network.</h1>
@@ -251,11 +251,11 @@ export default async function ArtisanBusinessPage() {
       </nav>
 
       <div className={styles.shell}>
-        <section className={`${styles.hero} ${businessStyles.businessHero}`}>
+        <section className={styles.hero}>
           <div>
             <span className={styles.eyebrow}>Artisan Business Workspace</span>
             <h1>{displayName(profile)}</h1>
-            <p>Track incoming Skills Connect Pro opportunities, submitted responses, selected jobs and provider-plan access from one business view.</p>
+            <p>Track incoming opportunities, responses and jobs in one place.</p>
             <div className={businessStyles.heroMeta} aria-label="Provider business status">
               <span className={businessStyles.heroChip}><BriefcaseBusiness size={13} aria-hidden="true" /> {profile.category || 'Service provider'}</span>
               <span className={businessStyles.heroChip}><UserRoundCheck size={13} aria-hidden="true" /> {profile.verified ? 'Verified profile' : 'Verification pending'}</span>

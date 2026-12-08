@@ -392,7 +392,7 @@ export default function CustomerProjectPage() {
         <header className={styles.projectHero}>
           <div className={styles.heroGrid}>
             <div className={styles.heroCopy}>
-              <div className={styles.heroEyebrow}>
+              <div data-project-palette className={styles.heroEyebrow}>
                 <span><ShieldCheck size={17} /></span>
                 {presentation.label}
               </div>
@@ -434,6 +434,7 @@ export default function CustomerProjectPage() {
             </div>
 
             <aside
+              data-project-palette
               className={`${styles.matchingPanel} ${presentation.matching ? styles.matchingSearching : !presentation.closed && !hasSelection && hasResponses ? styles.matchingReady : ''}`}
               aria-live="polite"
             >
@@ -491,19 +492,19 @@ export default function CustomerProjectPage() {
 
         <section className={styles.metricsGrid} aria-label="Project matching status">
           <article className={styles.metricCard}>
-            <div className={styles.metricTop}><span className={styles.metricIcon}><Users size={19} /></span></div>
+            <div className={styles.metricTop}><span data-project-palette className={styles.metricIcon}><Users size={19} /></span></div>
             <strong key={`invited-${feed.matching.invitationsSent}`} className={styles.metricValue}>{feed.matching.invitationsSent}</strong>
             <h2>Providers invited</h2>
             <p>Invitations sent to suitable local providers.</p>
           </article>
           <article className={`${styles.metricCard} ${feed.matching.providersReviewing > 0 && presentation.matching ? styles.metricReviewing : ''}`}>
-            <div className={styles.metricTop}><span className={styles.metricIcon}><Clock3 size={19} /></span></div>
+            <div className={styles.metricTop}><span data-project-palette className={styles.metricIcon}><Clock3 size={19} /></span></div>
             <strong key={`reviewing-${feed.matching.providersReviewing}`} className={styles.metricValue}>{feed.matching.providersReviewing}</strong>
             <h2>{presentation.closed ? 'Recorded invitation views' : 'Viewed · awaiting reply'}</h2>
             <p>{presentation.closed ? 'Latest invitation status in this project record.' : 'Providers who opened the invitation and have not yet replied.'}</p>
           </article>
           <article className={`${styles.metricCard} ${styles.metricSuccess} ${hasResponses && !hasSelection && !presentation.closed ? styles.metricResponseReady : ''}`}>
-            <div className={styles.metricTop}><span className={styles.metricIcon}><CheckCircle2 size={19} /></span></div>
+            <div className={styles.metricTop}><span data-project-palette className={styles.metricIcon}><CheckCircle2 size={19} /></span></div>
             <strong key={`responses-${feed.matching.validResponsesReceived}`} className={styles.metricValue}>{feed.matching.validResponsesReceived}</strong>
             <h2>Responses received</h2>
             <p>{presentation.closed || hasSelection ? 'Responses recorded for this project.' : 'Provider options ready for you to compare.'}</p>
@@ -512,7 +513,7 @@ export default function CustomerProjectPage() {
 
         {selectedResponse && !contactsReleased && !projectClosed && (
           <section data-customer-action="connect" className={`${styles.actionCard} ${styles.actionSelected} ${styles.actionNeedsAttention}`}>
-            <div className={styles.actionIcon}><UserRoundCheck size={27} /></div>
+            <div data-project-palette className={styles.actionIcon}><UserRoundCheck size={27} /></div>
             <div className={styles.actionCopy}>
               <span>Provider selected · Next step</span>
               <h2>{selectedName}</h2>
@@ -529,7 +530,7 @@ export default function CustomerProjectPage() {
         {contactsReleased && releasedProvider && (
           <>
             <section data-customer-action="connected" className={`${styles.actionCard} ${styles.actionConnected}`}>
-              <div className={styles.actionIcon}><CheckCircle2 size={28} /></div>
+              <div data-project-palette className={styles.actionIcon}><CheckCircle2 size={28} /></div>
               <div className={styles.actionCopy}>
                 <span>You are connected</span>
                 <h2>{releasedProvider.name}</h2>
@@ -551,7 +552,7 @@ export default function CustomerProjectPage() {
             </section>
 
             <section className={`${styles.actionCard} ${styles.jobControlsCard}`}>
-              <div className={styles.actionIcon}><Wrench size={25} /></div>
+              <div data-project-palette className={styles.actionIcon}><Wrench size={25} /></div>
               <div className={styles.actionCopy}>
                 <span>Manage job status</span>
                 <h2>Keep the project record up to date</h2>
@@ -580,7 +581,7 @@ export default function CustomerProjectPage() {
 
           {feed.responses.length > 0 && !hasSelection && !projectClosed && (
             <div className={styles.responseAlert} role="status">
-              <span className={styles.responseAlertIcon}><CheckCircle2 size={18} /></span>
+              <span data-project-palette className={styles.responseAlertIcon}><CheckCircle2 size={18} /></span>
               <div>
                 <strong>Provider response received</strong>
                 <span>Compare the details below, then select the provider you want to connect with.</span>

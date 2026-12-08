@@ -13,6 +13,7 @@ import {
   CalendarDays,
 } from 'lucide-react';
 import polish from '../provider-opportunity/[token]/provider-opportunity-polish.module.css';
+import ThemeShell from '../provider-opportunity/[token]/theme-shell';
 
 const options = [
   { value: 'available_now', title: 'Available now', helper: 'Can attend immediately', isiZulu: 'Ngiyatholakala manje', icon: Zap, className: 'border-[#D6A524] bg-[#FFD166]' },
@@ -22,6 +23,10 @@ const options = [
 ];
 
 export default function ProviderOpportunityPreviewPage() {
+  return <ThemeShell><OpportunityExample /></ThemeShell>;
+}
+
+function OpportunityExample() {
   return (
     <main className={`${polish.scope} min-h-screen bg-[#9FCB8A] px-4 py-5 text-[#203020] md:px-8 md:py-8`}>
       <div className="mx-auto max-w-4xl">
@@ -112,7 +117,7 @@ export default function ProviderOpportunityPreviewPage() {
               <textarea readOnly placeholder="Add a quick note or question" className="mt-1.5 min-h-20 w-full rounded-xl border-2 border-[#BDD0B5] bg-white px-3 py-3 text-sm outline-none" />
             </label>
 
-            <button type="button" className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#C18A00] bg-[#FFC21A] px-4 py-3.5 text-sm font-black uppercase tracking-wider shadow-md">
+            <button data-provider-submit type="button" className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#C18A00] bg-[#FFC21A] px-4 py-3.5 text-sm font-black uppercase tracking-wider shadow-md">
               <CheckCircle2 size={17} /><span data-submit-copy><span>Submit response</span><span data-vernac-submit>Thumela impendulo</span></span>
             </button>
           </form>

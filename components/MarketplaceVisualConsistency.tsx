@@ -55,28 +55,6 @@ export const MarketplaceVisualConsistency = () => {
         overscroll-behavior-x: none;
       }
 
-      body[data-scp-surface='provider'] main {
-        background:
-          radial-gradient(circle at 10% 0%, rgba(54, 104, 73, .28), transparent 28rem),
-          radial-gradient(circle at 90% 30%, rgba(245, 197, 24, .12), transparent 24rem),
-          #20120b !important;
-      }
-
-      body[data-scp-surface='provider'] input,
-      body[data-scp-surface='provider'] textarea,
-      body[data-scp-surface='provider'] select {
-        border: 2px solid #78936f !important;
-        background: #fffdf4 !important;
-        color: #172019 !important;
-        caret-color: #172019 !important;
-      }
-
-      body[data-scp-surface='provider'] input::placeholder,
-      body[data-scp-surface='provider'] textarea::placeholder {
-        color: #687365 !important;
-        opacity: 1 !important;
-      }
-
       body[data-scp-surface='provider'] button,
       body[data-scp-surface='provider'] a,
       body[data-scp-surface='intake'] button,

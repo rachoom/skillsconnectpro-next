@@ -330,10 +330,11 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
                   <button
                     type="button"
                     key={option.value}
-                    data-selected={form.responseType === option.value ? 'true' : 'false'}
+                    aria-pressed={form.responseType === option.value}
                     onClick={() => setForm((current) => ({ ...current, responseType: option.value }))}
                   >
                     <strong>{option.title}</strong>
+                    {form.responseType === option.value && <CheckCircle2 size={18} className={styles.selectedIcon} aria-hidden="true" />}
                     <span>{option.helper}</span>
                   </button>
                 ))}

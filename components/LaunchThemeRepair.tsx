@@ -102,11 +102,11 @@ export const LaunchThemeRepair = () => {
         color: #f5efe3 !important;
       }
 
-      html[data-scp-theme='dark'] body[data-scp-surface='customer'] main :is(h1,h2,h3,strong) {
+      html[data-scp-theme='dark'] body[data-scp-surface='customer'] main :is(h1,h2,h3,strong):not(:where([data-project-palette] *)) {
         color: #fff8e9 !important;
       }
 
-      html[data-scp-theme='dark'] body[data-scp-surface='customer'] main :is(p,small,span):not([class*='text-amber']):not([class*='text-emerald']):not([class*='text-red']) {
+      html[data-scp-theme='dark'] body[data-scp-surface='customer'] main :is(p,small,span):not(:where([data-project-palette], [data-project-palette] *)):not([class*='text-amber']):not([class*='text-emerald']):not([class*='text-red']) {
         color: rgba(245,239,227,.68) !important;
       }
 
@@ -128,13 +128,13 @@ export const LaunchThemeRepair = () => {
         box-shadow: 0 22px 52px -38px rgba(78,47,21,.44), inset 0 1px 0 rgba(255,255,255,.95) !important;
       }
 
-      html[data-scp-theme='light'] body[data-scp-surface='customer'] main :is(h1,h2,h3,strong),
+      html[data-scp-theme='light'] body[data-scp-surface='customer'] main :is(h1,h2,h3,strong):not(:where([data-project-palette] *)),
       html[data-scp-theme='light'] body[data-scp-surface='customer'] main [class*='text-white'] {
         color: #261a12 !important;
         text-shadow: none !important;
       }
 
-      html[data-scp-theme='light'] body[data-scp-surface='customer'] main :is(p,small,span):not([class*='text-amber']):not([class*='text-emerald']):not([class*='text-red']) {
+      html[data-scp-theme='light'] body[data-scp-surface='customer'] main :is(p,small,span):not(:where([data-project-palette], [data-project-palette] *)):not([class*='text-amber']):not([class*='text-emerald']):not([class*='text-red']) {
         color: #62594f !important;
         text-shadow: none !important;
       }

@@ -11,11 +11,24 @@
 }
 
 :root {
+    --scp-action-yellow: #ffdf00;
+    --scp-action-ink: #171500;
+    --scp-action-border: #ffdf00;
+    --scp-accent-text: #ffe45c;
+    --scp-accent-focus: #ffe45c;
+    --scp-accent-tint: #332b0b;
     --scp-transition-fast: 220ms;
     --scp-transition-base: 300ms;
     --scp-radius-lg: 1rem;
     --scp-radius-xl: 1.5rem;
     --scp-radius-2xl: 2rem;
+}
+
+html[data-scp-theme='light'] {
+    --scp-action-border: #927400;
+    --scp-accent-text: #634d00;
+    --scp-accent-focus: #6c5500;
+    --scp-accent-tint: #fff5b8;
 }
 
 html,
