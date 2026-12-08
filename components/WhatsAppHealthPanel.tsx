@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Activity, RefreshCw, ShieldCheck, MessageCircle, AlertTriangle } from 'lucide-react';
 
 type Health = {
-  checkedAt: string; auth: { status: string; code: string | null }; since: string;
+  checkedAt: string; auth: { status: string; code: string | null }; since: string; recoveryBaseline: string;
   testConfigured: boolean; autoSend: boolean; total: number; accepted: number; delivered: number; failed: number;
   lastDelivery: string | null; lastTestDelivery: string | null;
   lastFailure: { error_code: string | null; updated_at: string } | null;
@@ -69,7 +69,7 @@ export function WhatsAppHealthPanel() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {([['Invitations', data.total], ['Meta accepted', data.accepted], ['Delivered', data.delivered], ['Failed', data.failed], ['Delivery rate', rate]] as const).map(([label,value]) => <div key={label} className="rounded-xl border border-white/10 bg-zinc-950 p-3"><p className="text-xs text-zinc-300">{label}</p><p className="mt-1 text-2xl font-black text-amber-300">{value}</p></div>)}
         </div>
-        <p className="text-xs text-zinc-300">WhatsApp invitation cohort: previous 7 days. Delivery rate = confirmed deliveries / recorded invitations. Accepted and failed can overlap; delivery receipts can arrive later.</p>
+        <p className="text-xs text-zinc-300">Reporting from {stamp(data.since)} (up to 7 days). Recovery baseline: {stamp(data.recoveryBaseline)}. Earlier failures remain in the audit history. Delivery rate = confirmed deliveries / recorded invitations. Accepted and failed can overlap; delivery receipts can arrive later.</p>
         <div className="space-y-2 rounded-xl border border-white/10 bg-zinc-950 p-4 text-sm">
           <p><strong>Last provider delivery:</strong> {stamp(data.lastDelivery)}</p>
           <p><strong>Last confirmed test receipt:</strong> {stamp(data.lastTestDelivery)}</p>

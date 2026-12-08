@@ -8,6 +8,7 @@ import { getAuthenticatedAccount } from '@/services/supabase/server';
 import styles from './workspace.module.css';
 import { hardwareQuotesEnabled } from '@/services/hardwareFeature';
 import { WorkspaceThemeToggle } from './workspace-theme-toggle';
+import { resetProjectView, restoreProjectView } from './project-view-actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,13 +32,24 @@ export default async function MyProjectsPage({ searchParams }: Props) {
   const { supabase, user } = await getAuthenticatedAccount();
   if (!user) redirect('/sign-in?next=/my-projects');
 
-  const [{ data: projects, error }, { data: roles }, { data: subscriptions }] = await Promise.all([
+  const [{ data: allProjects, error }, { data: roles }, { data: subscriptions }, accountResult] = await Promise.all([
     supabase.from('projects').select('id,title,customer_description,category,status,location_text,estimated_min,estimated_max,estimate_currency,created_at,updated_at').order('updated_at', { ascending: false }),
     supabase.from('account_roles').select('role,status,is_primary,linked_artisan_id').eq('user_id', user.id),
     supabase.from('account_subscriptions').select('plan_code,ends_at,starts_at').eq('user_id', user.id).eq('status', 'active').order('starts_at', { ascending: false }).limit(1),
+    supabase.auth.getUser(),
   ]);
 
-  const activeProjects = (projects ?? []).filter((project) => !['completed', 'cancelled'].includes(project.status)).length;
+  // This metadata is a personal display preference only; access remains subject to RLS.
+  const rawBaseline = accountResult.data?.user?.id === user.id
+    ? accountResult.data.user.user_metadata?.my_projects_view_baseline : null;
+  const parsedBaseline = typeof rawBaseline === 'string' ? Date.parse(rawBaseline) : NaN;
+  const baseline = Number.isFinite(parsedBaseline) && parsedBaseline <= Date.now() ? parsedBaseline : null;
+  const currentProjects = (allProjects ?? []).filter(project => baseline === null || Date.parse(project.created_at) >= baseline);
+  const earlierProjects = (allProjects ?? []).filter(project => baseline !== null && Date.parse(project.created_at) < baseline);
+  const historyView = baseline !== null && params.history === 'earlier';
+  const projects = historyView ? earlierProjects : currentProjects;
+  const activeProjects = currentProjects.filter(project => !['completed', 'cancelled'].includes(project.status)).length;
+  const viewChange = typeof params.view === 'string' ? params.view : null;
   const linkedArtisanRole = (roles ?? []).find(
     (role) => role.role === 'artisan' && role.status === 'active' && role.linked_artisan_id,
   );
@@ -69,13 +81,27 @@ export default async function MyProjectsPage({ searchParams }: Props) {
         </section>
 
         <section className={styles.stats} aria-label="Account summary">
-          <div className={styles.stat}><i className={styles.statIcon}><FolderKanban aria-hidden="true" /></i><span>Total projects</span><strong>{projects?.length ?? 0}</strong></div>
+          <div className={styles.stat}><i className={styles.statIcon}><FolderKanban aria-hidden="true" /></i><span>Total projects</span><strong>{currentProjects.length}</strong></div>
           <div className={styles.stat}><i className={styles.statIcon}><LayoutDashboard aria-hidden="true" /></i><span>Active projects</span><strong>{activeProjects}</strong></div>
           <div className={styles.stat}><i className={styles.statIcon}><Sparkles aria-hidden="true" /></i><span>Current plan</span><strong style={{ fontSize: '1.05rem' }}>{activePlanLabel}</strong>{activePlan?.ends_at && <small>Until {new Date(activePlan.ends_at).toLocaleDateString('en-ZA', { dateStyle: 'medium' })}</small>}</div>
           <div className={styles.stat}><i className={styles.statIcon}><ShieldCheck aria-hidden="true" /></i><span>Account access</span><strong style={{ fontSize: '1.05rem', textTransform: 'capitalize' }}>{roleLabels.join(' · ') || 'Customer'}</strong></div>
         </section>
 
-        <h2 id="saved-projects-heading" style={{ margin: '28px 0 16px' }}>Your projects</h2>
+        {viewChange === 'reset' && <div className={styles.notice} role="status">Your new project view has started. Earlier projects are preserved.</div>}
+        {viewChange === 'restored' && <div className={styles.notice} role="status">Full project history restored.</div>}
+        {(viewChange === 'error' || accountResult.error) && <div className={styles.error} role="alert">Your project view preference could not be saved or loaded. Please refresh and try again. No projects were deleted.</div>}
+        <section className={styles.projectViewControls} aria-label="Project history controls">
+          <div>
+            <strong>{baseline === null ? 'Start a fresh project view' : 'Fresh project view'}</strong>
+            <p className={styles.subtle}>{baseline === null ? 'Reset the visible counters and move earlier projects into a separate view.' : 'Counting projects created since ' + new Date(baseline).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' }) + ' SAST.'} Earlier records and active jobs are not deleted or cancelled.</p>
+          </div>
+          <div className={styles.projectViewActions}>
+            {baseline !== null && <Link className={styles.secondaryProjectAction} href={historyView ? '/my-projects' : '/my-projects?history=earlier'}>{historyView ? 'Current projects' : 'Earlier projects (' + earlierProjects.length + ')'}</Link>}
+            <form action={resetProjectView}><button type="submit" className={styles.secondaryProjectAction}>{baseline === null ? 'Start fresh' : 'Reset counters again'}</button></form>
+            {baseline !== null && <form action={restoreProjectView}><button type="submit" className={styles.secondaryProjectAction}>Restore full history</button></form>}
+          </div>
+        </section>
+        <h2 id="saved-projects-heading" style={{ margin: '28px 0 16px' }}>{historyView ? 'Earlier projects' : 'Your projects'}</h2>
         <section className={styles.grid} aria-labelledby="saved-projects-heading">
           {(projects ?? []).map((project) => (
             <article className={styles.projectCard} key={project.id}>
@@ -103,8 +129,8 @@ export default async function MyProjectsPage({ searchParams }: Props) {
           {!projects?.length && (
             <div className={styles.empty}>
               <div className={styles.emptyIcon}><FolderKanban size={30} /></div>
-              <h2>Your first workspace is ready when you are.</h2>
-              <p>Use the AI Project Assistant to clarify a job, build a preliminary estimate and save it as a project.</p>
+              <h2>{historyView ? 'No earlier projects' : 'Your first workspace is ready when you are.'}</h2>
+              <p>{historyView ? 'Projects created before your reset will appear here.' : 'Use the AI Project Assistant to clarify a job, build a preliminary estimate and save it as a project.'}</p>
               <Link href="/assistant" className={styles.primaryLink} style={{ display: 'inline-flex' }}><Plus size={17} /> Plan a project</Link>
             </div>
           )}
