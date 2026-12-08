@@ -291,3 +291,27 @@
 :global(html[data-scp-theme='light']) .page .hero p { color:#4c5b46; }
 @media(max-width:900px) { .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }.navInner { flex-wrap:wrap; padding-block:12px; gap:10px; }.navActions { gap:7px; }.hero { padding:24px; } }
 @media(max-width:600px) { .primaryLink { display:inline-flex; width:100%; padding:12px 15px; white-space:normal; }.backRow { align-items:stretch; flex-direction:column; }.backRow > .navActions { align-items:stretch; }.signOut span { display:inline; }.navLink,.signOut { padding:8px 11px; }.shell { padding-top:24px; }.stats { gap:10px; }.stat { padding:16px; min-width:0; }.stat strong { font-size:26px; overflow-wrap:anywhere; }.stat span { font-size:12px; }.hero { padding:22px; }.hero h1 { font-size:38px; }.hero .primaryLink { width:100%; }.projectCard { padding:20px; }.tabs { gap:7px; padding-block:18px; } }
+
+/* Stable, compact touch-device workspace: avoid moving composited cards and live blur. */
+:global(html[data-scp-theme='light']) .page .hero { color:#fafafa; background:linear-gradient(90deg,rgba(8,8,8,.96),rgba(8,8,8,.76)),url('/plan-backgrounds/plans-hero-homeowner-artisan.webp') right center/cover; }
+:global(html[data-scp-theme='light']) .page .hero p { color:#d4d4d4; }
+:global(html[data-scp-theme='light']) .page .hero .eyebrow { color:#f5c518; }
+@media (max-width:900px), (hover:none) and (pointer:coarse) {
+  .page { background:#0b100c; }
+  :global(html[data-scp-theme='light']) .page { background:#f3eee3; }
+  .nav, :global(html[data-scp-theme='light']) .page .nav { position:relative; top:auto; backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none; background:#080808; }
+  :global(html[data-scp-theme='light']) .page .nav { background:#faf7ef; }
+  .projectCard, .projectCard:hover, .dashboardAction, .dashboardAction:hover { transform:none; transition:none; box-shadow:none; }
+  :global(html[data-scp-theme='light']) .page .projectCard, :global(html[data-scp-theme='light']) .page .projectCard:hover, :global(html[data-scp-theme='light']) .page .stat { box-shadow:none; }
+  .projectCard { min-width:0; }
+  .description { display:block; overflow:visible; overflow-wrap:anywhere; }
+  .grid { align-items:start; }
+}
+@media(max-width:600px) {
+  .navInner { width:calc(100% - 24px); min-height:0; padding:8px 0; gap:8px; }
+  .navInner img { width:145px; height:auto; max-height:40px; object-fit:contain; }
+  .navActions { gap:5px; }
+  .navLink,.signOut { min-height:40px; font-size:12px; padding:6px 10px; }
+  .themeToggle { min-height:40px; width:40px; }
+  .shell { padding-top:16px; }
+}

@@ -278,3 +278,12 @@
     transition: none;
   }
 }
+
+/* Preserve the brand hero even when surrounding workspace is light. */
+.businessPage[data-theme='light'] .businessHero { background:linear-gradient(100deg,#080808,#17130a) !important; color:#fafafa; }
+.businessPage[data-theme='light'] .businessHero .heroChip { color:#ffe9ac; background:#252015; border-color:#66552e; }
+@media(max-width:900px), (hover:none) and (pointer:coarse) {
+  .businessHero { box-shadow:none; }
+  .workspaceAction,.workspaceAction:hover { transform:none; transition:none; }
+  .businessStats > div::after { display:none; }
+}
