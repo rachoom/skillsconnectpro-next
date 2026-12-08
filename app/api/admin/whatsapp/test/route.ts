@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isCronAuthorised } from '@/services/marketplace/cronAuth';
 import { requireMarketplaceAdmin } from '@/services/marketplace/adminAuth';
+import { requireProviderAdmin } from '@/services/providerAdminSession';
 import { bodyComponent, getMetaWhatsAppConfiguration, publicMarketplaceUrl, sendMetaWhatsAppTemplate } from '@/services/marketplace/metaWhatsApp';
 import { getWhatsAppAutomationReadiness } from '@/services/marketplace/whatsappReadiness';
 import { normaliseWhatsAppRecipient, isPlausibleWhatsAppRecipient } from '@/services/marketplace/whatsappPolicy.js';
@@ -17,6 +18,10 @@ export async function POST(request: Request) {
   try {
     let authorised = false;
     try { requireMarketplaceAdmin(request); authorised = true; } catch { /* Check cron credential below. */ }
+    if (!authorised && request.headers.get('x-scp-controlled-test') === '1' &&
+      request.headers.get('origin') === new URL(request.url).origin) {
+      try { requireProviderAdmin(request); authorised = true; } catch { /* Deny invalid session. */ }
+    }
     if (!authorised) authorised = await isCronAuthorised(request);
     if (!authorised) return NextResponse.json({ error: 'Unauthorised.' }, { status: 401 });
     const recipient = normaliseWhatsAppRecipient(process.env.MARKETPLACE_CONTROLLED_TEST_WHATSAPP_NUMBER);

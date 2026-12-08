@@ -118,7 +118,7 @@ test('scheduler requires a bearer credential and verifies the stored hash', asyn
   assert.equal(queried, true);
 });
 
-function controlledTestRoute(authorised, configured = true, blocked = null) {
+function controlledTestRoute(authorised, configured = true, blocked = null, providerAdmin = false) {
   let sentTo = null;
   const route = loadSource('../app/api/admin/whatsapp/test/route.ts', {
     '@/services/supabaseAdmin': { getSupabaseAdmin: () => ({ from: () => {
@@ -128,6 +128,7 @@ function controlledTestRoute(authorised, configured = true, blocked = null) {
     } }) },
     '@/services/marketplace/adminAuth': { requireMarketplaceAdmin: () => { if (!authorised) throw new Error('Denied'); } },
     '@/services/marketplace/cronAuth': { isCronAuthorised: async () => false },
+    '@/services/providerAdminSession': { requireProviderAdmin: () => { if (!providerAdmin) throw new Error('Denied'); } },
     '@/services/marketplace/whatsappPolicy.js': { normaliseWhatsAppRecipient: value => value || '', isPlausibleWhatsAppRecipient: value => value === 'approved-test-recipient' },
     '@/services/marketplace/whatsappReadiness': { getWhatsAppAutomationReadiness: () => ({ provider: { configured: true, templateName: 'test-template', templateLanguage: 'en' } }) },
     '@/services/marketplace/metaWhatsApp': {
@@ -155,4 +156,16 @@ test('controlled delivery rate cap blocks repeated sends', async () => {
   const configured = controlledTestRoute(true, true, new Response('{}', { status: 429 }));
   assert.equal((await configured.route.POST(request('{}'))).status, 429);
   assert.equal(configured.sentTo(), null);
+});
+
+test('provider admin controlled test requires same-origin and explicit test header', async () => {
+  const makeRequest = (origin, header = true) => new Request('https://site.example/api/admin/whatsapp/test', {
+    method: 'POST', headers: { origin, ...(header ? { 'x-scp-controlled-test': '1' } : {}) }, body: '{}',
+  });
+  const admin = controlledTestRoute(false, true, null, true);
+  assert.equal((await admin.route.POST(makeRequest('https://other.example'))).status, 401);
+  assert.equal((await admin.route.POST(makeRequest('https://site.example', false))).status, 401);
+  assert.equal(admin.sentTo(), null);
+  assert.equal((await admin.route.POST(makeRequest('https://site.example'))).status, 200);
+  assert.equal(admin.sentTo(), 'approved-test-recipient');
 });
