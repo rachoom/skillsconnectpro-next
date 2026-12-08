@@ -540,3 +540,11 @@
 
 :global(html[data-scp-theme='light']) .imageButton[data-has-photo='false'] .imageFallback { background: #e5efe9; color: var(--customer-focus); }
 :global(html[data-scp-theme='light']) .imageButton[data-has-photo='false'] .imageShade { display: none; }
+
+.page :is(.headerCta,.cardActions a,.empty a,.modalCta),
+:global(html[data-scp-theme='light']) .page :is(.headerCta,.cardActions a,.empty a,.modalCta) {
+  background: var(--scp-action-yellow);
+  border-color: var(--scp-action-border);
+  color: var(--scp-action-ink);
+}
+.page :is(a,button):focus-visible { outline-color: var(--scp-accent-focus); }

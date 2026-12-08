@@ -1,7 +1,7 @@
 export const IntakeHeroAlignment = () => (
   <style>{`
     body[data-scp-surface='intake'] {
-      --intake-yellow: #f5c518;
+      --intake-yellow: var(--scp-action-yellow);
       --intake-bg: #060606;
       --intake-panel: #12110e;
       --intake-field: #0a0a09;
@@ -85,7 +85,7 @@ export const IntakeHeroAlignment = () => (
 
     body[data-scp-surface='intake'] nav[aria-label='Job request navigation'] :is(a,button):focus-visible,
     body[data-scp-surface='intake'] main :is(a,button,input,select,textarea):focus-visible {
-      outline: 3px solid var(--intake-yellow) !important;
+      outline: 3px solid var(--scp-accent-focus) !important;
       outline-offset: 3px !important;
     }
 

@@ -159,7 +159,7 @@ export const ThemeSurfacePolish = () => {
     html[data-scp-theme='light'] body[data-scp-surface='customer'] main h1,
     html[data-scp-theme='light'] body[data-scp-surface='customer'] main h2,
     html[data-scp-theme='light'] body[data-scp-surface='customer'] main h3,
-    html[data-scp-theme='light'] body[data-scp-surface='customer'] main strong,
+    html[data-scp-theme='light'] body[data-scp-surface='customer'] main strong:not(:where([data-project-palette] *)),
     html[data-scp-theme='light'] body[data-scp-surface='customer'] main [class*='text-white'] {
       color: #241b14 !important;
     }

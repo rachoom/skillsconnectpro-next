@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import styles from './business-console.module.css';
 
 export function ProviderBillingControls({ plan, remaining, limit, periodEnd, cancellationPending }: {
   plan: string;
@@ -28,13 +29,13 @@ export function ProviderBillingControls({ plan, remaining, limit, periodEnd, can
   }
 
   return (
-    <div className="mt-5 rounded-2xl border border-[#d5b94b]/40 bg-black/20 p-4">
+    <div className={styles.billing}>
       <h3 className="text-base font-bold">Your {plan} allowance</h3>
       <p className="mt-2 text-sm">Paid responses remaining: <strong>{remaining} of {limit}</strong>.</p>
-      <p className="mt-1 text-xs opacity-70">Allowance resets after a verified monthly renewal. Access until {end}.</p>
-      {cancelled ? <p className="mt-3 text-sm font-bold text-amber-300">Future renewals cancelled</p> :
+      <p className="mt-1 text-xs">Allowance resets after a verified monthly renewal. Access until {end}.</p>
+      {cancelled ? <p className="mt-3 text-sm font-bold" data-renewal-status>Future renewals cancelled</p> :
       <button type="button" disabled={pending} onClick={cancelRenewal}
-        className="mt-3 rounded-xl border border-amber-300/60 px-4 py-3 text-sm font-semibold text-amber-200 disabled:opacity-60">
+        className="mt-3 rounded-xl border px-4 py-3 text-sm font-semibold disabled:opacity-60">
         {pending ? 'Confirming cancellation…' : 'Cancel future renewals'}
       </button>}
       {notice && <p role="status" className="mt-3 text-sm">{notice}</p>}

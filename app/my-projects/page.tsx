@@ -63,7 +63,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
           <div>
             <span className={styles.eyebrow}>Private project workspace</span>
             <h1>My Projects</h1>
-            <p>Keep project briefs, preliminary estimates, materials, milestones and documents together—separate from any public service-provider profile.</p>
+            <p>Manage your project briefs, estimates, materials and documents in one place.</p>
           </div>
           <Link href="/assistant" className={styles.primaryLink}><Sparkles size={17} /> Start with the AI Assistant</Link>
         </section>
@@ -71,7 +71,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
         <section className={styles.stats} aria-label="Account summary">
           <div className={styles.stat}><i className={styles.statIcon}><FolderKanban aria-hidden="true" /></i><span>Total projects</span><strong>{projects?.length ?? 0}</strong></div>
           <div className={styles.stat}><i className={styles.statIcon}><LayoutDashboard aria-hidden="true" /></i><span>Active projects</span><strong>{activeProjects}</strong></div>
-          <div className={styles.stat}><i className={styles.statIcon}><Sparkles aria-hidden="true" /></i><span>Current plan</span><strong style={{ fontSize: '1.05rem' }}>{activePlanLabel}</strong>{activePlan?.ends_at && <small style={{ display: 'block', marginTop: 7, color: '#aaa' }}>Until {new Date(activePlan.ends_at).toLocaleDateString('en-ZA', { dateStyle: 'medium' })}</small>}</div>
+          <div className={styles.stat}><i className={styles.statIcon}><Sparkles aria-hidden="true" /></i><span>Current plan</span><strong style={{ fontSize: '1.05rem' }}>{activePlanLabel}</strong>{activePlan?.ends_at && <small>Until {new Date(activePlan.ends_at).toLocaleDateString('en-ZA', { dateStyle: 'medium' })}</small>}</div>
           <div className={styles.stat}><i className={styles.statIcon}><ShieldCheck aria-hidden="true" /></i><span>Account access</span><strong style={{ fontSize: '1.05rem', textTransform: 'capitalize' }}>{roleLabels.join(' · ') || 'Customer'}</strong></div>
         </section>
 
@@ -161,7 +161,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
 
 function AccountNav({ hasArtisanAccess = false }: { hasArtisanAccess?: boolean }) {
   return (
-    <nav className={styles.nav} aria-label="Account navigation"><div className={styles.navInner}>
+    <nav className={`${styles.nav} ${styles.accountNav}`} aria-label="Account navigation"><div className={styles.navInner}>
       <Link href="/"><Image src="/logo-new.svg" alt="Skills Connect Pro" width={210} height={56} priority /></Link>
       <div className={styles.navActions}>
         <Link href="/" className={styles.navLink}>Home</Link>
@@ -171,6 +171,8 @@ function AccountNav({ hasArtisanAccess = false }: { hasArtisanAccess?: boolean }
         <Link href="/materials" className={styles.navLink}>Materials</Link>
         {hardwareQuotesEnabled() && (        <Link href="/hardware-quotations" className={styles.navLink}>Hardware Quotes</Link>)}
         <Link href="/plans" className={styles.navLink}>Plans</Link>
+      </div>
+      <div className={styles.accountControls}>
         <WorkspaceThemeToggle />
         <form action="/auth/sign-out" method="post"><button className={styles.signOut}><LogOut size={16} aria-hidden="true" /><span>Sign out</span></button></form>
       </div>

@@ -28,5 +28,5 @@ export default async function ProviderBusinessOpportunityPage({
 
   if (!role?.linked_artisan_id) redirect('/artisan-business');
 
-  return <ProviderOpportunityWorkspace invitationId={id} />;
+  return <ProviderOpportunityWorkspace key={id} invitationId={id} />;
 }

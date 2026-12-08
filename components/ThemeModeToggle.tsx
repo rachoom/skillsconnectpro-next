@@ -51,8 +51,8 @@ export const ThemeModeToggle = ({ inline = false }: { inline?: boolean }) => {
   const label = nextTheme === 'light' ? 'Use light theme' : 'Use dark theme';
   const hasInlineToggle = [
     '/', '/browse-providers', '/get-help', '/plans', '/customer-checkout', '/customer-payment-result',
-    '/my-projects', '/customer-workspace-preview', '/artisan-business',
-  ].includes(pathname) || pathname.startsWith('/my-projects/');
+    '/my-projects', '/customer-workspace-preview', '/artisan-business', '/provider-opportunity-preview',
+  ].includes(pathname) || pathname.startsWith('/my-projects/') || pathname.startsWith('/provider-opportunity/');
   if (!inline && hasInlineToggle) return null;
 
   return (
