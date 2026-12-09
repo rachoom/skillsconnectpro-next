@@ -51,7 +51,7 @@ export async function enforcePublicRequestLimit(request: Request, bucket: string
       p_bucket: bucket, p_key_hash: key, p_limit: limit, p_window_seconds: windowSeconds,
     });
     if (error) throw error;
-    if (data !== true) return NextResponse.json({ error: 'Too many requests. Please try again later.' }, {
+    if (data !== true) return NextResponse.json({ error: bucket === 'project_intake' ? 'Too many requests in a short time. Please try again later. This is a temporary safety limit, not a restriction on your plan.' : 'Too many attempts in a short time. Please try again later.', code: 'REQUEST_RATE_LIMIT' }, {
       status: 429, headers: { 'Retry-After': String(windowSeconds) },
     });
     return null;

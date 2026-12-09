@@ -69,24 +69,24 @@ export function ProjectWorkspace({ project, initialMaterials, initialDocuments, 
   const report = (value: string, href = '') => {
     setMessage(value);
     setUpgradeHref(href);
-    window.setTimeout(() => { setMessage(''); setUpgradeHref(''); }, 5000);
+    // Keep feedback and recovery links visible until the next action.
   };
 
   const reportWorkspaceLimit = (value: string) => {
-    if (value.includes('SCP_PLAN_LIMIT_MILESTONES')) {
+    if (value.includes('SCP_PLAN_LIMIT_MILESTONES') || value.includes('Milestone management is included')) {
       report('Milestones are included with the Home Project Pass. Upgrade to plan this project from first step to handover.', '/plans#homeowners');
       return;
     }
     if (value.includes('DOCUMENT_COUNT_LIMIT') || value.includes('number of documents included')) {
-      report('You have reached the document limit for this project. Upgrade to store more project files.', '/plans#homeowners');
+      report('You have reached the document limit for this project. Remove an unneeded document or compare plans for more storage. Your service requests remain available.', '/plans#homeowners');
       return;
     }
     if (value.includes('DOCUMENT_FILE_SIZE_LIMIT') || value.includes('larger than the size allowed')) {
-      report('That file is larger than your plan allows. Free supports up to 5 MB per file; paid project plans support up to 10 MB.', '/plans#homeowners');
+      report('That file is larger than your plan allows. Free supports up to 5 MB per file; paid project plans support up to 10 MB. Choose a smaller file or compare plans.', '/plans#homeowners');
       return;
     }
     if (value.includes('DOCUMENT_PROJECT_STORAGE_LIMIT') || value.includes('project has reached the document storage')) {
-      report('This project has used its document storage allowance. Upgrade to keep more project records together.', '/plans#homeowners');
+      report('This project has used its document storage allowance. Remove unneeded documents or compare plans for more storage. Your service requests remain available.', '/plans#homeowners');
       return;
     }
     if (value.includes('SCP_PLAN_LIMIT_DOCUMENT_STORAGE') || value.includes('total document storage included')) {
@@ -112,7 +112,7 @@ export function ProjectWorkspace({ project, initialMaterials, initialDocuments, 
     if (preview) { report('This is a sample workspace. Changes are not saved.'); return; }
     const verb = nextStatus === 'completed' ? 'mark this project complete' : 'cancel this project';
     const confirmed = window.confirm(
-      `Are you sure you want to ${verb}? It will no longer count toward your active-project limit.`,
+      `Are you sure you want to ${verb}? Your project history will remain saved.`,
     );
     if (!confirmed) return;
 
@@ -122,8 +122,8 @@ export function ProjectWorkspace({ project, initialMaterials, initialDocuments, 
       setProjectStatus(nextStatus);
       report(
         nextStatus === 'completed'
-          ? 'Project marked complete. Your active-project slot is now available.'
-          : 'Project cancelled. Your active-project slot is now available.',
+          ? 'Project marked complete. Your project history remains saved.'
+          : 'Project cancelled. Your project history remains saved.',
       );
     } catch (error) {
       report(error instanceof Error ? error.message : 'Unable to update project status.');
@@ -312,7 +312,7 @@ export function ProjectWorkspace({ project, initialMaterials, initialDocuments, 
 
       {tab === 'overview' && <div className={styles.panelGrid}>
         <section className={styles.panel}><span className={styles.eyebrow}>Project brief</span><h2>What is being done</h2><p className={styles.subtle}>{project.customer_description}</p>{project.likely_issue && <><h2 style={{ marginTop: 24 }}>Likely scope or issue</h2><p className={styles.subtle}>{project.likely_issue}</p></>}{project.safety_notes?.length > 0 && <div className={styles.error} style={{ marginTop: 22, marginBottom: 0 }}><strong>Safety first</strong>{project.safety_notes.map((note) => <div key={note}>• {note}</div>)}</div>}</section>
-        <aside className={styles.sidePanel}><span className={styles.eyebrow}>Working budget</span><h2>Update the range</h2><p className={styles.subtle}>Keep the preliminary amount current as quotations arrive.</p><div className={styles.form}><input className={styles.input} type="number" min="0" placeholder="Minimum (R)" value={estimateMin} onChange={(event) => setEstimateMin(event.target.value)} /><input className={styles.input} type="number" min="0" placeholder="Maximum (R)" value={estimateMax} onChange={(event) => setEstimateMax(event.target.value)} /><button className={styles.action} onClick={updateEstimate} disabled={working === 'estimate'}>{working === 'estimate' ? <Loader2 /> : 'Save project range'}</button></div><div className={styles.lifecycleBox}><span className={styles.eyebrow}>Project status</span><div className={styles.lifecycleHeader}><strong>{customerProjectStatusLabel(projectStatus)}</strong><span className={styles.status}>{customerProjectStatusLabel(projectStatus)}</span></div>{projectStatus === 'completed' || projectStatus === 'cancelled' ? <p className={styles.subtle}>This project is closed and no longer counts toward your active-project limit.</p> : <><p className={styles.subtle}>Close the project when the work is finished or no longer going ahead. Your project history will stay saved.</p><div className={styles.lifecycleActions}><button className={styles.secondaryAction} onClick={() => updateProjectStatus('completed')} disabled={working === 'project-status'}>{working === 'project-status' ? <Loader2 size={17} /> : <CheckCircle2 size={17} />} Mark complete</button><button className={styles.cancelAction} onClick={() => updateProjectStatus('cancelled')} disabled={working === 'project-status'}><XCircle size={17} /> Cancel project</button></div></>}</div></aside>
+        <aside className={styles.sidePanel}><span className={styles.eyebrow}>Working budget</span><h2>Update the range</h2><p className={styles.subtle}>Keep the preliminary amount current as quotations arrive.</p><div className={styles.form}><input className={styles.input} type="number" min="0" placeholder="Minimum (R)" value={estimateMin} onChange={(event) => setEstimateMin(event.target.value)} /><input className={styles.input} type="number" min="0" placeholder="Maximum (R)" value={estimateMax} onChange={(event) => setEstimateMax(event.target.value)} /><button className={styles.action} onClick={updateEstimate} disabled={working === 'estimate'}>{working === 'estimate' ? <Loader2 /> : 'Save project range'}</button></div><div className={styles.lifecycleBox}><span className={styles.eyebrow}>Project status</span><div className={styles.lifecycleHeader}><strong>{customerProjectStatusLabel(projectStatus)}</strong><span className={styles.status}>{customerProjectStatusLabel(projectStatus)}</span></div>{projectStatus === 'completed' || projectStatus === 'cancelled' ? <p className={styles.subtle}>This project is closed. You can still view its history.</p> : <><p className={styles.subtle}>Close the project when the work is finished or no longer going ahead. Your project history will stay saved.</p><div className={styles.lifecycleActions}><button className={styles.secondaryAction} onClick={() => updateProjectStatus('completed')} disabled={working === 'project-status'}>{working === 'project-status' ? <Loader2 size={17} /> : <CheckCircle2 size={17} />} Mark complete</button><button className={styles.cancelAction} onClick={() => updateProjectStatus('cancelled')} disabled={working === 'project-status'}><XCircle size={17} /> Cancel project</button></div></>}</div></aside>
       </div>}
 
       {tab === 'materials' && <div className={styles.panelGrid}>

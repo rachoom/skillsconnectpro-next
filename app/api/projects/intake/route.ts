@@ -344,6 +344,10 @@ export async function POST(request: Request) {
     const invalid = publicRequestError(error);
     if (invalid) return invalid;
     const message = error instanceof Error ? error.message : 'Unable to create the project.';
+    if (message.includes('SCP_PLAN_LIMIT_ACTIVE_PROJECTS')) {
+      console.error('Unexpected legacy service request limit:', error);
+      return NextResponse.json({ error: 'An outdated project restriction prevented this request. Your plan allows ordinary service requests. Please contact support if retrying fails.', code: 'LEGACY_PROJECT_LIMIT' }, { status: 409 });
+    }
     const isServiceError = message.startsWith('Unable to create project:') || message.includes('SUPABASE_');
     console.error('POST /api/projects/intake failed:', error);
     return NextResponse.json(

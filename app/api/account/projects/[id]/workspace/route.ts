@@ -121,7 +121,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .eq('plan_code', 'project_pass_90').lte('starts_at', new Date().toISOString())
       .gt('ends_at', new Date().toISOString()).limit(1).maybeSingle();
     if (error) return NextResponse.json({ error: 'Unable to verify milestone access.' }, { status: 503 });
-    if (!subscription) return NextResponse.json({ error: 'Milestone management is included with the Home Project Pass.', code: 'MILESTONE_PLAN_LIMIT', upgradeUrl: '/plans#homeowners' }, { status: 403 });
+    if (!subscription) return NextResponse.json({ error: 'Milestone management is included with the Home Project Pass. You can still request services and view your project without upgrading.', code: 'MILESTONE_PLAN_LIMIT', upgradeUrl: '/plans#homeowners' }, { status: 403 });
   }
 
   if (body.action === 'add_milestone') {

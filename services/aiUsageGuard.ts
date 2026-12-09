@@ -151,7 +151,7 @@ export async function reserveAiUsage(request: Request, profile: UsageProfile): P
         : result?.reason === 'photo_limit'
           ? 'You have used the photo allowance for this guided project. Continue with the details you have already provided.'
           : 'You have reached the free guided-project allowance for now. Continue by sending your project to suitable local providers.';
-      return { allowed: false, response: NextResponse.json({ error: message }, { status: 429 }) };
+      return { allowed: false, response: NextResponse.json({ error: message, code: result?.reason === 'monthly_budget' ? 'AI_PLATFORM_BUDGET' : result?.reason === 'photo_limit' ? 'AI_PHOTO_LIMIT' : 'AI_USAGE_LIMIT' }, { status: 429 }) };
     }
 
     return {

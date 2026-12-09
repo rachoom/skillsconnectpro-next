@@ -525,7 +525,7 @@ export const ProjectIntakeV2: React.FC = () => {
       setStep('done');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to create the project.');
+      setError(reason instanceof TypeError ? 'We could not confirm your submission. Your details are still here. Check your connection and My Projects or your confirmation message before retrying.' : reason instanceof Error ? reason.message : 'Unable to create the project. Your details are still here.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setIsWorking(false);

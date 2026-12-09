@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 const customerPlans = [
-  { code: 'free', name: 'Free', price: 'R0', cadence: 'Free to start', summary: 'Plan one job, track your budget and find a suitable provider.', cta: 'Start for free', icon: House, accent: 'green', topFeatures: [2, 5, 6] },
+  { code: 'free', name: 'Free', price: 'R0', cadence: 'Free to start', summary: 'Request services whenever needed, track your budget and find suitable providers.', cta: 'Start for free', icon: House, accent: 'green', topFeatures: [2, 5, 6] },
   { code: 'basic_30', name: 'Basic', price: 'R29', cadence: 'Once-off · 30 days', summary: 'Keep quotes, receipts and work photos together for a focused project.', cta: 'Choose Basic', icon: ClipboardCheck, accent: 'blue', topFeatures: [1, 2, 3] },
   { code: 'project_pass_90', name: 'Home Project Pass', price: 'R79', cadence: 'Once-off · 90 days', summary: 'Manage longer jobs with more project space and milestone tracking.', cta: 'Choose Project Pass', icon: Layers3, accent: 'gold', topFeatures: [1, 2, 6], featured: true },
 ] as const;
@@ -43,10 +43,11 @@ const customerComparison = [
   ['Private project access', 'Included', 'Included', 'Included'],
   ['AI Project Assistant', 'Included', 'Included', 'Included'],
   ['Photo analyses', '1', '2', '5'],
-  ['Active projects', '1', '1', '3'],
+  ['Service requests and project workspaces', 'Unlimited', 'Unlimited', 'Unlimited'],
   ['Documents per project', '5', '20', '50'],
   ['Maximum document size', '5 MB', '10 MB', '10 MB'],
   ['Storage per project', '25 MB', '200 MB', '500 MB'],
+  ['Total account document storage', '25 MB', '200 MB', '1,500 MB'],
   ['Materials estimates and editable lists', 'Included', 'Included', 'Included'],
   ['Expenses and budgets', 'Included', 'Included', 'Included'],
   ['Find and contact artisans', 'Included', 'Included', 'Included'],

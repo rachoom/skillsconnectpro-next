@@ -5,13 +5,13 @@ const ALLOWED_TYPES = new Set(['image/jpeg','image/png','image/webp','applicatio
 
 function friendlyDocumentLimit(message: string) {
   if (message.includes('SCP_PLAN_LIMIT_DOCUMENT_COUNT')) {
-    return { error: 'You have reached the number of documents included with your current plan.', code: 'DOCUMENT_COUNT_LIMIT' };
+    return { error: 'You have reached the number of documents included with your current plan. Remove an unneeded file or compare plans.', code: 'DOCUMENT_COUNT_LIMIT' };
   }
   if (message.includes('SCP_PLAN_LIMIT_DOCUMENT_FILE_SIZE')) {
-    return { error: 'This file is larger than the size allowed by your current plan.', code: 'DOCUMENT_FILE_SIZE_LIMIT' };
+    return { error: 'This file is larger than the size allowed by your current plan. Choose a smaller file or compare plans.', code: 'DOCUMENT_FILE_SIZE_LIMIT' };
   }
   if (message.includes('SCP_PLAN_LIMIT_DOCUMENT_PROJECT_STORAGE')) {
-    return { error: 'This project has reached the document storage included with your current plan.', code: 'DOCUMENT_PROJECT_STORAGE_LIMIT' };
+    return { error: 'This project has reached the document storage included with your current plan. Remove unneeded files or compare plans.', code: 'DOCUMENT_PROJECT_STORAGE_LIMIT' };
   }
   if (message.includes('SCP_PLAN_LIMIT_DOCUMENT_STORAGE')) {
     return { error: 'You have reached the total document storage included with your current plan.', code: 'DOCUMENT_STORAGE_LIMIT' };
@@ -70,7 +70,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (error || !data) {
     await admin.storage.from('project-documents').remove([storagePath]);
     const limit = error ? friendlyDocumentLimit(error.message) : null;
-    if (limit) return NextResponse.json(limit, { status: 403 });
+    if (limit) return NextResponse.json({ ...limit, upgradeUrl: '/plans#homeowners' }, { status: 403 });
     return NextResponse.json({ error: error?.message ?? 'Unable to save document.' }, { status: 400 });
   }
 
