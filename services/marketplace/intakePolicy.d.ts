@@ -6,6 +6,7 @@ export type IntakePolicyQuestion = {
 };
 
 export function detectIntakeCategory(text: string): string;
+export function describeIntakeTitle(description: string, category: string, proposedTitle?: string): string;
 
 export function buildBaselineQuestions(
   category: string,

@@ -11,6 +11,12 @@ function question(id, text, options = [], required = true) {
 
 export function detectIntakeCategory(text) {
   const value = String(text || '').toLowerCase();
+  // An explicit single-trade request outranks incidental location/material words.
+  const explicitElectric = /\b(?:electrician|electricians|electrical repair|electrical fault|electrical work)\b/.test(value);
+  const explicitPlumbing = /\b(?:plumber|plumbers|plumbing repair|plumbing work)\b/.test(value);
+  const newConstruction = /\b(?:build(?:ing)? a (?:new )?(?:room|house|extension)|new construction)\b/.test(value);
+  if (explicitElectric && !explicitPlumbing && !newConstruction) return 'Electrical';
+  if (explicitPlumbing && !explicitElectric && !newConstruction) return 'Plumbing';
   const rules = [
     ['Plumbing', ['pipe', 'tap', 'toilet', 'drain', 'leak', 'water', 'geyser', 'basin', 'shower']],
     ['Electrical', ['electric', 'power', 'plug', 'socket', 'light', 'wire', 'trip', 'breaker', 'db board']],
@@ -26,6 +32,22 @@ export function detectIntakeCategory(text) {
 
   return rules.find(([, words]) => words.some((word) => value.includes(word)))?.[0]
     ?? 'General Contractor';
+}
+
+// Keep the job title specific without copying private contact details into it.
+export function describeIntakeTitle(description, category, proposedTitle = '') {
+  const text = String(description || '').toLowerCase();
+  const proposed = String(proposedTitle || '').trim();
+  if (proposed && !/^(?:general contractor|building|electrical|plumbing|roofing|carpentry|painting|tiling|cleaning|landscaping|appliance repair) assistance needed$/i.test(proposed)) return proposed.slice(0, 100);
+  if (/\bceilings?\b/.test(text) && /\b(?:repair|fix|replace|damage|damaged|sagging|crack|cracked)\b/.test(text) && !/\b(?:electrician|light fitting|ceiling fan|wiring)\b/.test(text)) return 'Ceiling repair or replacement';
+  if (category === 'Electrical') {
+    if (/\b(?:trip|tripping|breaker|db board)\b/.test(text)) return 'Electrical tripping fault';
+    if (/\b(?:plug|socket)\b/.test(text)) return 'Electrical plug or socket assistance';
+    if (/\b(?:no power|power outage)\b/.test(text)) return 'Electrical power fault';
+    return 'Electrical inspection or repair';
+  }
+  if (category === 'Plumbing' && /\b(?:leak|leaking|burst pipe)\b/.test(text)) return 'Plumbing leak inspection or repair';
+  return proposed || `${category} assistance needed`;
 }
 
 const COMMON_QUESTIONS = [

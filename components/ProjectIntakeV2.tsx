@@ -266,6 +266,7 @@ export const ProjectIntakeV2: React.FC = () => {
   const [isWorking, setIsWorking] = useState(false);
   const [error, setError] = useState('');
   const [usedFallback, setUsedFallback] = useState(false);
+  const [fallbackNotice, setFallbackNotice] = useState('');
   const [connectMode, setConnectMode] = useState(false);
   const [customerUrl, setCustomerUrl] = useState('');
   const [createdTitle, setCreatedTitle] = useState('');
@@ -383,6 +384,7 @@ export const ProjectIntakeV2: React.FC = () => {
       const progress = payload.questionProgress as QuestionProgress | undefined;
       setAssessment(next);
       setUsedFallback(Boolean(payload.usedFallback));
+      setFallbackNotice(previous => typeof payload.fallbackNotice === 'string' ? payload.fallbackNotice : payload.usedFallback && includeCurrentAnswers ? previous : '');
       setAnswerHistory(collectedAnswers);
       setQuestionCount(progress?.asked ?? questionsAskedForRequest + next.clarifyingQuestions.length);
       setQuestionProgress(progress ?? null);
@@ -556,6 +558,7 @@ export const ProjectIntakeV2: React.FC = () => {
     setFieldErrors({});
     setError('');
     setUsedFallback(false);
+    setFallbackNotice('');
     setConnectMode(false);
     setCustomerUrl('');
   };
@@ -686,7 +689,7 @@ export const ProjectIntakeV2: React.FC = () => {
 
             {usedFallback && (
               <div className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-bold leading-5 text-amber-900">
-                Live AI assessment was unavailable, so a structured {assessment.category.toLowerCase()} checklist is being used instead.
+                {fallbackNotice || 'Live AI assessment was unavailable, so a guided trade checklist is being used. You can still submit your service request for free.'}
               </div>
             )}
 
@@ -777,7 +780,7 @@ export const ProjectIntakeV2: React.FC = () => {
 
                 {assessment.floorPlan && <FloorPlanPreview plan={assessment.floorPlan} />}
 
-                {usedFallback && <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900">A structured trade checklist was used because live AI assessment was unavailable.</div>}
+                {usedFallback && <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900">{fallbackNotice || 'A guided trade checklist was used instead of live AI. Your service request is still available for free.'}</div>}
                 {assessment.safetyNotes.length > 0 && <div data-intake-safety className="mt-5 rounded-2xl border-2 border-[#b84b4b] bg-[#2b1717] p-4 text-sm !text-[#ffe2e2]"><strong className="flex items-center gap-2 !text-[#ffd0d0]"><AlertTriangle size={18} /> Safety first</strong>{assessment.safetyNotes.map((note) => <p key={note} className="mt-2 !text-[#ffe2e2]">• {note}</p>)}</div>}
 
                 <div data-intake-summary className="mt-6 grid gap-3 sm:grid-cols-3">

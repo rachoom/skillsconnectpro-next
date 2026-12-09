@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   buildBaselineQuestions,
   detectIntakeCategory,
+  describeIntakeTitle,
   isLikelyStreetAddress,
   mergeClarifyingQuestions,
   phoneValidationMessage,
@@ -58,4 +59,18 @@ test('phone validation distinguishes a missing and incomplete number', () => {
   assert.match(phoneValidationMessage(''), /required/i);
   assert.match(phoneValidationMessage('082123'), /incomplete/i);
   assert.equal(phoneValidationMessage('0821234567'), null);
+});
+
+
+test('explicit electrician request outranks incidental water wording', () => {
+  assert.equal(detectIntakeCategory('I need an electrician for a plug near the water heater'), 'Electrical');
+});
+test('new room construction remains building when electrical work is mentioned', () => {
+  assert.equal(detectIntakeCategory('I want to build a room'), 'Building');
+});
+test('specific titles replace generic ceiling and electrical headings', () => {
+  assert.equal(describeIntakeTitle('Repair ceiling', 'General Contractor', 'General Contractor assistance needed'), 'Ceiling repair or replacement');
+  assert.equal(describeIntakeTitle('Electrician needed for tripping breaker', 'Electrical', 'Electrical assistance needed'), 'Electrical tripping fault');
+  assert.equal(describeIntakeTitle('Install ceiling fan', 'Electrical', 'Electrical assistance needed'), 'Electrical inspection or repair');
+  assert.equal(describeIntakeTitle('Repair ceiling', 'General Contractor', 'Repair damaged ceiling boards'), 'Repair damaged ceiling boards');
 });

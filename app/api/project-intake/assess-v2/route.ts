@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   buildBaselineQuestions,
   detectIntakeCategory,
+  describeIntakeTitle,
   mergeClarifyingQuestions,
   type IntakePolicyQuestion,
 } from '@/services/marketplace/intakePolicy.js';
@@ -277,7 +278,8 @@ function defaultFloorPlan(): FloorPlan {
 
 function fallbackAssessment(description: string, answers: IntakeAnswer[]): IntakeAssessment {
   const combinedText = `${description} ${answers.map((item) => item.answer).join(' ')}`;
-  const category = detectIntakeCategory(combinedText);
+  const initialCategory = detectIntakeCategory(description);
+  const category = initialCategory === 'General Contractor' ? detectIntakeCategory(combinedText) : initialCategory;
   const lower = combinedText.toLowerCase();
   const emergency = ['fire', 'smoke', 'sparking', 'flooding', 'burst pipe', 'live wire', 'gas smell', 'collapse']
     .some((term) => lower.includes(term));
@@ -308,7 +310,7 @@ function fallbackAssessment(description: string, answers: IntakeAnswer[]): Intak
   return {
     title: category === 'Building' && lower.includes('room')
       ? 'New room construction'
-      : `${category} assistance needed`,
+      : describeIntakeTitle(description, category),
     summary: `${description}${answerSummary}`.slice(0, 1_500),
     likelyIssue: category === 'Building'
       ? 'The proposed construction scope, dimensions, foundation, services and approval requirements need to be confirmed before a final quotation.'
@@ -373,6 +375,7 @@ function intakeResponse(
   description: string,
   answers: IntakeAnswer[],
   questionsAlreadyAsked: number,
+  fallbackNotice?: string,
 ): NextResponse {
   const prepared = prepareAssessment(
     assessment,
@@ -386,8 +389,9 @@ function intakeResponse(
   );
 
   return NextResponse.json({
-    assessment: prepared,
+    assessment: { ...prepared, title: describeIntakeTitle(description, prepared.category, prepared.title) },
     usedFallback,
+    ...(fallbackNotice ? { fallbackNotice } : {}),
     questionProgress: {
       asked: nextCount,
       answered: answers.length,
@@ -445,7 +449,15 @@ export async function POST(request: NextRequest) {
 
     const guarded = await reserveAiUsage(request, customerProjectUsage(Boolean(image)));
     if (!guarded.allowed) {
-      return intakeResponse(fallbackAssessment(description, answers), true, description, answers, questionsAlreadyAsked);
+      const details = await guarded.response.json().catch(() => ({}));
+      const notice = details.code === 'AI_PHOTO_LIMIT'
+        ? 'Your photo-analysis allowance has been reached. We will use your written details and a guided checklist. You can still submit this request for free.'
+        : details.code === 'AI_USAGE_LIMIT'
+          ? 'Your guided AI allowance has been reached for now. Continue with the free checklist and submit your service request as usual.'
+          : details.code === 'AI_PLATFORM_BUDGET'
+            ? 'Live AI has reached the platform’s monthly allowance. Your free service request can still continue using the guided checklist.'
+            : 'Live AI is temporarily unavailable. Your free service request can still continue using the guided checklist.';
+      return intakeResponse(fallbackAssessment(description, answers), true, description, answers, questionsAlreadyAsked, notice);
     }
     reservation = guarded.reservation;
 
@@ -504,7 +516,7 @@ Rules:
 7. Do not recommend DIY work for dangerous electrical, gas, structural or major plumbing hazards.
 8. Return null for estimatedMin and estimatedMax when a meaningful range cannot be given.
 9. Materials are preliminary possibilities, not shopping instructions. Return an empty array when uncertain.
-10. Keep language clear, practical and suitable for customers with varied literacy levels.
+10. Keep language clear, practical and suitable for customers with varied literacy levels. Use a specific title describing the actual task, such as Ceiling repair, rather than a generic trade title. Prioritise the explicitly requested trade over incidental references in answers.
 11. ${floorPlanInstruction}
 12. When returning a floorPlan, treat the uploaded sketch and the customer's explicit answers as the source of truth. Preserve the intended room relationships, entrance position and circulation where they are clear; do not replace the idea with a generic three-box layout.
 13. Use metres and keep every room rectangle inside the overallLength × overallWidth boundary. Room rectangles must not overlap. Include 2–8 purposeful rooms with x, y, width and height measured from the top-left corner. Make the room widths add up sensibly to the overall length, and make the room heights fit the overall width.
