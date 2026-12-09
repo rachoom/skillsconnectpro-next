@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  describeIntakeTitle,
   isLikelyStreetAddress,
   phoneValidationMessage,
 } from '../services/marketplace/intakePolicy.js';
@@ -88,12 +89,7 @@ type ConfirmStage = 'brief' | 'location' | 'contact' | 'review';
 type ImportedEstimateContext = {
   description?: string;
   image?: string | null;
-  service?: string;
   estimate?: {
-    materials?: number;
-    tools?: number;
-    laborHours?: number;
-    laborTotal?: number;
     trueCost?: number;
     materialsList?: Array<{
       name?: string;
@@ -104,8 +100,11 @@ type ImportedEstimateContext = {
     laborNotes?: string;
     recommendedService?: string;
     estimateType?: 'standardized' | 'refined';
-  };
+    answers?: IntakeAnswer[];
+  } | null;
 };
+
+const ESTIMATE_CHECKLIST_NOTICE = 'Use this free checklist to add details to your request. Any attached photo will be included for the provider to review.';
 
 type SpeechResultEvent = {
   results: ArrayLike<ArrayLike<{ transcript: string }>>;
@@ -152,39 +151,35 @@ function formatMoney(value: number | null): string {
 function importedEstimateAssessment(
   context: ImportedEstimateContext,
   description: string,
-): IntakeAssessment {
-  const estimate = context.estimate ?? {};
-  const service = context.service?.trim() || estimate.recommendedService?.trim() || 'General Contractor';
-  const materials = Array.isArray(estimate.materialsList)
-    ? estimate.materialsList
-        .map((item) => ({
-          name: String(item?.name || 'Estimated material').trim(),
-          quantity: 1,
-          unit: String(item?.quantity || 'unit').trim(),
-          estimatedUnitPrice: typeof item?.unitCost === 'number' ? item.unitCost : undefined,
-          estimatedTotal: typeof item?.total === 'number' ? item.total : undefined,
-        }))
-        .filter((item) => item.name)
-    : [];
-  const materialTotal = typeof estimate.materials === 'number'
-    ? estimate.materials
-    : materials.reduce((sum, item) => sum + (item.estimatedTotal || 0), 0);
-  const tools = typeof estimate.tools === 'number' ? estimate.tools : 0;
-  const labor = typeof estimate.laborTotal === 'number' ? estimate.laborTotal : 0;
-  const total = typeof estimate.trueCost === 'number' ? estimate.trueCost : materialTotal + tools + labor;
-  const range = total > 0 ? Math.round(total * 0.1) : 0;
+): IntakeAssessment | null {
+  const estimate = context.estimate;
+  const total = estimate?.trueCost;
+  const service = typeof estimate?.recommendedService === 'string' ? estimate.recommendedService.trim() : '';
+  if (!estimate || !service || typeof total !== 'number' || !Number.isFinite(total) || total <= 0
+    || !Array.isArray(estimate.materialsList) || !['standardized', 'refined'].includes(estimate.estimateType ?? '')) return null;
+
+  const materials = estimate.materialsList
+    .map((item) => ({
+      name: String(item?.name || '').trim(),
+      quantity: 1,
+      unit: String(item?.quantity || 'unit').trim(),
+      estimatedUnitPrice: typeof item?.unitCost === 'number' ? item.unitCost : undefined,
+      estimatedTotal: typeof item?.total === 'number' ? item.total : undefined,
+    }))
+    .filter((item) => item.name);
+  const range = Math.round(total * 0.1);
 
   return {
-    title: service + ' project',
-    summary: 'Your AI Project Assistant estimate has been carried into this request. Confirm the work area and contact details to connect with a suitable ' + service.toLowerCase() + '.',
-    likelyIssue: description,
+    title: describeIntakeTitle(description, service),
+    summary: description,
+    likelyIssue: typeof estimate.laborNotes === 'string' && estimate.laborNotes.trim() ? estimate.laborNotes.trim() : description,
     category: service,
     urgency: 'planned',
     confidence: 0.75,
     professionalInspectionRequired: true,
     safetyNotes: ['A provider should confirm quantities, site conditions and final scope before work begins.'],
-    estimatedMin: total > 0 ? Math.max(0, total - range) : null,
-    estimatedMax: total > 0 ? total + range : null,
+    estimatedMin: Math.max(0, total - range),
+    estimatedMax: total + range,
     materials,
     clarifyingQuestions: [],
     estimateType: estimate.estimateType === 'refined' ? 'refined' : 'standardized',
@@ -241,6 +236,7 @@ export const ProjectIntakeV2: React.FC = () => {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const hydratedEstimatorRef = useRef(false);
 
   const [step, setStep] = useState<'describe' | 'clarify' | 'confirm' | 'done'>('describe');
   const [confirmStage, setConfirmStage] = useState<ConfirmStage>('brief');
@@ -268,38 +264,47 @@ export const ProjectIntakeV2: React.FC = () => {
   const [usedFallback, setUsedFallback] = useState(false);
   const [fallbackNotice, setFallbackNotice] = useState('');
   const [connectMode, setConnectMode] = useState(false);
+  const [fromEstimateWithoutPrice, setFromEstimateWithoutPrice] = useState(false);
   const [customerUrl, setCustomerUrl] = useState('');
   const [createdTitle, setCreatedTitle] = useState('');
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (hydratedEstimatorRef.current) return;
 
     const params = new URLSearchParams(window.location.search);
     const requestedMode = params.get('mode')?.toLowerCase();
-    if (requestedMode !== 'connect') return;
+    if (requestedMode !== 'connect' && requestedMode !== 'questionnaire') return;
+    hydratedEstimatorRef.current = true;
 
     let context: ImportedEstimateContext = {};
+    const requestedDescription = params.get('description')?.trim() || '';
     try {
       const stored = window.sessionStorage.getItem('scp-connect-context');
-      if (stored) context = JSON.parse(stored) as ImportedEstimateContext;
       window.sessionStorage.removeItem('scp-connect-context');
+      const draft = stored ? JSON.parse(stored) as ImportedEstimateContext | null : null;
+      if (draft?.description === requestedDescription) context = draft;
     } catch {
       // The URL description remains a safe fallback when storage is unavailable.
     }
 
-    const importedDescription = String(context.description || params.get('description') || '').trim();
-    if (!importedDescription) return;
-
+    setDescription(requestedDescription);
     const importedImage = typeof context.image === 'string' ? context.image : '';
-    setConnectMode(true);
-    setDescription(importedDescription);
     setImageData(importedImage);
     setImagePreview(importedImage);
-    setAssessment(importedEstimateAssessment(context, importedDescription));
-    setAnswerHistory([]);
-    setQuestionCount(0);
-    setQuestionProgress(null);
-    setConfirmStage('brief');
+
+    const imported = requestedMode === 'connect' && requestedDescription && importedEstimateAssessment(context, requestedDescription);
+    if (!imported) {
+      setFromEstimateWithoutPrice(true);
+      return;
+    }
+
+    setConnectMode(true);
+    setAssessment(imported);
+    const importedAnswers = Array.isArray(context.estimate?.answers)
+      ? context.estimate.answers.filter((item) => typeof item?.question === 'string' && typeof item?.answer === 'string')
+      : [];
+    setAnswerHistory(mergeAnswerHistory([], importedAnswers));
+    setQuestionCount(importedAnswers.length);
     setStep('confirm');
     window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 80);
   }, []);
@@ -372,7 +377,7 @@ export const ProjectIntakeV2: React.FC = () => {
           image: imageData,
           answers: collectedAnswers,
           questionsAsked: questionsAskedForRequest,
-          checklistOnly: includeCurrentAnswers && usedFallback,
+          checklistOnly: fromEstimateWithoutPrice || (includeCurrentAnswers && usedFallback),
         }),
       });
       const payload = await response.json().catch(() => ({}));
@@ -381,10 +386,18 @@ export const ProjectIntakeV2: React.FC = () => {
       }
 
       const next = payload.assessment as IntakeAssessment;
+      if (fromEstimateWithoutPrice && !includeCurrentAnswers && next.clarifyingQuestions.length === 0) {
+        throw new Error('We couldn’t load the job questions. Please try again.');
+      }
       const progress = payload.questionProgress as QuestionProgress | undefined;
       setAssessment(next);
+      setConnectMode(false);
       setUsedFallback(Boolean(payload.usedFallback));
-      setFallbackNotice(previous => typeof payload.fallbackNotice === 'string' ? payload.fallbackNotice : payload.usedFallback && includeCurrentAnswers ? previous : '');
+      setFallbackNotice(previous => {
+        if (fromEstimateWithoutPrice && payload.usedFallback) return ESTIMATE_CHECKLIST_NOTICE;
+        if (typeof payload.fallbackNotice === 'string') return payload.fallbackNotice;
+        return payload.usedFallback && includeCurrentAnswers ? previous : '';
+      });
       setAnswerHistory(collectedAnswers);
       setQuestionCount(progress?.asked ?? questionsAskedForRequest + next.clarifyingQuestions.length);
       setQuestionProgress(progress ?? null);
@@ -560,6 +573,7 @@ export const ProjectIntakeV2: React.FC = () => {
     setUsedFallback(false);
     setFallbackNotice('');
     setConnectMode(false);
+    setFromEstimateWithoutPrice(false);
     setCustomerUrl('');
   };
 
@@ -758,7 +772,7 @@ export const ProjectIntakeV2: React.FC = () => {
                 {connectMode && (
                   <div data-intake-connect-mode className="mt-5 flex items-start gap-3 rounded-2xl border border-[#d3a826] bg-[#fff5c7] p-4 text-sm leading-6 text-[#4a3600]">
                     <CheckCircle2 className="mt-0.5 shrink-0" size={19} />
-                    <span><strong>Your estimate is already loaded.</strong> We skipped the earlier project questions. Just confirm where the work is and how the provider can reach you.</span>
+                    <span><strong className="!text-inherit">Your estimate is attached.</strong> Confirm the timing, work area and contact details to send your request.</span>
                   </div>
                 )}
 

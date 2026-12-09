@@ -21,24 +21,14 @@ type EstimateResult = {
   recommendedService: string;
   estimateType: 'standardized' | 'refined';
   clarifyingQuestions: EstimateQuestion[];
+  answers: QaPair[];
 };
 
 const estimateErrors: Record<string, string> = {
-  AI_PHOTO_LIMIT: 'Your photo-analysis allowance is used for now. Remove the photo to try a text-only estimate.',
-  AI_USAGE_LIMIT: 'Your AI estimate allowance is used for now. You can still request service.',
-  AI_PLATFORM_BUDGET: 'AI estimates have reached this month’s allowance. You can still request service.',
+  AI_PHOTO_LIMIT: 'You’ve reached the AI photo analysis limit. You can remove the photo and try a text-only estimate.',
+  AI_USAGE_LIMIT: 'You’ve reached the AI calculator limit for now. This limit also applies when you’re signed out.',
+  AI_PLATFORM_BUDGET: 'The AI calculator has reached the site’s monthly usage limit. You can still request service.',
   REQUEST_RATE_LIMIT: 'There have been too many estimate attempts in a short time. Please wait before trying again.',
-};
-
-const inferServiceFromText = (text: string): string => {
-  const lower = text.toLowerCase();
-  if (/(leak|pipe|geyser|drain|toilet|plumb)/.test(lower)) return 'Plumber';
-  if (/(socket|db|wiring|electric|power|light)/.test(lower)) return 'Electrician';
-  if (/(paint|wall coat|primer)/.test(lower)) return 'Painter';
-  if (/(tile|grout)/.test(lower)) return 'Tiler';
-  if (/(clean|stain|mold|mould)/.test(lower)) return 'Cleaner';
-  if (/(roof|brick|cement|plaster|build|door|window)/.test(lower)) return 'Builder';
-  return 'General Contractor';
 };
 
 export default function DIYvsProCalculator({ initialDescription = '' }: { initialDescription?: string }) {
@@ -46,7 +36,7 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
   const [timeValue, setTimeValue] = useState('');
   const [image, setImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ message: string; showPlans?: boolean } | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<EstimateResult | null>(null);
   const [clarifyingAnswers, setClarifyingAnswers] = useState<Record<number, string>>({});
@@ -83,11 +73,11 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
     const file = event.target.files?.[0];
     if (!file) return;
     event.target.value = '';
-    setError('');
+    setError(null);
     try {
       setImage(await compressImage(file));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'We couldn’t open this photo.');
+      setError({ message: cause instanceof Error ? cause.message : 'We couldn’t open this photo.' });
     }
   };
 
@@ -119,10 +109,10 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
     if (loading) return;
     const prompt = input.trim();
     if (!prompt) {
-      setError('Describe the work you want to estimate.');
+      setError({ message: 'Describe the work you want to estimate.' });
       return;
     }
-    setError('');
+    setError(null);
     setLoading(true);
 
     try {
@@ -143,7 +133,14 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
       });
 
       const data = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(estimateErrors[data?.code] || data?.error || 'The AI calculator is temporarily unavailable. Please try again.');
+      if (!res.ok) {
+        setError({
+          message: estimateErrors[data?.code] || data?.error || 'The AI calculator is temporarily unavailable. Please try again.',
+          showPlans: data?.code === 'AI_USAGE_LIMIT' || data?.code === 'AI_PHOTO_LIMIT',
+        });
+        requestAnimationFrame(() => errorRef.current?.scrollIntoView({ block: 'nearest' }));
+        return false;
+      }
       const estimate = parseProjectEstimate(data?.estimate);
       if (!estimate) throw new Error('The AI couldn’t finish this estimate. Please try again.');
 
@@ -162,11 +159,12 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
         recommendedService: estimate.recommendedService,
         estimateType: estimate.estimateType,
         clarifyingQuestions: estimate.clarifyingQuestions,
+        answers: [...(qaHistory.length ? result?.answers ?? [] : []), ...qaHistory].slice(-9),
       });
       setClarifyingAnswers({});
       return true;
     } catch (cause) {
-      setError(cause instanceof Error && !(cause instanceof TypeError) ? cause.message : 'We couldn’t reach the calculator. Check your connection and try again.');
+      setError({ message: cause instanceof Error && !(cause instanceof TypeError) ? cause.message : 'We couldn’t reach the calculator. Check your connection and try again.' });
       requestAnimationFrame(() => errorRef.current?.scrollIntoView({ block: 'nearest' }));
       return false;
     } finally {
@@ -176,7 +174,7 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
 
   const handleCalculate = async () => {
     if (!input.trim()) {
-      setError('Describe the work you want to estimate.');
+      setError({ message: 'Describe the work you want to estimate.' });
       return;
     }
     setResult(null);
@@ -297,12 +295,13 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
     doc.save('skills-connect-project-estimate.pdf');
   };
 
-  const service = result?.recommendedService || inferServiceFromText(input);
-  const serviceRequestHref = `/get-help?mode=connect&service=${encodeURIComponent(service)}&description=${encodeURIComponent(input.trim())}`;
+  const descriptionParam = encodeURIComponent(input.trim());
+  const questionnaireHref = `/get-help?mode=questionnaire&description=${descriptionParam}`;
+  const serviceRequestHref = `/get-help?mode=connect&description=${descriptionParam}`;
   const rememberProject = (estimate: EstimateResult | null) => {
     try {
       window.sessionStorage.setItem('scp-connect-context', JSON.stringify({
-        description: input.trim(), image, service, estimate,
+        description: input.trim(), image, estimate,
       }));
     } catch {
       // The URL still carries the project description.
@@ -396,17 +395,27 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
         </div>
 
         {error && (
-          <div ref={errorRef} className="mt-4 rounded-xl border border-red-300/50 bg-[#301819] p-4 text-sm text-[#ffe0e0]">
-            <p role="alert">{error}</p>
-            {input.trim() && (
-              <Link
-                href={serviceRequestHref}
-                onClick={() => rememberProject(null)}
-                className="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
-              >
-                Continue to request service
-              </Link>
+          <div ref={errorRef} className="mt-4 space-y-3 rounded-2xl border border-[#806a25] bg-[#211c0d] p-4 text-sm leading-6 text-[#fdf2cd] sm:p-5">
+            <p role="alert" className="font-bold">{error.message}</p>
+            {error.showPlans && (
+              <p>AI project planning is included in our homeowner plans. To get a paid pass, choose a plan and pay through PayFast. If you pay as a guest, use the confirmation link to attach the pass to your account. Calculator usage limits still apply.</p>
             )}
+            {input.trim() && (
+              <p>Answer a few questions about the job and send your service request for free.</p>
+            )}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {input.trim() && (
+                <Link href={questionnaireHref} onClick={() => rememberProject(null)} className="flex min-h-12 items-center justify-center rounded-xl bg-[#ffdf00] px-4 text-center font-bold text-[#171300] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffdf00]">
+                  Continue to job questions
+                </Link>
+              )}
+              {error.showPlans && (
+                <Link href="/plans?audience=homeowners#homeowners" className="flex min-h-12 items-center justify-center rounded-xl border border-[#a8914c] px-4 text-center font-bold text-[#ffed9d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffdf00]">
+                  View homeowner plans
+                </Link>
+              )}
+            </div>
+            {error.showPlans && <p>Already have a pass? <Link href="/sign-in?next=/my-projects" className="inline-block py-2 font-semibold underline underline-offset-4">Sign in to your plan account</Link>.</p>}
           </div>
         )}
 

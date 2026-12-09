@@ -28,12 +28,13 @@ export const ProjectIntakeEntryBridge = () => {
 
     let attempts = 0;
     const applyEntryContext = () => {
+      // The estimator handoff is hydrated by ProjectIntakeV2. Leave the
+      // keyboard closed so mobile users can review the imported description.
+      if (mode === 'connect' || mode === 'questionnaire') return true;
       const description = document.getElementById('job-description');
       if (!(description instanceof HTMLTextAreaElement)) return false;
 
-      // Connect mode is hydrated by ProjectIntakeV2 from the saved estimate context.
-      // Do not append a second service sentence or overwrite the imported brief here.
-      if (mode !== 'connect' && !description.value.trim()) {
+      if (!description.value.trim()) {
         const parts = [
           descriptionPrefill,
           providerName ? `I would like ${providerName} to be invited to respond to this job.` : '',
