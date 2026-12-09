@@ -3,22 +3,11 @@ import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import { Camera, X, Loader2, Hammer, Image as ImageIcon, Trash2, Check, Mic } from 'lucide-react';
 import { jsPDF } from 'jspdf';
+import { parseProjectEstimate, type EstimateMaterial, type EstimateQuestion } from '@/services/projectEstimate';
 
 type QaPair = {
   question: string;
   answer: string;
-};
-
-type MaterialItem = {
-  name: string;
-  quantity: string;
-  unitCost: number;
-  total: number;
-};
-
-type ClarifyingQuestion = {
-  question: string;
-  options: string[];
 };
 
 type EstimateResult = {
@@ -27,25 +16,18 @@ type EstimateResult = {
   laborHours: number;
   laborTotal: number;
   trueCost: number;
-  materialsList: MaterialItem[];
+  materialsList: EstimateMaterial[];
   laborNotes?: string;
   recommendedService: string;
   estimateType: 'standardized' | 'refined';
-  clarifyingQuestions: ClarifyingQuestion[];
+  clarifyingQuestions: EstimateQuestion[];
 };
 
-const fallbackOptionsForQuestion = (question: string): string[] => {
-  const normalized = question.toLowerCase();
-  if (/(size|dimension|height|width|square metre|square meter|area)/.test(normalized)) {
-    return ['Small area (up to 10 m²)', 'Medium area (10–25 m²)', 'Large area (25–50 m²)', 'Not sure yet'];
-  }
-  if (/(indoor|outdoor|surface|condition)/.test(normalized)) {
-    return ['Indoors — good condition', 'Indoors — cracks or peeling', 'Outdoors — good condition', 'Outdoors — weathered or damp'];
-  }
-  if (/(damp|water|moisture|patch|sand)/.test(normalized)) {
-    return ['No, the surface is dry', 'Minor repairs are needed', 'Yes, there is damp or major damage', 'Not sure'];
-  }
-  return ['Yes', 'No', 'Not sure'];
+const estimateErrors: Record<string, string> = {
+  AI_PHOTO_LIMIT: 'Your photo-analysis allowance is used for now. Remove the photo to try a text-only estimate.',
+  AI_USAGE_LIMIT: 'Your AI estimate allowance is used for now. You can still request service.',
+  AI_PLATFORM_BUDGET: 'AI estimates have reached this month’s allowance. You can still request service.',
+  REQUEST_RATE_LIMIT: 'There have been too many estimate attempts in a short time. Please wait before trying again.',
 };
 
 const inferServiceFromText = (text: string): string => {
@@ -64,6 +46,8 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
   const [timeValue, setTimeValue] = useState('');
   const [image, setImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const errorRef = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<EstimateResult | null>(null);
   const [clarifyingAnswers, setClarifyingAnswers] = useState<Record<number, string>>({});
   const [showAdvancedRate, setShowAdvancedRate] = useState(false);
@@ -73,37 +57,37 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
-  // 🟢 NEW: High-Performance Client-Side Image Compressor
-  const compressImage = (file: File): Promise<string> => {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const MAX_WIDTH = 800; // Resize HD tablet photos down to 800px wide
-          const scaleSize = MAX_WIDTH / img.width;
-          canvas.width = MAX_WIDTH;
-          canvas.height = img.height * scaleSize;
-          
-          const ctx = canvas.getContext('2d');
-          ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-          
-          // Export as JPEG at 70% quality (Massive file size reduction)
-          resolve(canvas.toDataURL('image/jpeg', 0.7));
-        };
-        img.src = event.target?.result as string;
+  const compressImage = (file: File): Promise<string> => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    const invalidImage = () => reject(new Error('We couldn’t open this photo. Try another photo or continue with a description.'));
+    reader.onerror = invalidImage;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = invalidImage;
+      img.onload = () => {
+        const scale = Math.min(1, 800 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) return invalidImage();
+        context.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.7));
       };
-      reader.readAsDataURL(file);
-    });
-  };
+      img.src = String(reader.result ?? '');
+    };
+    reader.readAsDataURL(file);
+  });
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      // Compress the image immediately on the device before setting state
-      const compressedBase64 = await compressImage(file);
-      setImage(compressedBase64);
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    event.target.value = '';
+    setError('');
+    try {
+      setImage(await compressImage(file));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'We couldn’t open this photo.');
     }
   };
 
@@ -131,124 +115,80 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
     recognition.start();
   };
 
-  const fetchEstimate = async (promptText: string, qaHistory: QaPair[] = []) => {
+  const fetchEstimate = async (qaHistory: QaPair[] = []) => {
+    if (loading) return;
+    const prompt = input.trim();
+    if (!prompt) {
+      setError('Describe the work you want to estimate.');
+      return;
+    }
+    setError('');
     setLoading(true);
-    
+
     try {
+      // Reuse the initial photo assessment when refining by text.
+      const refinementContext = qaHistory.length && image && result
+        ? [...qaHistory, {
+          question: 'Earlier estimate based on the project description and photo',
+          answer: [
+            result.materialsList.map(item => `${item.quantity} ${item.name}`).join(', '),
+            result.laborNotes,
+          ].filter(Boolean).join('. ').slice(0, 500),
+        }]
+        : qaHistory;
       const res = await fetch('/api/estimate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: promptText, image: image, hourlyRate: timeValue, qaHistory })
+        body: JSON.stringify({ prompt, image: qaHistory.length ? null : image, qaHistory: refinementContext }),
       });
-      
-      const textData = await res.text();
-      let data;
-      try { data = JSON.parse(textData); } 
-      catch (err) { throw new Error(textData ? `Server Error: ${textData.substring(0,40)}...` : "Empty response."); }
 
-      if (!res.ok) throw new Error(data.error || "Failed to connect to the API.");
-      
-      let parsedObj: any = {
-        materials: [],
-        materialsTotal: 0,
-        toolsNeeded: 0,
-        laborHours: 4,
-        laborNotes: '',
-        recommendedService: '',
-        estimateType: 'standardized',
-        clarifyingQuestions: []
-      };
-      if (data.estimate) {
-        try {
-          const b = String.fromCharCode(96, 96, 96);
-          const cleanString = data.estimate.replace(new RegExp(b + 'json|' + b, 'gi'), '').trim();
-          const tempParsed = JSON.parse(cleanString);
-          if (tempParsed && typeof tempParsed === 'object') parsedObj = { ...parsedObj, ...tempParsed };
-        } catch(e) {}
-      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(estimateErrors[data?.code] || data?.error || 'The AI calculator is temporarily unavailable. Please try again.');
+      const estimate = parseProjectEstimate(data?.estimate);
+      if (!estimate) throw new Error('The AI couldn’t finish this estimate. Please try again.');
 
-      const normalizedMaterials: MaterialItem[] = Array.isArray(parsedObj.materials)
-        ? parsedObj.materials
-            .map((item: any) => ({
-              name: String(item?.name || '').trim(),
-              quantity: String(item?.quantity || '1').trim(),
-              unitCost: Number(item?.unitCost) || 0,
-              total: Number(item?.total) || 0
-            }))
-            .filter((item: MaterialItem) => item.name)
-        : [];
-
-      const rate = parseInt(timeValue) || 150;
-      const laborTotal = (parsedObj.laborHours || 4) * rate;
-      const listTotal = normalizedMaterials.reduce((sum, item) => sum + item.total, 0);
-      const materials = parsedObj.materialsTotal || listTotal || 0;
-      const tools = parsedObj.toolsNeeded || 0;
-
-      const fallbackMaterials = materials > 0
-        ? [{ name: 'Estimated materials (general)', quantity: '1 lot', unitCost: materials, total: materials }]
-        : [];
-      const materialsList = normalizedMaterials.length > 0 ? normalizedMaterials : fallbackMaterials;
-
-      const clarifyingQuestions: ClarifyingQuestion[] = Array.isArray(parsedObj.clarifyingQuestions)
-        ? parsedObj.clarifyingQuestions
-            .map((rawQuestion: any) => {
-              const question = typeof rawQuestion === 'string'
-                ? rawQuestion.trim()
-                : String(rawQuestion?.question || '').trim();
-              const options = Array.isArray(rawQuestion?.options)
-                ? rawQuestion.options.map((option: any) => String(option || '').trim()).filter(Boolean).slice(0, 5)
-                : [];
-              return question ? { question, options: options.length >= 2 ? options : fallbackOptionsForQuestion(question) } : null;
-            })
-            .filter((question: ClarifyingQuestion | null): question is ClarifyingQuestion => Boolean(question))
-            .slice(0, 4)
-        : [];
-
-      const recommendedService = String(parsedObj.recommendedService || '').trim() || inferServiceFromText(promptText);
-      const estimateType = parsedObj.estimateType === 'refined' ? 'refined' : 'standardized';
-      
+      const rate = Number(timeValue) || 150;
+      const laborTotal = estimate.laborHours * rate;
       setResult({
-        materials,
-        tools,
-        laborHours: parsedObj.laborHours || 4,
+        materials: estimate.materialsTotal,
+        tools: estimate.toolsNeeded,
+        laborHours: estimate.laborHours,
         laborTotal,
-        trueCost: materials + tools + laborTotal,
-        materialsList,
-        laborNotes: typeof parsedObj.laborNotes === 'string' ? parsedObj.laborNotes : '',
-        recommendedService,
-        estimateType,
-        clarifyingQuestions
+        trueCost: estimate.materialsTotal + estimate.toolsNeeded + laborTotal,
+        materialsList: estimate.materials.length || !estimate.materialsTotal
+          ? estimate.materials
+          : [{ name: 'Estimated materials (general)', quantity: '1 lot', unitCost: estimate.materialsTotal, total: estimate.materialsTotal }],
+        laborNotes: estimate.laborNotes,
+        recommendedService: estimate.recommendedService,
+        estimateType: estimate.estimateType,
+        clarifyingQuestions: estimate.clarifyingQuestions,
       });
       setClarifyingAnswers({});
-    } catch (error: any) {
-      console.error(error);
-      alert(`Error: ${error.message || "Something went wrong"}`);
+      return true;
+    } catch (cause) {
+      setError(cause instanceof Error && !(cause instanceof TypeError) ? cause.message : 'We couldn’t reach the calculator. Check your connection and try again.');
+      requestAnimationFrame(() => errorRef.current?.scrollIntoView({ block: 'nearest' }));
+      return false;
     } finally {
       setLoading(false);
     }
   };
 
   const handleCalculate = async () => {
-    if (!input.trim()) return alert('Please describe your project first!');
+    if (!input.trim()) {
+      setError('Describe the work you want to estimate.');
+      return;
+    }
     setResult(null);
-    await fetchEstimate(input.trim());
+    await fetchEstimate();
   };
 
   const handleRefineEstimate = async () => {
     if (!result || result.clarifyingQuestions.length === 0) return;
-
-    const qaHistory: QaPair[] = result.clarifyingQuestions
+    const qaHistory = result.clarifyingQuestions
       .map((question, idx) => ({ question: question.question, answer: (clarifyingAnswers[idx] || '').trim() }))
       .filter((pair) => pair.answer.length > 0);
-
-    if (qaHistory.length === 0) {
-      alert('Please answer at least one clarifying question.');
-      return;
-    }
-
-    const extraContext = qaHistory.map((pair) => `${pair.question} ${pair.answer}`).join('. ');
-    const promptText = `${input.trim()}. Additional details: ${extraContext}`;
-    await fetchEstimate(promptText, qaHistory);
+    if (qaHistory.length) await fetchEstimate(qaHistory);
   };
 
   const removeMaterial = (materialIndex: number) => {
@@ -275,10 +215,7 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
 
   const handleRefineWithInstruction = async () => {
     const instruction = refinementInstruction.trim();
-    if (!instruction) {
-      alert('Tell the assistant what you would like to change first.');
-      return;
-    }
+    if (!instruction) return;
 
     // Apply this common request locally as well as exposing the assistant for broader changes.
     // That makes a phrase like “remove the tools cost” deterministic for the customer.
@@ -288,12 +225,9 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
       return;
     }
 
-    const promptText = `${input.trim()}. Customer refinement instruction: ${instruction}`;
-    await fetchEstimate(promptText, [{
-      question: 'Customer refinement instruction',
-      answer: instruction,
-    }]);
-    setRefinementInstruction('');
+    if (await fetchEstimate([{ question: 'Customer refinement instruction', answer: instruction }])) {
+      setRefinementInstruction('');
+    }
   };
 
   const handleDownloadPdf = () => {
@@ -347,10 +281,10 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
     y += 7;
     doc.text(`Tools Needed: R ${result.tools.toLocaleString()}`, margin, y);
     y += 7;
-    doc.text(`Labor: ${result.laborHours}h @ R${timeValue}/hr = R ${result.laborTotal.toLocaleString()}`, margin, y);
+    doc.text(`Labor: ${result.laborHours}h @ R${timeValue || '150'}/hr = R ${result.laborTotal.toLocaleString()}`, margin, y);
     y += 9;
     doc.setFontSize(12);
-    doc.text(`True Project Cost: R ${result.trueCost.toLocaleString()}`, margin, y);
+    doc.text(`Estimated Project Cost: R ${result.trueCost.toLocaleString()}`, margin, y);
 
     if (result.laborNotes) {
       y += 9;
@@ -361,6 +295,18 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
     }
 
     doc.save('skills-connect-project-estimate.pdf');
+  };
+
+  const service = result?.recommendedService || inferServiceFromText(input);
+  const serviceRequestHref = `/get-help?mode=connect&service=${encodeURIComponent(service)}&description=${encodeURIComponent(input.trim())}`;
+  const rememberProject = (estimate: EstimateResult | null) => {
+    try {
+      window.sessionStorage.setItem('scp-connect-context', JSON.stringify({
+        description: input.trim(), image, service, estimate,
+      }));
+    } catch {
+      // The URL still carries the project description.
+    }
   };
 
   return (
@@ -381,13 +327,13 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
         </div>
 
         <div className="bg-white/5 border border-brand-yellow/20 p-4 rounded-xl mb-6 text-sm text-gray-200 shadow-inner">
-          <strong className="text-brand-yellow">Instructions:</strong> Attach a photo of your project area, then describe the work needed.
+          <strong className="text-brand-yellow">Instructions:</strong> Describe the work you want to estimate. You can add a photo if it helps.
         </div>
         
         <div className="space-y-4 mb-8">
           <div className="relative group">
             <textarea 
-              value={input} onChange={(e) => setInput(e.target.value)}
+              aria-label="Project description" value={input} onChange={(e) => setInput(e.target.value)}
               placeholder="e.g., Paint this wall..."
               className="w-full p-4 pb-14 bg-black/40 text-white rounded-xl border border-white/10 focus:border-brand-yellow/50 focus:ring-1 focus:ring-brand-yellow outline-none resize-none backdrop-blur-sm transition-all shadow-inner" rows={4}
             />
@@ -409,7 +355,7 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
             {image && (
               <div className="absolute bottom-3 right-3 relative inline-block">
                 <img src={image} className="h-10 w-10 object-cover rounded-md border border-brand-yellow/50 shadow-lg" />
-                <button onClick={() => setImage(null)} className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 shadow-md"><X size={12} /></button>
+                <button onClick={() => setImage(null)} aria-label="Remove photo" className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 shadow-md"><X size={12} /></button>
               </div>
             )}
           </div>
@@ -448,6 +394,21 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
           </button>
           <Link href="/assistant" className="w-full py-4 bg-white/5 text-white font-bold uppercase tracking-widest rounded-xl hover:bg-white/10 border border-white/5 text-center transition-all backdrop-blur-md">← Back to Assistant</Link>
         </div>
+
+        {error && (
+          <div ref={errorRef} className="mt-4 rounded-xl border border-red-300/50 bg-[#301819] p-4 text-sm text-[#ffe0e0]">
+            <p role="alert">{error}</p>
+            {input.trim() && (
+              <Link
+                href={serviceRequestHref}
+                onClick={() => rememberProject(null)}
+                className="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+              >
+                Continue to request service
+              </Link>
+            )}
+          </div>
+        )}
 
         {result && (
           <div className="mt-8 p-6 bg-black/50 rounded-2xl border border-brand-yellow/30 backdrop-blur-md shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -566,23 +527,12 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
 
             </div>
             <div className="mt-6 pt-6 border-t border-white/10 flex justify-between items-center">
-              <span className="text-lg font-bold text-white">True Project Cost</span>
+              <span className="text-lg font-bold text-white">Estimated Project Cost</span>
               <span className="text-4xl font-black text-brand-yellow tracking-tighter drop-shadow-[0_0_10px_rgba(250,204,21,0.5)]">R {result.trueCost.toLocaleString()}</span>
             </div>
             <Link
-              href={`/get-help?mode=connect&service=${encodeURIComponent(result.recommendedService || inferServiceFromText(input))}&description=${encodeURIComponent(input)}`}
-              onClick={() => {
-                try {
-                  window.sessionStorage.setItem('scp-connect-context', JSON.stringify({
-                    description: input.trim(),
-                    image,
-                    service: result.recommendedService || inferServiceFromText(input),
-                    estimate: result,
-                  }));
-                } catch {
-                  // Continue with the URL description if session storage is unavailable.
-                }
-              }}
+              href={serviceRequestHref}
+              onClick={() => rememberProject(result)}
               aria-label="Connect with a professional using this project estimate"
               className="mt-4 w-full py-3 bg-brand-yellow text-black font-black uppercase tracking-[0.12em] rounded-xl hover:bg-white transition-all text-center block"
             >

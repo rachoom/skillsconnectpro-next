@@ -1,3 +1,5 @@
+import { parseProjectEstimate } from './projectEstimate';
+
 export async function getGeminiResponse(prompt: string) {
   const response = await fetch('/api/ai', {
     method: 'POST',
@@ -17,5 +19,7 @@ export async function getConstructionEstimate(prompt: string) {
   });
   if (!response.ok) throw new Error('Estimate service is unavailable.');
   const data = await response.json();
-  return JSON.parse(data.estimate ?? '{}');
+  const estimate = parseProjectEstimate(data.estimate);
+  if (!estimate) throw new Error('The AI couldn’t finish this estimate. Please try again.');
+  return estimate;
 }
