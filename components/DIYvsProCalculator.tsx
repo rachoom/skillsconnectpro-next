@@ -309,7 +309,7 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
   };
 
   return (
-    <div className="w-full max-w-2xl mx-auto mt-8 mb-8 relative isolate overflow-hidden rounded-[2.25rem] border border-brand-yellow/20 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+    <div data-estimator-card className="w-full max-w-2xl mx-auto mt-8 mb-8 relative isolate overflow-hidden rounded-[2.25rem] border border-brand-yellow/20 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-[url('/calculator-planning-desk.jpg')] bg-cover bg-left sm:bg-center bg-no-repeat scale-105"
@@ -318,14 +318,12 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
       <div aria-hidden="true" className="absolute top-0 left-1/4 w-64 h-64 bg-brand-yellow/15 blur-[100px] rounded-full pointer-events-none"></div>
       <div aria-hidden="true" className="absolute bottom-0 right-1/4 w-64 h-64 bg-brand-yellow/10 blur-[100px] rounded-full pointer-events-none"></div>
 
-      <div className="relative z-10 m-2 sm:m-3 p-6 sm:p-8 bg-[#080705]/58 backdrop-blur-2xl border border-white/15 rounded-[1.8rem] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_40px_rgba(0,0,0,0.36)]">
-        <div className="text-center mb-8">
-          <span className="text-brand-yellow text-xs font-bold tracking-[0.2em] uppercase drop-shadow-md">Skills Connect Pro</span>
-          <h2 className="text-3xl font-black text-white mt-3">AI Project <span className="text-brand-yellow">Assistant</span></h2>
-          <p className="text-[11px] text-gray-300 uppercase tracking-[0.22em] mt-3">Home Improvement Calculator</p>
+      <div data-estimator-panel className="relative z-10 m-2 sm:m-3 p-6 sm:p-8 bg-[#080705]/58 backdrop-blur-2xl border border-white/15 rounded-[1.8rem] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_40px_rgba(0,0,0,0.36)]">
+        <div className="mb-6 text-center">
+          <span className="text-brand-yellow text-xs font-bold tracking-[0.2em] uppercase">Skills Connect Pro</span>
         </div>
 
-        <div className="bg-white/5 border border-brand-yellow/20 p-4 rounded-xl mb-6 text-sm text-gray-200 shadow-inner">
+        <div data-estimator-instructions className="bg-white/5 border border-brand-yellow/20 p-4 rounded-xl mb-6 text-sm text-gray-200 shadow-inner">
           <strong className="text-brand-yellow">Instructions:</strong> Describe the work you want to estimate. You can add a photo if it helps.
         </div>
         
@@ -358,7 +356,7 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
               </div>
             )}
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+          <div data-estimator-rate className="rounded-xl border border-white/10 bg-white/5 p-3">
             <button
               type="button"
               onClick={() => setShowAdvancedRate((prev) => !prev)}
@@ -420,7 +418,7 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
         )}
 
         {result && (
-          <div className="mt-8 p-6 bg-black/50 rounded-2xl border border-brand-yellow/30 backdrop-blur-md shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div data-estimator-result className="mt-8 p-6 bg-black/50 rounded-2xl border border-brand-yellow/30 backdrop-blur-md shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex items-center gap-3 mb-6 pb-4 border-b border-white/10">
               <Hammer className="text-brand-yellow" size={24} />
               <h3 className="text-xl font-bold text-white tracking-wide">Project Estimate</h3>
