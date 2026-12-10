@@ -125,13 +125,13 @@ export function ProjectBriefUXEnhancer() {
     <>
       <style>{`
         body[data-scp-surface='intake'] [data-intake-card='brief'][data-brief-enhanced='true'] {
-          --brief-red: #ff8b83;
-          --brief-orange: #f5c86a;
-          --brief-green: #e2c96b;
-          --brief-blue: #d2c8a9;
-          --brief-violet: #b7ad96;
+          --brief-red: #ff6b6b;
+          --brief-orange: #ffad4d;
+          --brief-green: #58d68d;
+          --brief-blue: #57a8ff;
+          --brief-violet: #a98cff;
           overflow: hidden;
-          min-height: 0;
+          min-height: min(760px, calc(100svh - 8.6rem));
           padding-bottom: 1.25rem !important;
         }
 
@@ -234,7 +234,10 @@ export function ProjectBriefUXEnhancer() {
         }
 
         body[data-scp-surface='intake'] [data-intake-card='brief'][data-brief-page='2'] {
-          background: var(--intake-panel) !important;
+          background:
+            radial-gradient(circle at 92% 8%, rgba(169,140,255,.10), transparent 20rem),
+            radial-gradient(circle at 4% 88%, rgba(87,168,255,.08), transparent 18rem),
+            var(--intake-panel) !important;
         }
 
         body[data-scp-surface='intake'] [data-intake-card='brief'][data-brief-page='2'] > [data-brief-section='2']:first-of-type {
@@ -267,8 +270,8 @@ export function ProjectBriefUXEnhancer() {
           background: color-mix(in srgb, var(--intake-yellow) 6%, var(--intake-field)) !important;
         }
         body[data-scp-surface='intake'] [data-intake-card='brief'] [data-intake-choice-grid] > button:nth-child(4) {
-          border-color: var(--intake-line) !important;
-          background: var(--intake-field) !important;
+          border-color: color-mix(in srgb, var(--brief-violet) 60%, var(--intake-line)) !important;
+          background: color-mix(in srgb, var(--brief-violet) 7%, var(--intake-field)) !important;
         }
 
         body[data-scp-surface='intake'] [data-intake-card='brief'] [data-intake-choice-grid] > button:has(svg) {
@@ -279,31 +282,7 @@ export function ProjectBriefUXEnhancer() {
         body[data-scp-surface='intake'] [data-intake-card='brief'] [data-intake-choice-grid] > button:nth-child(1):has(svg) { background: var(--brief-red) !important; border-color: var(--brief-red) !important; }
         body[data-scp-surface='intake'] [data-intake-card='brief'] [data-intake-choice-grid] > button:nth-child(2):has(svg) { background: var(--brief-orange) !important; border-color: var(--brief-orange) !important; }
         body[data-scp-surface='intake'] [data-intake-card='brief'] [data-intake-choice-grid] > button:nth-child(3):has(svg) { background: var(--intake-yellow) !important; border-color: var(--intake-yellow) !important; }
-        body[data-scp-surface='intake'] [data-intake-card='brief'] [data-intake-choice-grid] > button:nth-child(4):has(svg) { background: var(--intake-yellow) !important; border-color: var(--intake-yellow) !important; }
-
-        html[data-scp-theme='light'] body[data-scp-surface='intake'] [data-brief-progress] {
-          background: #f7f7f4 !important;
-          border-color: #deded6 !important;
-        }
-
-        html[data-scp-theme='light'] body[data-scp-surface='intake'] [data-intake-card='brief'] [data-intake-choice-grid] > button {
-          background: #fafaf8 !important;
-          border-color: #d8d8cf !important;
-          color: #24241e !important;
-          box-shadow: inset 0 1px 0 #fff;
-        }
-
-        html[data-scp-theme='light'] body[data-scp-surface='intake'] [data-intake-card='brief'] [data-intake-choice-grid] > button:has(svg) {
-          background: #ffdf00 !important;
-          border-color: #d2ac12 !important;
-          color: #171500 !important;
-          box-shadow: 0 9px 22px rgba(99,77,0,.14) !important;
-        }
-
-        html[data-scp-theme='light'] body[data-scp-surface='intake'] [data-brief-nav] [data-primary] {
-          background: #ffdf00 !important;
-          border-color: #ffdf00 !important;
-        }
+        body[data-scp-surface='intake'] [data-intake-card='brief'] [data-intake-choice-grid] > button:nth-child(4):has(svg) { background: var(--brief-violet) !important; border-color: var(--brief-violet) !important; }
 
         body[data-scp-surface='intake'] [data-brief-enhancer-navigation-host] {
           margin-top: 1.15rem;
@@ -350,7 +329,7 @@ export function ProjectBriefUXEnhancer() {
 
         @media (max-width: 640px) {
           body[data-scp-surface='intake'] [data-intake-card='brief'][data-brief-enhanced='true'] {
-            min-height: 0;
+            min-height: calc(100svh - 7.25rem);
             padding: 1rem !important;
             border-radius: 1.15rem !important;
           }

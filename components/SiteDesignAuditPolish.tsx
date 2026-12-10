@@ -99,7 +99,7 @@ export const SiteDesignAuditPolish = () => {
       box-shadow: 0 30px 70px -40px rgba(16, 42, 29, .72) !important;
     }
 
-    /* Light estimator: warm white form with clear ink and a yellow action. */
+    /* Estimator: a confident green instrument panel on a calm light canvas. */
     html[data-scp-theme='light'] body[data-scp-surface='estimator'] main > div > div:first-child p {
       color: #5c695f !important;
     }
@@ -108,11 +108,18 @@ export const SiteDesignAuditPolish = () => {
       color: var(--scp-forest-strong) !important;
     }
 
-    html[data-scp-theme='light'] body[data-scp-surface='estimator'] [data-estimator-panel] {
-      border: 1px solid #e1dccb !important;
-      background: rgba(255,255,255,.94) !important;
-      color: #1d241d !important;
-      box-shadow: 0 12px 30px rgba(50,44,19,.08) !important;
+    html[data-scp-theme='light'] body[data-scp-surface='estimator'] div.relative.z-10 {
+      border: 1px solid rgba(245, 197, 24, .38) !important;
+      background:
+        radial-gradient(circle at 100% 0%, rgba(245, 197, 24, .1), transparent 20rem),
+        linear-gradient(145deg, #1c3b2b, #10271c) !important;
+      color: #fffdf7 !important;
+      box-shadow: 0 30px 72px -36px rgba(16, 42, 29, .72) !important;
+    }
+
+    html[data-scp-theme='light'] body[data-scp-surface='estimator'] main > div > div.relative.z-10 h2,
+    html[data-scp-theme='light'] body[data-scp-surface='estimator'] main > div > div.relative.z-10 h3 {
+      color: #fffdf7 !important;
     }
 
     /* Light intake: preserve strong contrast without using bright gold as body copy. */
