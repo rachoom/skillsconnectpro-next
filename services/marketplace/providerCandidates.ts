@@ -319,9 +319,6 @@ function scoreCandidate(input: {
   } else if (availabilityStatus === 'available_later') {
     score += 8;
     reasons.push('Availability recorded');
-  } else if (availabilityStatus === 'unavailable') {
-    score -= 40;
-    reasons.push('Marked unavailable');
   }
 
   if (project.urgency === 'emergency' && availability && !availability.accepts_emergency_jobs) {

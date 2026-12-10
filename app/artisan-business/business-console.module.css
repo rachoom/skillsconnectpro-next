@@ -281,3 +281,22 @@
 :global(html[data-scp-theme='light']) .performanceGoal p,
 :global(html[data-scp-theme='light']) .performanceNote { color: #594e37; }
 @media (max-width: 640px) { .performanceGrid { grid-template-columns: repeat(2,minmax(0,1fr)); } .performanceGrid > div { padding: 11px; } }
+
+/* Compact achievement collection; use text and icon states, not colour alone. */
+.achievementGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.achievementCard {display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px;border-radius:16px;border:1px solid #484337;background:#1b1915}
+.achievementCard[data-earned=true]{border-color:#b78d31;background:linear-gradient(145deg,#332710,#17150e 75%)}
+.achievementTop{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.medallion{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:2px solid #6b6251;background:#27241d;color:#c7c1b3}
+.achievementCard[data-earned=true] .medallion{background:linear-gradient(145deg,#fff1a1,#d4a635 55%,#a87513);border-color:#ffeab0;color:#332200}
+.achievementStatus{font-size:.68rem;font-weight:800;letter-spacing:.035em;color:#c8c4b9}
+.achievementCard[data-earned=true] .achievementStatus{color:#ffe07a}
+.achievementCard h3{font-size:1rem;line-height:1.25;margin:2px 0;overflow-wrap:anywhere}
+.achievementCard p,.achievementCard small{font-size:.75rem;line-height:1.45;color:#c8c5b9;margin:0}
+.achievementCard p{flex:1}
+.achievementCard progress{width:100%;height:8px;accent-color:#e5b93e;margin-top:5px}
+:global(html[data-scp-theme='light']) .achievementCard{background:#f8f3e6;border-color:#d8ccb0}
+:global(html[data-scp-theme='light']) .achievementCard[data-earned=true]{background:linear-gradient(145deg,#fff2ba,#fffaf0);border-color:#b58b2c}
+:global(html[data-scp-theme='light']) .achievementCard :is(p,small,.achievementStatus){color:#574b34}
+@media(max-width:640px){.achievementGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.achievementCard{padding:11px}.medallion{width:40px;height:40px}}
+@media(max-width:340px){.achievementGrid{grid-template-columns:1fr}}

@@ -10,6 +10,8 @@ import {
   MessageSquareText,
   ShieldCheck,
   Sparkles,
+  Award,
+  LockKeyhole,
   UserRoundCheck,
   WalletCards,
   Wrench,
@@ -21,6 +23,7 @@ import { WorkspaceThemeToggle } from '../my-projects/workspace-theme-toggle';
 import { ProviderBillingControls } from './provider-billing-controls';
 import { ProviderAvailabilityControl } from '@/components/ProviderAvailabilityControl';
 import { effectiveAvailability } from '@/services/marketplace/providerAvailabilityPolicy.js';
+import { providerAchievements } from '@/services/marketplace/providerAchievements.js';
 import { providerPerformance, formatResponseTime } from '@/services/marketplace/providerPerformance.js';
 import styles from '../my-projects/workspace.module.css';
 import businessStyles from './business-console.module.css';
@@ -246,6 +249,8 @@ export default async function ArtisanBusinessPage() {
   const performanceReady = [performanceInvites, performanceResponses, performanceMatches].every(result => !result.error && result.count !== null && result.count === (result.data?.length ?? 0));
   const performance = performanceReady ? providerPerformance(performanceInvites.data ?? [], performanceResponses.data ?? [], performanceMatches.data ?? [], { since, now }) : null;
 
+  const achievements = providerAchievements(performance);
+
   return (
     <main className={`${styles.page} ${businessStyles.businessPage}`} data-workspace-shell>
       <nav className={`${styles.nav} ${businessStyles.businessNav}`}>
@@ -404,6 +409,23 @@ export default async function ArtisanBusinessPage() {
             </div>
             <p className={businessStyles.performanceNote}>Response rate excludes failed or unconfirmed delivery, cancelled requests without replies and invitations still within their response window. These insights are not a public reliability rating.</p>
           </> : <p className={businessStyles.performanceNote} role="status">Performance insights are temporarily unavailable. Your opportunities and jobs remain accessible.</p>}
+        </section>
+        <section className={businessStyles.performance} aria-labelledby="provider-achievements-heading">
+          <div className={businessStyles.performanceHeader}>
+            <div><span className={businessStyles.performanceEyebrow}><Award size={16} aria-hidden="true" /> EARNED, NOT PURCHASED</span><h2 id="provider-achievements-heading">Your achievements</h2><p>Build your professional reputation one genuine milestone at a time.</p></div>
+            {achievements && <span className={businessStyles.performancePeriod}>{achievements.filter(badge => badge.earned).length} / {achievements.length} earned</span>}
+          </div>
+          {achievements ? <>
+            <div className={businessStyles.achievementGrid}>
+              {achievements.map(badge => <article key={badge.id} className={businessStyles.achievementCard} data-earned={badge.earned}>
+                <div className={businessStyles.achievementTop}><div className={businessStyles.medallion}>{badge.earned ? <Award size={25} aria-hidden="true" /> : <LockKeyhole size={19} aria-hidden="true" />}</div><span className={businessStyles.achievementStatus}>{badge.earned ? 'Earned' : 'In progress'}</span></div>
+                <h3>{badge.name}</h3><p>{badge.description}</p>
+                <progress max={badge.target} value={badge.progress} aria-label={badge.name + ' activity progress'} />
+                <small>{badge.detail}</small>
+              </article>)}
+            </div>
+            <p className={businessStyles.performanceNote}>Private achievements reflect the last 90 days and can change as activity leaves that window. Progress bars track activity counts; speed and response-rate achievements also require their stated performance targets. These are not public endorsements, and do not change paid access.</p>
+          </> : <p className={businessStyles.performanceNote} role="status">Achievements are temporarily unavailable. Your existing opportunities are unchanged.</p>}
         </section>
       </div>
     </main>
