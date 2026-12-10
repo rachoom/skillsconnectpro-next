@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import { ProviderReplyShortcut } from '@/components/ProviderReply';
+import { ProviderAvailabilityControl } from '@/components/ProviderAvailabilityControl';
 import type { ProviderResponseType } from '@/types/marketplace';
 import { OpportunityResponseForm, type ProviderReplyPayload } from './opportunity-response-form';
 import polish from './provider-opportunity-polish.module.css';
@@ -100,6 +101,7 @@ export default function ProviderOpportunityPage() {
   const token = params.token;
   const [opportunity, setOpportunity] = useState<Opportunity | null>(null);
   const [loading, setLoading] = useState(true);
+  const [replySaved, setReplySaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -160,6 +162,7 @@ export default function ProviderOpportunityPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(reply),
     }));
+    setReplySaved(true);
   }
 
   if (loading) {
@@ -238,6 +241,7 @@ export default function ProviderOpportunityPage() {
           <div data-opportunity-meta className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold uppercase tracking-wider"><span className="rounded-xl bg-[#FFFFFF]/80 px-3 py-2">{project.category}</span><span className="rounded-xl bg-[#FFD45C] px-3 py-2 text-[#4A3500]">{project.urgency}</span><span className="flex items-center gap-1 rounded-xl bg-[#FFFFFF]/80 px-3 py-2"><MapPin size={13} /> {project.serviceArea}</span></div>
           {!leadLocked && <div className="mt-4"><ProviderReplyShortcut /></div>}
         </header>
+        {(replySaved || opportunity.currentResponse) && <ProviderAvailabilityControl token={token} />}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_390px]">
           <section className="space-y-4">

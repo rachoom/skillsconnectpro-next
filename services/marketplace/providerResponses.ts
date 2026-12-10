@@ -146,6 +146,16 @@ async function findInvitationForProvider(
 }
 
 
+export async function getRespondingProviderId(token: string): Promise<number | null> {
+  const invitation = await findInvitationByToken(token);
+  if (!invitation) return null;
+  try { ensureTokenActive(invitation); } catch { return null; }
+  if (!invitation.response_token_expires_at || Date.parse(invitation.response_token_expires_at) <= Date.now()) return null;
+  const { data, error } = await getSupabaseAdmin().from('provider_responses').select('id').eq('lead_invitation_id', invitation.id).eq('provider_id', invitation.provider_id).maybeSingle();
+  if (error) throw new Error('Unable to verify your reply.');
+  return data ? invitation.provider_id : null;
+}
+
 export async function getProviderOpportunityHandoff(
   token: string,
   providerId: number,

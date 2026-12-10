@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '../supabaseAdmin';
+import { effectiveAvailability } from './providerAvailabilityPolicy.js';
 import type { ProjectUrgency } from '../../types/marketplace';
 import { isPlausibleWhatsAppRecipient, normaliseWhatsAppRecipient } from './whatsappPolicy.js';
 
@@ -60,6 +61,7 @@ type ArtisanRow = {
 type AvailabilityRow = {
   provider_id: number;
   availability_status: string;
+  available_until?: string | null;
   accepts_emergency_jobs: boolean;
   accepts_planned_work: boolean;
   service_areas: string[] | null;
@@ -265,12 +267,13 @@ function scoreCandidate(input: {
   alreadyInvited: boolean;
 }): { eligible: boolean; score: number; reasons: string[] } {
   const { project, projectSignals, artisan, availability, recentHistory, alreadyInvited } = input;
+  const availabilityStatus = effectiveAvailability(availability);
   let score = 0;
   const reasons: string[] = [];
 
   if (artisan.status !== 'active' || artisan.approval_status !== 'approved'
     || !isPlausibleWhatsAppRecipient(normaliseWhatsAppRecipient(artisan.phone))
-    || availability?.availability_status === 'unavailable'
+    || availabilityStatus === 'unavailable'
     || (project.urgency === 'emergency' && availability?.accepts_emergency_jobs === false)
     || (['planned', 'large_project'].includes(project.urgency) && availability?.accepts_planned_work === false)) {
     return { eligible: false, score: -1000, reasons: ['Provider is not eligible for this opportunity'] };
@@ -307,7 +310,6 @@ function scoreCandidate(input: {
     reasons.push('Declared service-area match');
   }
 
-  const availabilityStatus = availability?.availability_status ?? 'unknown';
   if (availabilityStatus === 'available_now') {
     score += 20;
     reasons.push('Available now');
@@ -424,7 +426,7 @@ export async function getProviderCandidates(projectId: string, preferredProvider
       .limit(250),
     supabase
       .from('provider_availability')
-      .select('provider_id, availability_status, accepts_emergency_jobs, accepts_planned_work, service_areas, categories, last_confirmed_at'),
+      .select('provider_id, availability_status, available_until, accepts_emergency_jobs, accepts_planned_work, service_areas, categories, last_confirmed_at'),
     supabase
       .from('lead_invitations')
       .select('provider_id, status, project_id, created_at, delivered_at, response_deadline')
@@ -489,7 +491,7 @@ export async function getProviderCandidates(projectId: string, preferredProvider
         verified: artisan.verified === true,
         rating: artisan.rating,
         claimed: artisan.is_claimed === true,
-        availabilityStatus: providerAvailability?.availability_status ?? 'unknown',
+        availabilityStatus: effectiveAvailability(providerAvailability),
         acceptsEmergencyJobs: providerAvailability?.accepts_emergency_jobs ?? false,
         score,
         scoreReasons: reasons,

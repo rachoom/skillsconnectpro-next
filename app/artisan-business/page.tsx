@@ -19,6 +19,8 @@ import { getSupabaseAdmin } from '@/services/supabaseAdmin';
 import { buildProviderLeadAccess, parseFreeLeadLimit } from '@/services/marketplace/providerLeadAccessPolicy.js';
 import { WorkspaceThemeToggle } from '../my-projects/workspace-theme-toggle';
 import { ProviderBillingControls } from './provider-billing-controls';
+import { ProviderAvailabilityControl } from '@/components/ProviderAvailabilityControl';
+import { effectiveAvailability } from '@/services/marketplace/providerAvailabilityPolicy.js';
 import { providerPerformance, formatResponseTime } from '@/services/marketplace/providerPerformance.js';
 import styles from '../my-projects/workspace.module.css';
 import businessStyles from './business-console.module.css';
@@ -174,7 +176,7 @@ export default async function ArtisanBusinessPage() {
       .in('status', ['trial', 'active'])
       .order('created_at', { ascending: false }),
     admin.from('provider_availability')
-      .select('availability_status,accepts_emergency_jobs,accepts_planned_work,maximum_travel_km,last_confirmed_at')
+      .select('availability_status,available_until,accepts_emergency_jobs,accepts_planned_work,maximum_travel_km,last_confirmed_at')
       .eq('provider_id', providerId)
       .maybeSingle(),
   ]);
@@ -270,13 +272,15 @@ export default async function ArtisanBusinessPage() {
             <div className={businessStyles.heroMeta} aria-label="Provider business status">
               <span className={businessStyles.heroChip}><BriefcaseBusiness size={13} aria-hidden="true" /> {profile.category || 'Service provider'}</span>
               <span className={businessStyles.heroChip}><UserRoundCheck size={13} aria-hidden="true" /> {profile.verified ? 'Verified profile' : 'Verification pending'}</span>
-              <span className={businessStyles.heroChip}><Clock3 size={13} aria-hidden="true" /> {availability?.availability_status?.replaceAll('_', ' ') || 'Availability not set'}</span>
+              <span className={businessStyles.heroChip}><Clock3 size={13} aria-hidden="true" /> {effectiveAvailability(availability) === 'unknown' ? 'Availability not set' : effectiveAvailability(availability).replaceAll('_', ' ')}</span>
             </div>
           </div>
           <Link href={providerPlansHref} className={styles.primaryLink}>
             <WalletCards size={17} /> {leadAccess.locked ? 'Unlock more leads' : 'Manage provider plan'}
           </Link>
         </section>
+
+        <ProviderAvailabilityControl />
 
         <section className={`${styles.stats} ${businessStyles.businessStats}`} aria-label="Provider business summary">
           <div className={styles.stat}><span>Open opportunities</span><strong>{openOpportunities.length}</strong></div>
@@ -333,7 +337,7 @@ export default async function ArtisanBusinessPage() {
             <p className={styles.subtle}>{profile.category || 'Service provider'} · {profile.location || 'Service area not set'}</p>
             <div className={styles.list}>
               <div className={styles.row}><div><strong>Verification</strong><small>Marketplace profile</small></div><span className={styles.status}>{profile.verified ? 'verified' : 'pending'}</span></div>
-              <div className={styles.row}><div><strong>Availability</strong><small>Last provider setting</small></div><span>{availability?.availability_status?.replaceAll('_', ' ') || 'not set'}</span></div>
+              <div className={styles.row}><div><strong>Availability</strong><small>Last provider setting</small></div><span>{effectiveAvailability(availability).replaceAll('_', ' ')}</span></div>
               <div className={styles.row}><div><strong>Free leads remaining</strong><small>First {leadAccess.freeLeadLimit} leads are complimentary</small></div><span className={styles.amount}>{leadAccess.freeLeadsRemaining}</span></div>
             </div>
           </aside>

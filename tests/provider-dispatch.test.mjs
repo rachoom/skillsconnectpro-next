@@ -11,7 +11,7 @@ function load(path, overrides = {}, env = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   vm.runInNewContext(code, { module, exports: module.exports, Buffer, URL, console, process: { env },
-    require: name => overrides[name] || require(name) });
+    require: name => overrides[name] || (name === './providerAvailabilityPolicy.js' ? load('../services/marketplace/providerAvailabilityPolicy.js') : require(name)) });
   return module.exports;
 }
 const activeEnv = { MARKETPLACE_WHATSAPP_DELIVERY_MODE:'automatic', MARKETPLACE_WHATSAPP_AUTO_SEND:'true',
