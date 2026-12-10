@@ -19,6 +19,7 @@ import { getSupabaseAdmin } from '@/services/supabaseAdmin';
 import { buildProviderLeadAccess, parseFreeLeadLimit } from '@/services/marketplace/providerLeadAccessPolicy.js';
 import { WorkspaceThemeToggle } from '../my-projects/workspace-theme-toggle';
 import { ProviderBillingControls } from './provider-billing-controls';
+import { providerPerformance, formatResponseTime } from '@/services/marketplace/providerPerformance.js';
 import styles from '../my-projects/workspace.module.css';
 import businessStyles from './business-console.module.css';
 
@@ -233,6 +234,16 @@ export default async function ArtisanBusinessPage() {
   const availability = availabilityResult.data;
   const providerPlansHref = '/plans?audience=providers&provider=' + providerId;
 
+  const now = Date.now();
+  const since = new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString();
+  const [performanceInvites, performanceResponses, performanceMatches] = await Promise.all([
+    admin.from('lead_invitations').select('id,status,created_at,delivered_at,viewed_at,sent_at,response_deadline', { count: 'exact' }).eq('provider_id', providerId).gte('created_at', since).limit(1000),
+    admin.from('provider_responses').select('lead_invitation_id,created_at', { count: 'exact' }).eq('provider_id', providerId).gte('created_at', since).limit(1000),
+    admin.from('project_matches').select('project_id,status,selected_at,completion_reported_at', { count: 'exact' }).eq('provider_id', providerId).or(`selected_at.gte.${since},completion_reported_at.gte.${since}`).limit(1000),
+  ]);
+  const performanceReady = [performanceInvites, performanceResponses, performanceMatches].every(result => !result.error && result.count !== null && result.count === (result.data?.length ?? 0));
+  const performance = performanceReady ? providerPerformance(performanceInvites.data ?? [], performanceResponses.data ?? [], performanceMatches.data ?? [], { since, now }) : null;
+
   return (
     <main className={`${styles.page} ${businessStyles.businessPage}`} data-workspace-shell>
       <nav className={`${styles.nav} ${businessStyles.businessNav}`}>
@@ -366,6 +377,29 @@ export default async function ArtisanBusinessPage() {
               <div className={styles.row}><div><strong>{profile.marketplace_review_count ?? 0}</strong><small>Marketplace reviews</small></div><Sparkles size={18} /></div>
             </div>
           </aside>
+        </section>
+        <section className={businessStyles.performance} aria-labelledby="provider-performance-heading">
+          <div className={businessStyles.performanceHeader}>
+            <div><span className={businessStyles.performanceEyebrow}><Sparkles size={15} aria-hidden="true" /> YOUR BUSINESS MOMENTUM</span><h2 id="provider-performance-heading">Performance dashboard</h2><p>Track your progress from opportunities to completed jobs.</p></div>
+            <span className={businessStyles.performancePeriod}>Last 90 days · Private</span>
+          </div>
+          {performance ? <>
+            <div className={businessStyles.performanceGrid}>
+              <div><BriefcaseBusiness size={19} aria-hidden="true" /><span>Opportunities received</span><strong>{performance.received}</strong><small>Confirmed delivery or reply</small></div>
+              <div><MessageSquareText size={19} aria-hidden="true" /><span>Opportunities answered</span><strong>{performance.answered}</strong><small>Includes polite declines</small></div>
+              <div><ShieldCheck size={19} aria-hidden="true" /><span>Response rate</span><strong>{performance.responseRate === null ? 'Not yet' : `${performance.responseRate}%`}</strong><small>{performance.observed ? `${performance.answered} of ${performance.observed} assessed` : 'No assessed opportunities yet'}</small></div>
+              <div><Clock3 size={19} aria-hidden="true" /><span>Average response time</span><strong>{formatResponseTime(performance.averageMinutes)}</strong><small>{performance.timeSamples ? `From delivery or send · ${performance.timeSamples} replies` : 'Waiting for timed replies'}</small></div>
+              <div><UserRoundCheck size={19} aria-hidden="true" /><span>Jobs selected</span><strong>{performance.selected}</strong><small>Customer selections</small></div>
+              <div><CheckCircle2 size={19} aria-hidden="true" /><span>Jobs completed</span><strong>{performance.completed}</strong><small>Recorded marketplace completions</small></div>
+            </div>
+            <div className={businessStyles.performanceGoal}>
+              <div className={businessStyles.goalHeader}><span><Sparkles size={18} aria-hidden="true" /> Response milestone</span><strong>{Math.min(3, performance.answered)} / 3</strong></div>
+              <progress max={3} value={Math.min(3, performance.answered)} aria-label="Progress towards three responses in the last 90 days" />
+              <p>{performance.answered >= 3 ? 'Milestone reached! Keep responding consistently.' : performance.received === 0 ? 'Your journey starts with your first matched opportunity. No performance rating is assigned yet.' : 'Reply to three opportunities, including those you cannot take on.'}</p>
+              {performance.pending > 0 && <p>{performance.pending} delivered {performance.pending === 1 ? 'opportunity is' : 'opportunities are'} still awaiting your reply.</p>}
+            </div>
+            <p className={businessStyles.performanceNote}>Response rate excludes failed or unconfirmed delivery, cancelled requests without replies and invitations still within their response window. These insights are not a public reliability rating.</p>
+          </> : <p className={businessStyles.performanceNote} role="status">Performance insights are temporarily unavailable. Your opportunities and jobs remain accessible.</p>}
         </section>
       </div>
     </main>
