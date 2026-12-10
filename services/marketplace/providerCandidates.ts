@@ -72,6 +72,8 @@ type InvitationHistoryRow = {
   status: string;
   project_id: string;
   created_at: string;
+  response_deadline: string | null;
+  delivered_at: string | null;
 };
 
 const ROUTING_CLOSED_PROJECT_STATUSES = new Set([
@@ -103,6 +105,9 @@ const TRADE_ALIASES: Record<string, string[]> = {
   welding: ['weld', 'welder', 'welders', 'welding'],
   cleaning: ['clean', 'cleaner', 'cleaners', 'cleaning'],
   automotive: ['auto mechanic', 'automotive', 'mechanic', 'mechanics', 'car repair'],
+  appliance: ['appliance repair', 'appliances', 'fridge repair', 'refrigeration'],
+  landscaping: ['landscaping', 'landscaper', 'gardening', 'garden services'],
+  general: ['general contractor', 'general contractors'],
 };
 
 const GENERAL_CONSTRUCTION_ALIASES = [
@@ -124,6 +129,7 @@ const CONSTRUCTION_FALLBACK_TRADES = new Set([
   'carpentry',
   'tiling',
   'welding',
+  'general',
 ]);
 
 const LOCATION_STOP_WORDS = new Set([
@@ -149,15 +155,51 @@ function normalise(value: string | null | undefined): string {
     .trim();
 }
 
+function matchesAlias(text: string, alias: string): boolean {
+  return (' ' + text + ' ').includes(' ' + normalise(alias) + ' ');
+}
+
 function findTradeSignals(value: string): Set<string> {
   const text = normalise(value);
   const signals = new Set<string>();
 
   for (const [trade, aliases] of Object.entries(TRADE_ALIASES)) {
-    if (aliases.some((alias) => text.includes(alias))) signals.add(trade);
+    if (aliases.some((alias) => matchesAlias(text, alias))) signals.add(trade);
   }
 
   return signals;
+}
+
+// Use the customer's original request before generated summaries or generic labels.
+export function primaryTradeSignals(project: Pick<ProjectCandidateRow, 'customer_description' | 'title' | 'category' | 'ai_summary' | 'likely_issue'>): Set<string> {
+  const description = normalise(project.customer_description);
+  const direct = findTradeSignals(description);
+  if (/\b(?:ceiling fan|ceiling light|light fitting|db board|circuit breaker|power trip|tripping breaker|electrical socket|plug socket)\b/.test(description)) {
+    direct.add('electrical');
+    if (/\b(?:ceiling fan|ceiling light)\b/.test(description)) direct.delete('ceiling');
+  }
+  if (/\b(?:sink|toilet|geyser|burst pipe|blocked drain)\b/.test(description)) direct.add('plumbing');
+  // A specific trade is more informative than a generic contractor label.
+  if (direct.size > 1) direct.delete('general');
+  if (direct.size) return direct;
+  const category = findTradeSignals(project.category);
+  const title = findTradeSignals(project.title);
+  if (title.size > 1) title.delete('general');
+  if (title.size && !title.has('general')) return title;
+  if (category.size) return category;
+  if (title.size) return title;
+  return findTradeSignals([project.ai_summary, project.likely_issue].filter(Boolean).join(' '));
+}
+
+export function responseHistoryPoints(history: Pick<InvitationHistoryRow, 'status' | 'delivered_at' | 'response_deadline'>[], now = Date.now()): { points: number; observed: number; rate: number | null } {
+  const answered = history.filter(item => ['accepted', 'declined'].includes(item.status)).length;
+  const unanswered = history.filter(item =>
+    (['delivered', 'viewed'].includes(item.status) || (item.status === 'expired' && Boolean(item.delivered_at))) &&
+    Boolean(item.response_deadline) && Date.parse(item.response_deadline!) <= now
+  ).length;
+  const observed = answered + unanswered;
+  // Neutral starting score, small bounded bonus, and no penalty for failed sends or pending replies.
+  return { points: Math.round(8 * (answered + 2) / (observed + 4)), observed, rate: observed ? answered / observed : null };
 }
 
 function providerMatchesTrade(providerValues: string[], projectSignals: Set<string>): boolean {
@@ -165,7 +207,7 @@ function providerMatchesTrade(providerValues: string[], projectSignals: Set<stri
 
   return [...projectSignals].some((trade) =>
     (TRADE_ALIASES[trade] ?? [trade]).some((alias) =>
-      values.some((value) => value.includes(alias)),
+      values.some((value) => matchesAlias(value, alias)),
     ),
   );
 }
@@ -246,7 +288,8 @@ function scoreCandidate(input: {
   }
 
   if (exactTradeMatch) {
-    score += 60;
+    // Keep direct trade specialists above general fallbacks even when other bonuses differ.
+    score += 140;
     reasons.push('Exact trade match');
   } else if (generalConstructionMatch) {
     score += 35;
@@ -256,9 +299,12 @@ function scoreCandidate(input: {
     reasons.push('Previously invited before trade filtering');
   }
 
-  if (locationMatches(project, artisan.location ?? '', availability?.service_areas ?? [])) {
-    score += 30;
-    reasons.push('Local or declared service-area match');
+  if (locationMatches(project, artisan.location ?? '', [])) {
+    score += 35;
+    reasons.push('Local provider location match');
+  } else if (locationMatches(project, '', availability?.service_areas ?? [])) {
+    score += 25;
+    reasons.push('Declared service-area match');
   }
 
   const availabilityStatus = availability?.availability_status ?? 'unknown';
@@ -300,14 +346,11 @@ function scoreCandidate(input: {
     if (artisan.rating >= 4) reasons.push('Strong customer rating');
   }
 
-  const answered = recentHistory.filter((item) => ['accepted', 'declined'].includes(item.status)).length;
-  const accepted = recentHistory.filter((item) => item.status === 'accepted').length;
-  if (recentHistory.length >= 2) {
-    const responseRate = answered / recentHistory.length;
-    score += Math.round(responseRate * 8);
-    if (responseRate >= 0.7) reasons.push('Responsive to past opportunities');
+  const reliability = responseHistoryPoints(recentHistory);
+  score += reliability.points;
+  if (reliability.observed >= 3 && reliability.rate !== null && reliability.rate >= 0.7) {
+    reasons.push('Responsive to past opportunities');
   }
-  if (accepted > 0) score += Math.min(5, accepted);
 
   if (alreadyInvited) {
     score -= 100;
@@ -384,7 +427,7 @@ export async function getProviderCandidates(projectId: string, preferredProvider
       .select('provider_id, availability_status, accepts_emergency_jobs, accepts_planned_work, service_areas, categories, last_confirmed_at'),
     supabase
       .from('lead_invitations')
-      .select('provider_id, status, project_id, created_at')
+      .select('provider_id, status, project_id, created_at, delivered_at, response_deadline')
       .gte('created_at', ninetyDaysAgo),
   ]);
 
@@ -410,13 +453,7 @@ export async function getProviderCandidates(projectId: string, preferredProvider
     historyByProvider.set(row.provider_id, list);
   }
 
-  const projectSignals = findTradeSignals([
-    project.category,
-    project.title,
-    project.customer_description,
-    project.ai_summary,
-    project.likely_issue,
-  ].filter(Boolean).join(' '));
+  const projectSignals = primaryTradeSignals(project);
 
   if (projectSignals.size === 0) {
     const fallbackCategory = normalise(project.category);

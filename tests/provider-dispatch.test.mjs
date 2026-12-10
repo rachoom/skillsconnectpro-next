@@ -173,3 +173,41 @@ test('partial queued wave recovers only invitations that have never had a delive
   const result=await module.processAutomaticRouting({projectId:'project'});
   assert.deepEqual(Array.from(recovered,x=>x.providerId),[2]);assert.equal(result.invitationsQueued,1);
 });
+
+
+test('specific ceiling and electrical requests outrank generated generic trade labels',()=>{
+  const mod=load('../services/marketplace/providerCandidates.ts',{'../supabaseAdmin':{},'./whatsappPolicy.js':{}});
+  const base={category:'General Contractor',title:'Building assistance needed',ai_summary:'Building and plumbing assistance',likely_issue:null};
+  assert.deepEqual(Array.from(mod.primaryTradeSignals({...base,customer_description:'Repair ceiling'})),['ceiling']);
+  assert.deepEqual(Array.from(mod.primaryTradeSignals({...base,customer_description:'Install ceiling fan'})),['electrical']);
+  assert.deepEqual(Array.from(mod.primaryTradeSignals({...base,customer_description:'Need an electrician'})),['electrical']);
+  assert.deepEqual(Array.from(mod.primaryTradeSignals({...base,category:'Plumbing',title:'Sink repair',customer_description:''})),['plumbing']);
+});
+
+test('reliability is neutral for new providers and ignores undelivered or pending invitations',()=>{
+  const mod=load('../services/marketplace/providerCandidates.ts',{'../supabaseAdmin':{},'./whatsappPolicy.js':{}});
+  const now=Date.parse('2026-12-10T12:00:00Z');
+  const old='2026-12-09T12:00:00Z',future='2026-12-11T12:00:00Z';
+  const item=(status,response_deadline=old,delivered_at=null)=>({status,response_deadline,delivered_at});
+  assert.equal(mod.responseHistoryPoints([],now).points,4);
+  assert.equal(mod.responseHistoryPoints([item('failed'),item('sent'),item('delivered',future)],now).points,4);
+  assert.ok(mod.responseHistoryPoints([item('accepted'),item('declined'),item('accepted')],now).points>4);
+  assert.ok(mod.responseHistoryPoints([item('delivered'),item('viewed'),item('expired',old,old)],now).points<4);
+  assert.equal(mod.responseHistoryPoints([item('expired')],now).observed,0);
+});
+
+test('ceiling specialist ranks above highly rated general contractor and unrelated provider is excluded',async()=>{
+  const base={id:1,name:'Ceiling specialist',category:'Ceiling Installer',location:'Germiston',phone:'valid',status:'active',approval_status:'approved'};
+  const data={projects:{id:'project',category:'General Contractor',title:'Building assistance needed',customer_description:'Repair ceiling',ai_summary:'Building renovation',location_text:'Germiston',urgency:'planned',status:'matching'},
+    project_matches:null,artisans:[base,{...base,id:2,name:'General contractor',category:'Glass and Aluminium, General Contractor',verified:true,rating:5},{...base,id:3,category:'Electrician'}],lead_invitations:[],provider_availability:[]};
+  const mod=load('../services/marketplace/providerCandidates.ts',{
+    '../supabaseAdmin':{getSupabaseAdmin:()=>({from:table=>{
+      const result={data:data[table],error:null};const q={};
+      for(const method of ['select','eq','in','order','limit','gte'])q[method]=()=>q;
+      q.single=q.maybeSingle=async()=>result;q.then=(yes,no)=>Promise.resolve(result).then(yes,no);return q;
+    }})},
+    './whatsappPolicy.js':{normaliseWhatsAppRecipient:x=>x,isPlausibleWhatsAppRecipient:x=>x==='valid'},
+  });
+  const result=await mod.getProviderCandidates('project');
+  assert.deepEqual(Array.from(result.candidates,x=>x.providerId),[1,2]);
+});
