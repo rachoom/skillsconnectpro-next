@@ -4,6 +4,8 @@ import { hashOpaqueToken } from './tokens';
 import { isContactAccessActive } from './contactAccessPolicy.js';
 import { createProjectMediaSignedUrls } from './projectMedia';
 import { buildProviderLeadAccess, parseFreeLeadLimit } from './providerLeadAccessPolicy.js';
+import { providerPerformance } from './providerPerformance.js';
+import { providerAchievements } from './providerAchievements.js';
 
 type ProviderLeadAccess = {
   freeLeadLimit: number;
@@ -165,19 +167,15 @@ export async function getProviderOpportunityHandoff(
   return { invitationId: invitation.id };
 }
 
-async function loadProviderLeadAccess(
+export async function loadProviderLeadAccess(
   providerId: string | number,
-  currentInvitationId: string,
+  currentInvitationId?: string,
 ): Promise<ProviderLeadAccess> {
   const supabase = getSupabaseAdmin();
   const providerSubjectId = String(providerId);
+  const countQuery = supabase.from('lead_invitations').select('id', { count: 'exact', head: true }).eq('provider_id', providerId).in('status', ['sent', 'delivered', 'viewed', 'accepted']);
   const [{ count, error: countError }, { data: entitlementData, error: entitlementError }] = await Promise.all([
-    supabase
-      .from('lead_invitations')
-      .select('id', { count: 'exact', head: true })
-      .eq('provider_id', providerId)
-      .neq('id', currentInvitationId)
-      .in('status', ['sent', 'delivered', 'viewed', 'accepted']),
+    currentInvitationId ? countQuery.neq('id', currentInvitationId) : countQuery,
     supabase
       .from('subscription_entitlements')
       .select('id, plan_code, status, qualified_leads_used, qualified_leads_limit, starts_at, ends_at')
@@ -195,6 +193,38 @@ async function loadProviderLeadAccess(
     freeLeadLimit: parseFreeLeadLimit(process.env.PROVIDER_FREE_LEAD_LIMIT),
     entitlements: (entitlementData ?? []) as SubscriptionEntitlementRow[],
   }) as ProviderLeadAccess;
+}
+
+// Invitation access deliberately grants aggregate business insights only, never
+// other customer records, private contact details, billing history or account ownership.
+export async function getInvitationBusinessPreview(token: string) {
+  const invitation = await findInvitationByToken(token);
+  if (!invitation || !invitation.response_token_expires_at ||
+      !Number.isFinite(Date.parse(invitation.response_token_expires_at)) ||
+      Date.parse(invitation.response_token_expires_at) <= Date.now() ||
+      !['sent', 'delivered', 'viewed', 'accepted', 'declined'].includes(invitation.status)) return null;
+  try { ensureTokenActive(invitation); } catch { return null; }
+  const db = getSupabaseAdmin();
+  const providerId = invitation.provider_id;
+  const { data: profile, error } = await db.from('artisans')
+    .select('id,name,first_name,last_name,category,location')
+    .eq('id',providerId).eq('status','active').eq('approval_status','approved').maybeSingle();
+  if (error) throw error;
+  if (!profile) return null;
+  const now=Date.now(), since=new Date(now-90*86400000).toISOString();
+  const [leadAccess, currentLeadAccess, invites, replies, jobs, response] = await Promise.all([
+    loadProviderLeadAccess(providerId),
+    loadProviderLeadAccess(providerId, invitation.id),
+    db.from('lead_invitations').select('id,status,created_at,delivered_at,viewed_at,sent_at,response_deadline',{count:'exact'}).eq('provider_id',providerId).gte('created_at',since).limit(1000),
+    db.from('provider_responses').select('lead_invitation_id,created_at',{count:'exact'}).eq('provider_id',providerId).gte('created_at',since).limit(1000),
+    db.from('project_matches').select('project_id,status,selected_at,completion_reported_at',{count:'exact'}).eq('provider_id',providerId).or(`selected_at.gte.${since},completion_reported_at.gte.${since}`).limit(1000),
+    db.from('provider_responses').select('id').eq('provider_id',providerId).eq('lead_invitation_id',invitation.id).maybeSingle(),
+  ]);
+  const ready=[invites,replies,jobs].every(r=>!r.error && r.count!==null && r.count===(r.data?.length??0));
+  const performance=ready?providerPerformance(invites.data??[],replies.data??[],jobs.data??[],{since,now}):null;
+  return { providerId, name:profile.name?.trim() || [profile.first_name,profile.last_name].filter(Boolean).join(' ') || 'Service provider',
+    category:profile.category, location:profile.location, leadAccess, currentLeadAccess, performance,
+    achievements:providerAchievements(performance), responded:!response.error && Boolean(response.data) };
 }
 
 async function consumeLeadPackCredit(access: ProviderLeadAccess): Promise<void> {

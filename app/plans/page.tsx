@@ -174,7 +174,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
               <Link aria-current={providerView ? 'page' : undefined} href={`/plans?audience=providers${providerParam}`}><HardHat size={17} aria-hidden="true" />Provider</Link>
             </nav>
             <h1 id="plans-title">{providerView ? 'Provider plans' : 'Homeowner plans'}</h1>
-            <p>{providerView ? 'Choose monthly access or buy lead credits when you need them.' : 'Start free or choose a once-off pass for more project tools and storage.'}</p>
+            <p>{providerView ? 'Start with your free Business Workspace. Choose monthly access or buy lead credits when you need more opportunities.' : 'Start free or choose a once-off pass for more project tools and storage.'}</p>
             <div className={styles.heroActions}>
               <a href={`#${audience}`} className={styles.primaryJump}>See {providerView ? 'monthly plans' : 'plans'}<ArrowDown size={16} aria-hidden="true" /></a>
               <a href={providerView ? '#lead-packs' : '#compare-homeowner'} className={styles.secondaryJump}>{providerView ? 'View lead packs' : 'Compare features'}</a>
@@ -187,7 +187,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
 
         {providerView ? (
           <>
-            <PlanSection id="providers" title="Monthly subscriptions" note="Start with your first three complimentary leads. Compare monthly options when you need ongoing access.">
+            <PlanSection id="providers" title="Monthly subscriptions" note="Your free workspace includes business insights, availability controls and achievement tracking. Complimentary leads are limited; paid plans extend access to new opportunities, not guaranteed jobs.">
               <PlanShortcuts plans={subscriptions.map(plan => ({ id: plan.slug, name: plan.name, price: plan.price, accent: subscriptionAccent(plan.slug).accent }))} />
               <div className={styles.cardGrid}>
                 {subscriptions.map(plan => (

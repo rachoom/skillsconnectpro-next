@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { getAuthenticatedAccount } from '@/services/supabase/server';
 import { getSupabaseAdmin } from '@/services/supabaseAdmin';
-import { buildProviderLeadAccess, parseFreeLeadLimit } from '@/services/marketplace/providerLeadAccessPolicy.js';
+import { loadProviderLeadAccess } from '@/services/marketplace/providerResponses';
 import { WorkspaceThemeToggle } from '../my-projects/workspace-theme-toggle';
 import { ProviderBillingControls } from './provider-billing-controls';
 import { ProviderAvailabilityControl } from '@/components/ProviderAvailabilityControl';
@@ -218,22 +218,13 @@ export default async function ArtisanBusinessPage() {
     }
   }
 
-  // Complimentary leads count submitted, non-declined responses, not invitations sent.
-  const historicalResponseCount = await admin.from('provider_responses')
-    .select('id', { head: true, count: 'exact' }).eq('provider_id', providerId).neq('response_type', 'declined');
-  if (historicalResponseCount.error) console.error('Provider free response count unavailable:', historicalResponseCount.error.message);
-  const usedFreeLeads = historicalResponseCount.count ?? responses.filter((row) => row.response_type !== 'declined').length;
-  const leadAccess = buildProviderLeadAccess({
-    usedFreeLeads,
-    freeLeadLimit: parseFreeLeadLimit(process.env.PROVIDER_FREE_LEAD_LIMIT),
-    entitlements,
-  });
-
+  // Use the same invitation-based access calculation as opportunity pages.
+  const leadAccess = await loadProviderLeadAccess(providerId).catch(error => { console.error('Provider lead balance unavailable:',error); return null; });
   const openOpportunities = invitations.filter((row) => ['sent', 'delivered', 'viewed'].includes(row.status));
   const workspaceOpportunities = invitations.filter((row) => ['sent', 'delivered', 'viewed', 'accepted'].includes(row.status)).slice(0, 12);
   const selectedJobs = matches.filter((row) => ['selected', 'accepted', 'contact_released', 'in_progress'].includes(row.status));
   const completedJobs = matches.filter((row) => row.status === 'completed');
-  const providerPlan = leadAccess.activePlan?.code ?? null;
+  const providerPlan = leadAccess?.activePlan?.code ?? null;
   const activeSubscription = entitlements.find((row) => ['starter_monthly','growth_monthly','pro_monthly'].includes(row.plan_code)
     && row.status === 'active' && (!row.ends_at || new Date(row.ends_at).getTime() > Date.now()));
   const availability = availabilityResult.data;
@@ -281,11 +272,12 @@ export default async function ArtisanBusinessPage() {
             </div>
           </div>
           <Link href={providerPlansHref} className={styles.primaryLink}>
-            <WalletCards size={17} /> {leadAccess.locked ? 'Unlock more leads' : 'Manage provider plan'}
+            <WalletCards size={17} /> {leadAccess?.locked ? 'Unlock more leads' : 'Manage provider plan'}
           </Link>
         </section>
 
         <ProviderAvailabilityControl />
+        <section className={businessStyles.growthStrip}><div><span>YOUR BUSINESS · YOUR NEXT OPPORTUNITY</span><h2>{leadAccess?.locked ? 'Keep your business growing' : 'Build momentum with every opportunity'}</h2><p>{leadAccess ? leadAccess.hasPaidAccess ? 'Your paid access is active. Keep managing your opportunities and growing your reputation.' : `${leadAccess.freeLeadsRemaining} of ${leadAccess.freeLeadLimit} complimentary slots remaining for additional invitations. Your workspace stays available even when your allowance is used.` : 'Lead balance is temporarily unavailable. Your existing workspace remains accessible.'}</p></div><Link href={providerPlansHref} className={businessStyles.workspaceAction}>{leadAccess?.hasPaidAccess ? 'Compare plans' : 'Explore plans from R49/month'} <ArrowRight size={16}/></Link></section>
 
         <section className={`${styles.stats} ${businessStyles.businessStats}`} aria-label="Provider business summary">
           <div className={styles.stat}><span>Open opportunities</span><strong>{openOpportunities.length}</strong></div>
@@ -343,7 +335,7 @@ export default async function ArtisanBusinessPage() {
             <div className={styles.list}>
               <div className={styles.row}><div><strong>Verification</strong><small>Marketplace profile</small></div><span className={styles.status}>{profile.verified ? 'verified' : 'pending'}</span></div>
               <div className={styles.row}><div><strong>Availability</strong><small>Last provider setting</small></div><span>{effectiveAvailability(availability).replaceAll('_', ' ')}</span></div>
-              <div className={styles.row}><div><strong>Free leads remaining</strong><small>First {leadAccess.freeLeadLimit} leads are complimentary</small></div><span className={styles.amount}>{leadAccess.freeLeadsRemaining}</span></div>
+              <div className={styles.row}><div><strong>Free leads remaining</strong><small>Current invitation-based allowance · {leadAccess?.freeLeadLimit ?? '—'} complimentary</small></div><span className={styles.amount}>{leadAccess?.freeLeadsRemaining ?? '—'}</span></div>
             </div>
           </aside>
         </section>
