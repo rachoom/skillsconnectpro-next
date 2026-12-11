@@ -496,3 +496,24 @@
 :global(html:not([data-scp-theme='light'])) .page .pack { border-inline-start-width: 1px; box-shadow: none; }
 :global(html:not([data-scp-theme='light'])) .page .tableFrame { box-shadow: none; }
 @media (hover:hover) { :global(html:not([data-scp-theme='light'])) .page :is(.selectPlan,.packLink):hover { background: #ffe36a; border-color: #ffe36a; } }
+
+/* Plan identities use the perimeter only: keep the neutral surfaces and yellow actions. */
+.card[id='free'], .shortcuts a[href='#free'], .compare thead th:nth-child(2) { --plan-border: #65bfa0; --plan-border-light: #398667; }
+.card[id='basic_30'], .shortcuts a[href='#basic_30'], .compare thead th:nth-child(3) { --plan-border: #789edc; --plan-border-light: #4971b4; }
+.card[id='project_pass_90'], .shortcuts a[href='#project_pass_90'], .compare thead th:nth-child(4) { --plan-border: #e9ce8c; --plan-border-light: #a78337; }
+.card[id='starter'], .shortcuts a[href='#starter'] { --plan-border: #66becb; --plan-border-light: #327d8a; }
+.card[id='growth'], .shortcuts a[href='#growth'] { --plan-border: #e5ad38; --plan-border-light: #a8781b; }
+.card[id='pro'], .shortcuts a[href='#pro'] { --plan-border: #b49be2; --plan-border-light: #7959ae; }
+.pack[data-accent='blue'] { --plan-border: #ce9272; --plan-border-light: #a15f41; }
+.pack[data-accent='gold'] { --plan-border: #d99cae; --plan-border-light: #ae6078; }
+.pack[data-accent='violet'] { --plan-border: #aeb7c8; --plan-border-light: #68768d; }
+.page :is(.card, .pack, .shortcuts a) { border: 1.5px solid var(--plan-border, var(--tier-line)); }
+:global(html:not([data-scp-theme='light'])) .page .card[data-featured='true'] { border: 2px solid var(--plan-border, var(--tier-line)); box-shadow: none; }
+:global(html:not([data-scp-theme='light'])) .page .pack { border-inline-start-width: 1.5px; }
+:global(html[data-scp-theme='light']) .page :is(.card, .pack, .shortcuts a) { border-color: var(--plan-border-light, var(--tier-line)); }
+:global(html[data-scp-theme='light']) .page .card[data-featured='true'] { border-width: 2px; box-shadow: none; }
+.page .compare thead th.tier { box-shadow: inset 0 2px var(--plan-border, var(--tier-line)); }
+:global(html[data-scp-theme='light']) .page .compare thead th.tier { box-shadow: inset 0 2px var(--plan-border-light, var(--tier-line)); }
+.page .card:target { outline-color: var(--plan-border, var(--tier-edge)); }
+:global(html[data-scp-theme='light']) .page .card:target { outline-color: var(--plan-border-light, var(--tier-edge)); }
+@media (hover:hover) { .page .shortcuts a:hover { border-color: var(--plan-border, var(--tier-line)); } :global(html[data-scp-theme='light']) .page .shortcuts a:hover { border-color: var(--plan-border-light, var(--tier-line)); } }
