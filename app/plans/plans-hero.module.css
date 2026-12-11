@@ -1,43 +1,43 @@
 .page {
-  --canvas: #0c0b09;
-  --panel: #171410;
-  --inset: #211c15;
-  --ink: #fff7e8;
-  --muted: #d0c4b0;
-  --line: #4c4132;
-  --hero-top: #2f2313;
-  --hero-bottom: #12100c;
-  --hero-glow: #63441666;
-  --hero-line: #8d673856;
-  --accent: #ffdc7b;
-  --action-top: #ffe586;
-  --action-bottom: #f5c341;
-  --action-line: #e2aa2f;
-  --action-shadow: #0007;
-  --action-ink: #2a1b04;
-  --focus: #ffe284;
+  --canvas: #050505;
+  --panel: #101010;
+  --inset: #171717;
+  --ink: #f7f7f7;
+  --muted: #b8b8bd;
+  --line: #303033;
+  --hero-top: #151515;
+  --hero-bottom: #0b0b0b;
+  --hero-glow: #ffffff07;
+  --hero-line: #ffffff0b;
+  --accent: #f8d34e;
+  --action-top: #ffe36a;
+  --action-bottom: #f5c518;
+  --action-line: #e2b623;
+  --action-shadow: #0005;
+  --action-ink: #171300;
+  --focus: #ffe052;
   --customer-focus: var(--focus);
-  --shadow: 0 15px 30px #0005;
-  --green-ink: #a9e8c8;
-  --green-top: #1c3329;
-  --green-bottom: #141f1a;
-  --green-line: #46775e;
-  --green-edge: #6ad4a2;
-  --blue-ink: #bddaff;
-  --blue-top: #1d304b;
-  --blue-bottom: #151c2a;
-  --blue-line: #466d9e;
-  --blue-edge: #85b7f5;
-  --gold-ink: #ffe399;
-  --gold-top: #3a2a12;
-  --gold-bottom: #231a10;
-  --gold-line: #966f32;
-  --gold-edge: #f5c650;
-  --violet-ink: #e1c5ff;
-  --violet-top: #30213d;
-  --violet-bottom: #211928;
-  --violet-line: #755294;
-  --violet-edge: #bf94ec;
+  --shadow: 0 8px 24px #0003;
+  --green-ink: #dedee0;
+  --green-top: #141414;
+  --green-bottom: #101010;
+  --green-line: #353538;
+  --green-edge: #555559;
+  --blue-ink: #e1e1e4;
+  --blue-top: #141414;
+  --blue-bottom: #101010;
+  --blue-line: #353538;
+  --blue-edge: #68686c;
+  --gold-ink: #ffe077;
+  --gold-top: #151515;
+  --gold-bottom: #101010;
+  --gold-line: #8b7129;
+  --gold-edge: #f5c518;
+  --violet-ink: #e1e1e4;
+  --violet-top: #141414;
+  --violet-bottom: #101010;
+  --violet-line: #353538;
+  --violet-edge: #68686c;
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--canvas);
@@ -472,3 +472,27 @@
 @media (prefers-reduced-motion: reduce) {
   .page :is(a, summary, button) { transition: none; }
 }
+
+/* Dark plans: neutral surfaces, restrained outlines, gold reserved for actions and featured tiers. */
+.page .brand { background: #0b0b0b; border-color: #353535; }
+:global(html:not([data-scp-theme='light'])) .page .hero { border-color: #303033; box-shadow: none; }
+:global(html:not([data-scp-theme='light'])) .page .hero::after { opacity: .5; }
+:global(html:not([data-scp-theme='light'])) .page .audiences { border-color: #353538; background: #0c0c0c; }
+:global(html:not([data-scp-theme='light'])) .page .audiences a[aria-current='page'] { background: #202020; color: #ffe077; box-shadow: inset 0 0 0 1px #77612b; }
+:global(html:not([data-scp-theme='light'])) .page .primaryJump { border-color: #353538; }
+:global(html:not([data-scp-theme='light'])) .page .card { box-shadow: none; overflow: clip; }
+:global(html:not([data-scp-theme='light'])) .page .cardLead { border-top: 0; background: var(--panel); border-bottom-color: #2d2d30; }
+:global(html:not([data-scp-theme='light'])) .page .card[data-featured='true'] { border-color: #e2b623; box-shadow: 0 0 0 1px #e2b62340; }
+:global(html:not([data-scp-theme='light'])) .page .cardIcon { background: #191919; border-color: #363639; }
+:global(html:not([data-scp-theme='light'])) .page .card[data-featured='true'] .cardIcon { border-color: #77612b; color: #ffe077; }
+:global(html:not([data-scp-theme='light'])) .page .price strong { color: #f7f7f7; }
+:global(html:not([data-scp-theme='light'])) .page .price span { background: #1e1e1e; color: #b8b8bd; }
+:global(html:not([data-scp-theme='light'])) .page .card[data-featured='true'] .price span { color: #ffe077; }
+:global(html:not([data-scp-theme='light'])) .page .features svg { color: #d3b54b; }
+:global(html:not([data-scp-theme='light'])) .page .more summary { color: #d4d4d7; }
+:global(html:not([data-scp-theme='light'])) .page .card[data-featured='true'] .more summary { color: #ffe077; }
+:global(html:not([data-scp-theme='light'])) .page :is(.selectPlan,.packLink) { background: #f5c518; box-shadow: none; border-color: #f5c518; }
+:global(html:not([data-scp-theme='light'])) .page .actionIcon { background: transparent; border-color: #17130035; }
+:global(html:not([data-scp-theme='light'])) .page .pack { border-inline-start-width: 1px; box-shadow: none; }
+:global(html:not([data-scp-theme='light'])) .page .tableFrame { box-shadow: none; }
+@media (hover:hover) { :global(html:not([data-scp-theme='light'])) .page :is(.selectPlan,.packLink):hover { background: #ffe36a; border-color: #ffe36a; } }
