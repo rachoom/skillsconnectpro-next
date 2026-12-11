@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {marketplaceInterventions} from '../services/marketplace/marketplaceInterventions.js';
+const now=Date.parse('2026-12-11T12:00:00Z');
+const base={id:'p',status:'matching',urgency:'planned',created_at:'2026-12-09T00:00:00Z',updated_at:'2026-12-09T00:00:00Z',response_target_at:'2026-12-09T06:00:00Z'};
+const run=(p={},i=[],r=[],m=[])=>marketplaceInterventions([{...base,...p}],i,r,m,now);
+test('failed delivery and no reply produce one high-priority card',()=>{const x=run({},[{project_id:'p',status:'failed'}]);assert.equal(x.counts.total,1);assert.equal(x.counts.high,1);assert.equal(x.queue[0].reasons.length,2);});
+test('closed and draft projects excluded',()=>{for(const status of ['draft','cancelled','completed','unfulfilled'])assert.equal(run({status}).counts.total,0);});
+test('response without invitation history still triggers selection follow-up',()=>{const x=run({status:'responses_received'},[],[{project_id:'p',response_type:'estimate',valid_until:null}]);assert.equal(x.queue[0].reasons[0].code,'awaiting_selection');assert.equal(x.queue[0].reasons.length,1);});
+test('expired response is not actionable',()=>{const x=run({},[{project_id:'p',status:'delivered'}],[{project_id:'p',response_type:'available_today',arrival_window_end:'2026-12-09T12:00:00Z'}]);assert.equal(x.queue[0].actionableReplies,0);assert.equal(x.queue[0].reasons[0].code,'no_viable_reply');});
+test('fresh project with future target not flagged',()=>{assert.equal(run({created_at:'2026-12-11T11:00:00Z',updated_at:'2026-12-11T11:00:00Z',response_target_at:'2026-12-11T17:00:00Z'}).counts.total,0);});
+test('selected projects do not trigger no-response checks',()=>{assert.equal(run({status:'in_progress'},[],[],[{project_id:'p',status:'in_progress',selected_at:base.created_at}]).counts.total,0);});
