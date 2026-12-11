@@ -303,12 +303,12 @@
 
 .growthStrip{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:16px 0;padding:18px;border:1px solid #ad8b32;border-radius:18px;background:#211b0e;color:#fff5d4}.growthStrip span{font-size:11px;font-weight:800;letter-spacing:.06em;color:#ffdc67}.growthStrip h2{font-size:1.2rem;margin:6px 0}.growthStrip p{font-size:.84rem;line-height:1.5;color:#e7dcc3;margin:5px 0}.growthStrip a{flex-shrink:0}.guestActions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.guestActions a{flex:1 1 12rem;justify-content:center}.guestBalance{font-size:clamp(2rem,7vw,3.3rem);line-height:1;font-weight:900;color:#ffe052}.guestBalance small{font-size:1rem;font-weight:600;color:#e8dcb7}.guestBalanceBar{width:100%;height:10px;accent-color:#ffe052;margin:13px 0}.guestPlanGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.guestPlanGrid article{padding:14px;border:1px solid #8a6d24;border-radius:14px;background:#211b0e;color:#fff4d5;min-width:0}.guestPlanGrid strong{display:block;font-size:1.5rem;color:#ffe052}.guestPlanGrid p{font-size:.8rem;line-height:1.5;color:#e4d9bc}.guestPlanGrid a{width:100%;margin-top:8px}.guestPlanGrid h3{font-size:1rem;margin:4px 0}.guestHeader{margin-bottom:16px}.guestHeader a{display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:underline;min-height:44px}.guestHeader h1{overflow-wrap:anywhere}.guestPreviewNote{font-size:.83rem;line-height:1.5;color:#c8c5b9}.guestPreviewNote a{color:inherit;text-decoration:underline}:global(html[data-scp-theme='light']) .growthStrip{background:#fff4c9;color:#241c0a;border-color:#c9a33d}:global(html[data-scp-theme='light']) .growthStrip :is(span,p){color:#594618}:global(html[data-scp-theme='light']) .guestPlanGrid article{background:#fff7dd;color:#241c0a}:global(html[data-scp-theme='light']) .guestPlanGrid :is(strong,p){color:#594618}:global(html[data-scp-theme='light']) .guestPreviewNote{color:#594e37}:global(html[data-scp-theme='light']) .guestBalance,:global(html[data-scp-theme='light']) .guestBalance small{color:#765500}@media(max-width:640px){.guestPlanGrid{grid-template-columns:1fr}.growthStrip a{width:100%}}
 
-/* Provider workspace only: reuse the existing business-growth brown throughout.
+/* Provider workspace only: unify dark surfaces with a restrained emerald finish.
    Actions, status colours and earned gold medallions stay intact. */
 :global(html:not([data-scp-theme='light'])) .businessPage {
-  --provider-business-surface: #211b0e;
-  --provider-business-inset: #19160f;
-  --provider-business-line: #51452b;
+  --provider-business-surface: #10251e;
+  --provider-business-inset: #0c1b16;
+  --provider-business-line: #315748;
   background: var(--provider-business-surface) !important;
 }
 :global(html:not([data-scp-theme='light'])) .businessPage .businessNav {
@@ -334,12 +334,12 @@
   background: var(--provider-business-inset);
 }
 
-/* A consistent warm-brown hero in both themes, scoped to provider workspaces. */
+/* Dark emerald hero in both themes, scoped to provider workspaces. */
 .businessPage .businessHero.businessHero,
 :global(html[data-scp-theme='light']) .businessPage .businessHero.businessHero {
-  background: #211b0e;
+  background: radial-gradient(ellipse at 100% 0%, #24634b88, transparent 65%), linear-gradient(135deg, #10251e, #0a1511);
   color: #fff5d4;
-  border-color: #69552c;
+  border-color: #39745b;
 }
 .businessPage .businessHero.businessHero p,
 :global(html[data-scp-theme='light']) .businessPage .businessHero.businessHero p {
@@ -351,3 +351,25 @@
 }
 .businessPage .businessHero.businessHero h1 { color: #fff5d4; }
 .businessPage .businessHero.businessHero { --provider-hero-text: #e7dcc3; }
+
+/* Static, softly illuminated surfaces inspired by the reference; no animation or blur. */
+:global(html:not([data-scp-theme='light'])) .businessPage {
+  background: #091511 !important;
+}
+:global(html:not([data-scp-theme='light'])) .businessPage .growthStrip {
+  background: linear-gradient(125deg, #10251e, #163d2d) !important;
+  border-color: #39745b;
+}
+:global(html:not([data-scp-theme='light'])) .businessPage .performance {
+  border-color: #315748;
+}
+:global(html:not([data-scp-theme='light'])) .businessPage .achievementCard[data-earned='true'] {
+  background: linear-gradient(145deg, #243e2b, #0c1b16 75%);
+}
+:global(html:not([data-scp-theme='light'])) .businessPage .achievementCard:not([data-earned='true']) .medallion {
+  background: var(--provider-business-surface);
+  border-color: #466254;
+}
+:global(html:not([data-scp-theme='light'])) .businessPage .performancePeriod {
+  border-color: var(--provider-business-line);
+}
