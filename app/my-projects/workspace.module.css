@@ -326,7 +326,7 @@
     var(--scp-action-yellow);
 }
 .page .hero :is(p,.eyebrow),
-:global(html[data-scp-theme='light']) .page .hero :is(p,.eyebrow) { color: #302800; }
+:global(html[data-scp-theme='light']) .page .hero :is(p,.eyebrow) { color: var(--provider-hero-text, #302800); }
 .page .hero :is(h1,p), .projectHeader h1, .projectCard h2, .row, .documentLink { overflow-wrap: anywhere; }
 .page .hero .primaryLink {
   flex-shrink: 0;

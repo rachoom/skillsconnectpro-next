@@ -104,7 +104,7 @@ export default async function ArtisanBusinessPage() {
         </nav>
 
         <div className={styles.shell}>
-          <section className={styles.hero}>
+          <section className={`${styles.hero} ${businessStyles.businessHero}`}>
             <div>
               <span className={styles.eyebrow}>Provider access</span>
               <h1>Artisan tools stay separate until you join the provider network.</h1>
@@ -260,7 +260,7 @@ export default async function ArtisanBusinessPage() {
       </nav>
 
       <div className={styles.shell}>
-        <section className={styles.hero}>
+        <section className={`${styles.hero} ${businessStyles.businessHero}`}>
           <div>
             <span className={styles.eyebrow}>Artisan Business Workspace</span>
             <h1>{displayName(profile)}</h1>
