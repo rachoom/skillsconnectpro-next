@@ -1,5 +1,6 @@
 'use client';
 import { useEffect,useState } from 'react';
+import { ProviderEngagementPanel } from './ProviderEngagementPanel';
 import { Activity,RefreshCw,Target,ShieldCheck,Users } from 'lucide-react';
 type Snapshot={checkedAt:string;since:string;providers:{profiles:number;approved:number;claimed:number;target:number};fulfilment:{recordedCompletions:number;verifiedCompletions:number|null;target:number};activity:{submitted:number;invited:number;delivered:number;responses:number;selections:number;failed:number;open:number}};
 export function MarketplaceCommandPanel(){
@@ -31,5 +32,6 @@ export function MarketplaceCommandPanel(){
       </div>
       <p className="text-xs leading-5 text-zinc-400">Activity counts are not a conversion funnel: events may belong to earlier projects, and invitations and replies are individual records. Test activity may be included. Use Customer Outcomes for project-level conversion and WhatsApp Health for delivery diagnostics. Last checked {new Date(data.checkedAt).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})} SAST.</p>
     </>}
+    <ProviderEngagementPanel />
   </section>;
 }
