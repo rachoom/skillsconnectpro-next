@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { CustomerOutcomesPanel } from './CustomerOutcomesPanel';
 import { WhatsAppHealthPanel } from './WhatsAppHealthPanel';
+import { MarketplaceCommandPanel } from './MarketplaceCommandPanel';
 import { CheckCircle2, ChevronDown, FileText, Search, Send, UserCheck, UserX } from 'lucide-react';
 
 interface Application {
@@ -135,7 +136,7 @@ function ApplicationReview({ app, children }: { app: Application; children?: Rea
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
-  const [section, setSection] = useState<'providers' | 'outcomes' | 'whatsapp'>('providers');
+  const [section, setSection] = useState<'command' | 'providers' | 'outcomes' | 'whatsapp'>('providers');
   const [applications, setApplications] = useState<Application[]>([]);
   const [applicationsAwaitingConsent, setApplicationsAwaitingConsent] = useState<Application[]>([]);
   const [preparedWhatsAppLinks, setPreparedWhatsAppLinks] = useState<Record<number, string>>({});
@@ -410,12 +411,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
           <button onClick={() => void fetchData()} className="rounded-xl bg-zinc-800 px-6 py-3 text-xs font-black uppercase tracking-wider hover:bg-zinc-700">Refresh data</button>
         </header>
 
-        <nav aria-label="Admin dashboard sections" className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <nav aria-label="Admin dashboard sections" className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <button type="button" aria-pressed={section === 'command'} onClick={() => setSection('command')} className={`min-h-14 rounded-xl border p-3 text-sm font-bold ${section === 'command' ? 'border-amber-400 bg-amber-400 text-black' : 'border-white/15 bg-zinc-900 text-white'}`}>Command Centre</button>
           <button type="button" aria-pressed={section === 'providers'} onClick={() => setSection('providers')} className={`min-h-14 rounded-xl border p-3 text-sm font-bold ${section === 'providers' ? 'border-amber-400 bg-amber-400 text-black' : 'border-white/15 bg-zinc-900 text-white'}`}>Provider Management</button>
           <button type="button" aria-pressed={section === 'outcomes'} onClick={() => setSection('outcomes')} className={`min-h-14 rounded-xl border p-3 text-sm font-bold ${section === 'outcomes' ? 'border-amber-400 bg-amber-400 text-black' : 'border-white/15 bg-zinc-900 text-white'}`}>Customer Outcomes</button>
-          <button type="button" aria-pressed={section === 'whatsapp'} onClick={() => setSection('whatsapp')} className={`col-span-2 min-h-14 rounded-xl border p-3 text-sm font-bold sm:col-span-1 ${section === 'whatsapp' ? 'border-amber-400 bg-amber-400 text-black' : 'border-white/15 bg-zinc-900 text-white'}`}>WhatsApp Health</button>
+          <button type="button" aria-pressed={section === 'whatsapp'} onClick={() => setSection('whatsapp')} className={`min-h-14 rounded-xl border p-3 text-sm font-bold ${section === 'whatsapp' ? 'border-amber-400 bg-amber-400 text-black' : 'border-white/15 bg-zinc-900 text-white'}`}>WhatsApp Health</button>
         </nav>
-        {section === 'whatsapp' ? <WhatsAppHealthPanel /> : section === 'outcomes' ? (
+        {section === 'command' ? <MarketplaceCommandPanel /> : section === 'whatsapp' ? <WhatsAppHealthPanel /> : section === 'outcomes' ? (
           <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-4 md:p-6">
             <CustomerOutcomesPanel />
           </section>
