@@ -46,41 +46,41 @@
 }
 
 :global(html[data-scp-theme='light']) .page {
-  --canvas: #f8f5ee;
-  --panel: #fffdf9;
-  --inset: #f1ebe1;
-  --ink: #261e16;
-  --muted: #5b4f42;
-  --line: #d9cdbc;
-  --hero-top: #fff4d9;
-  --hero-bottom: #fffdf7;
-  --hero-glow: #eaba5c52;
-  --hero-line: #cfa44c55;
-  --accent: #704606;
-  --action-line: #bb7b08;
-  --action-shadow: #7d480e2b;
-  --focus: #7a4f0e;
-  --shadow: 0 14px 28px #643b1510;
-  --green-ink: #1b5139;
-  --green-top: #d7efe1;
-  --green-bottom: #f0faf3;
-  --green-line: #9cbda9;
-  --green-edge: #31956b;
-  --blue-ink: #17477f;
-  --blue-top: #dbeafe;
-  --blue-bottom: #f1f7ff;
-  --blue-line: #a0b9d8;
-  --blue-edge: #4385c9;
-  --gold-ink: #674006;
-  --gold-top: #ffe8ad;
-  --gold-bottom: #fff9e7;
-  --gold-line: #ceaa5d;
-  --gold-edge: #d99f15;
-  --violet-ink: #553474;
-  --violet-top: #ecdef9;
-  --violet-bottom: #f9f3ff;
-  --violet-line: #c2aad8;
-  --violet-edge: #9a63ca;
+  --canvas: #f5f5f6;
+  --panel: #ffffff;
+  --inset: #f0f0f2;
+  --ink: #161618;
+  --muted: #55555d;
+  --line: #dedee2;
+  --hero-top: #ffffff;
+  --hero-bottom: #fafafb;
+  --hero-glow: #ffffff00;
+  --hero-line: #e3e3e8;
+  --accent: #725500;
+  --action-line: #d9ae18;
+  --action-shadow: #0000000d;
+  --focus: #755900;
+  --shadow: 0 6px 20px #00000008;
+  --green-ink: #34343a;
+  --green-top: #ffffff;
+  --green-bottom: #ffffff;
+  --green-line: #dcdce0;
+  --green-edge: #398667;
+  --blue-ink: #34343a;
+  --blue-top: #ffffff;
+  --blue-bottom: #ffffff;
+  --blue-line: #dcdce0;
+  --blue-edge: #4971b4;
+  --gold-ink: #725500;
+  --gold-top: #ffffff;
+  --gold-bottom: #ffffff;
+  --gold-line: #dcdce0;
+  --gold-edge: #a78337;
+  --violet-ink: #34343a;
+  --violet-top: #ffffff;
+  --violet-bottom: #ffffff;
+  --violet-line: #dcdce0;
+  --violet-edge: #7959ae;
 }
 
 .tier {
@@ -517,3 +517,27 @@
 .page .card:target { outline-color: var(--plan-border, var(--tier-edge)); }
 :global(html[data-scp-theme='light']) .page .card:target { outline-color: var(--plan-border-light, var(--tier-edge)); }
 @media (hover:hover) { .page .shortcuts a:hover { border-color: var(--plan-border, var(--tier-line)); } :global(html[data-scp-theme='light']) .page .shortcuts a:hover { border-color: var(--plan-border-light, var(--tier-line)); } }
+
+/* Light pricing uses the same visual hierarchy as dark pricing.
+   Colour belongs to the perimeter, not large card surfaces. */
+:global(html[data-scp-theme='light']) .page .hero { border-color: var(--line); background: var(--panel); box-shadow: none; }
+:global(html[data-scp-theme='light']) .page .hero::after { opacity: .35; }
+:global(html[data-scp-theme='light']) .page .audiences { border-color: var(--line); background: var(--inset); }
+:global(html[data-scp-theme='light']) .page .audiences a[aria-current='page'] { background: #fff; color: #171719; box-shadow: inset 0 0 0 1px #c8c8ce; }
+:global(html[data-scp-theme='light']) .page .primaryJump { border-color: var(--line); }
+:global(html[data-scp-theme='light']) .page :is(.card,.pack,.tableFrame) { background: var(--panel); box-shadow: none; }
+:global(html[data-scp-theme='light']) .page .cardLead { border-top: 0; border-bottom-color: var(--line); background: var(--panel); }
+:global(html[data-scp-theme='light']) .page .cardIcon { background: var(--inset); border-color: var(--line); color: #34343a; }
+:global(html[data-scp-theme='light']) .page .card[data-featured='true'] .cardIcon { border-color: var(--plan-border-light); color: var(--accent); }
+:global(html[data-scp-theme='light']) .page .price strong { color: var(--ink); }
+:global(html[data-scp-theme='light']) .page .price span { background: var(--inset); color: var(--muted); }
+:global(html[data-scp-theme='light']) .page .features svg { color: #806300; }
+:global(html[data-scp-theme='light']) .page .more summary { color: #34343a; }
+:global(html[data-scp-theme='light']) .page .card[data-featured='true'] .more summary { color: var(--accent); }
+:global(html[data-scp-theme='light']) .page :is(.selectPlan,.packLink) { background: #f5c518; color: #171300; border-color: #e2b623; box-shadow: none; }
+:global(html[data-scp-theme='light']) .page .actionIcon { background: transparent; border-color: #17130035; }
+:global(html[data-scp-theme='light']) .page .shortcuts a { background: var(--panel); color: var(--ink); }
+:global(html[data-scp-theme='light']) .page .shortcuts a svg { color: var(--plan-border-light, var(--muted)); }
+:global(html[data-scp-theme='light']) .page .compare thead .tier { background: var(--inset); color: var(--ink); }
+:global(html[data-scp-theme='light']) .page .pack { border-inline-start-width: 1.5px; }
+@media (hover:hover) { :global(html[data-scp-theme='light']) .page :is(.selectPlan,.packLink):hover { background: #ffe36a; border-color: #d9ae18; } }
