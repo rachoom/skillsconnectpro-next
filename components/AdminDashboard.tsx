@@ -137,6 +137,7 @@ function ApplicationReview({ app, children }: { app: Application; children?: Rea
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
   const [section, setSection] = useState<'command' | 'providers' | 'outcomes' | 'whatsapp'>('providers');
+  useEffect(()=>{if(new URLSearchParams(window.location.search).get('section')==='command')setSection('command');},[]);
   const [applications, setApplications] = useState<Application[]>([]);
   const [applicationsAwaitingConsent, setApplicationsAwaitingConsent] = useState<Application[]>([]);
   const [preparedWhatsAppLinks, setPreparedWhatsAppLinks] = useState<Record<number, string>>({});
