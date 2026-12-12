@@ -1,6 +1,7 @@
 'use client';
 import { useEffect,useState } from 'react';
 import { MarketplaceInterventionPanel } from './MarketplaceInterventionPanel';
+import { CommercialIntelligencePanel } from './CommercialIntelligencePanel';
 import { ProviderEngagementPanel } from './ProviderEngagementPanel';
 import { Activity,RefreshCw,Target,ShieldCheck,Users } from 'lucide-react';
 type Snapshot={checkedAt:string;since:string;providers:{profiles:number;approved:number;claimed:number;target:number};fulfilment:{recordedCompletions:number;verifiedCompletions:number|null;target:number};activity:{submitted:number;invited:number;delivered:number;responses:number;selections:number;failed:number;open:number}};
@@ -35,5 +36,6 @@ export function MarketplaceCommandPanel(){
     </>}
     <MarketplaceInterventionPanel />
     <ProviderEngagementPanel />
+    <CommercialIntelligencePanel />
   </section>;
 }
