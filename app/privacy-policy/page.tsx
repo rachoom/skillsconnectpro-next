@@ -14,7 +14,7 @@ export default function PrivacyPolicyPage() {
         <Link href="/" className="text-sm font-semibold text-[#f9c62b] hover:underline">← Skills Connect Pro</Link>
         <p className="mt-12 text-xs font-bold uppercase tracking-[0.22em] text-[#f9c62b]">Your information</p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">Privacy Policy</h1>
-        <p className="mt-4 text-sm text-[#b9beb9]">Last updated: 29 September 2026</p>
+        <p className="mt-4 text-sm text-[#b9beb9]">Last updated: 13 December 2026</p>
         <div className="mt-10 space-y-10 leading-7 text-[#d6dad5]">
           <section>
             <h2 className="mb-3 text-xl font-semibold text-white">Who this covers</h2>
@@ -29,7 +29,7 @@ export default function PrivacyPolicyPage() {
             <p>We use this information to prepare and manage project requests, identify relevant providers, arrange responses and contact sharing for a selected provider, communicate about the service, handle support requests and protect the platform from misuse. Supplying the details needed for a project or provider profile is voluntary, but we cannot provide the corresponding service without them.</p>
           </section>
           <section>
-            <h2 className="mb-3 text-xl font-semibold text-white">Sharing and service providers</h2>
+            <h2 className="mb-3 text-xl font-semibold text-white">Campaign and referral measurement</h2><p>When you continue from a local service campaign or a provider’s public referral link, a first-party cookie stores the campaign or public provider reference for up to one hour, or until a service request is submitted. The request may record that reference to measure which links generate work. It does not grant access, determine prices or automatically select a provider. Providers see aggregate referral activity, not private customer details through referral reports. You can start a request without using a campaign link.</p></section><section><h2 className="mb-3 text-xl font-semibold text-white">Sharing and service providers</h2>
             <p>Project information may be shown to providers invited to respond. Customer and provider contact details are shared for the job when the relevant contact sharing step is completed. We also use technology providers to host the website, store data and deliver communications. If you communicate with us through WhatsApp, Meta processes those communications under its own terms and privacy practices. We do not publish private contact details in the public provider directory.</p>
           </section>
           <section>

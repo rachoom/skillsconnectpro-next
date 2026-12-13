@@ -1,3 +1,5 @@
+import {cookies} from 'next/headers';
+import {ACQUISITION_COOKIE,resolveAcquisition} from '@/services/acquisition';
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
 import { NextResponse } from 'next/server';
 import { processAutomaticRouting } from '@/services/marketplace/automaticRouting';
@@ -226,6 +228,13 @@ export async function POST(request: Request) {
       ? positiveInteger((body as Record<string, unknown>).preferredProviderId)
       : null;
     const parsedInput = parsePublicIntake(body);
+    const cookieStore=await cookies();
+    const acquisition=await resolveAcquisition(cookieStore.get(ACQUISITION_COOKIE)?.value).catch(()=>null);
+    // Never trust a client-supplied attribution object.
+    const payload={...(parsedInput.assessmentPayload??{})};
+    delete payload.acquisition;
+    if(acquisition)payload.acquisition=acquisition;
+    parsedInput.assessmentPayload=payload;
     const { user } = await getAuthenticatedAccount();
     const input: CreateProjectInput = {
       ...parsedInput,
@@ -236,6 +245,7 @@ export async function POST(request: Request) {
       ? text((body as Record<string, unknown>).image, 3_000_000)
       : '';
     const { project: createdProject, accessToken } = await createProject(input);
+    if(cookieStore.has(ACQUISITION_COOKIE))cookieStore.delete(ACQUISITION_COOKIE);
     let project = createdProject;
     let mediaWarning: string | null = null;
 

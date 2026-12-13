@@ -1,6 +1,7 @@
 'use client';
 import { useEffect,useState } from 'react';
 import { MarketplaceInterventionPanel } from './MarketplaceInterventionPanel';
+import {AcquisitionPanel} from './AcquisitionPanel';
 import { ProjectRegisterPanel } from './ProjectRegisterPanel';
 import { CommercialIntelligencePanel } from './CommercialIntelligencePanel';
 import { ProviderEngagementPanel } from './ProviderEngagementPanel';
@@ -23,7 +24,7 @@ export function MarketplaceCommandPanel(){
   const pct=data?Math.min(100,data.providers.approved/data.providers.target*100):0;
   return <section className="space-y-5 rounded-2xl border border-white/10 bg-zinc-900 p-4 text-white sm:p-6">
     <header id="command-overview" className="scroll-mt-24 flex flex-wrap items-start justify-between gap-3"><div><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300"><ShieldCheck size={16}/> Private business intelligence</p><h2 className="mt-2 text-2xl font-black">Marketplace Command Centre</h2><p className="mt-2 text-sm text-zinc-300">Live database counts and strategic progress. Internal administration only.</p></div><button type="button" disabled={loading} onClick={()=>setRevision(x=>x+1)} className="flex min-h-12 items-center gap-2 rounded-xl border border-zinc-600 px-4 text-sm font-bold disabled:opacity-50"><RefreshCw size={16}/> Refresh</button></header>
-    <nav aria-label="Command Centre shortcuts" className="sticky top-0 z-20 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-zinc-950 p-2 sm:grid-cols-5">{[['Overview','command-overview'],['Interventions','command-interventions'],['Providers','command-providers'],['Commercial','command-commercial'],['Project register','command-register']].map(([label,id])=><a key={id} href={'#'+id} className="flex min-h-11 items-center justify-center rounded-lg border border-zinc-700 px-2 text-center text-xs font-bold text-amber-200 hover:border-amber-400">{label}</a>)}</nav>
+    <nav aria-label="Command Centre shortcuts" className="sticky top-0 z-20 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-zinc-950 p-2 sm:grid-cols-6">{[['Overview','command-overview'],['Interventions','command-interventions'],['Providers','command-providers'],['Commercial','command-commercial'],['Growth','command-growth'],['Project register','command-register']].map(([label,id])=><a key={id} href={'#'+id} className="flex min-h-11 items-center justify-center rounded-lg border border-zinc-700 px-2 text-center text-xs font-bold text-amber-200 hover:border-amber-400">{label}</a>)}</nav>
     {loading&&<p role="status">Loading live marketplace counters…</p>}{error&&<p role="alert" className="rounded-xl border border-red-400/40 bg-red-950 p-3 text-sm">{error}</p>}
     {data&&<>
       <div className="grid gap-3 lg:grid-cols-2">
@@ -39,6 +40,7 @@ export function MarketplaceCommandPanel(){
     <div id="command-interventions" className="scroll-mt-36"><MarketplaceInterventionPanel /></div>
     <div id="command-providers" className="scroll-mt-36"><ProviderEngagementPanel /></div>
     <div id="command-commercial" className="scroll-mt-36"><CommercialIntelligencePanel /></div>
+    <div id="command-growth" className="scroll-mt-36"><AcquisitionPanel /></div>
     <div id="command-register" className="scroll-mt-36"><ProjectRegisterPanel onChanged={()=>setRevision(v=>v+1)} /></div>
   </section>;
 }

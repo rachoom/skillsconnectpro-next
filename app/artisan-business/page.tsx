@@ -1,3 +1,4 @@
+import {ProviderReferralCard} from '@/components/ProviderReferralCard';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -241,6 +242,8 @@ export default async function ArtisanBusinessPage() {
   const performance = performanceReady ? providerPerformance(performanceInvites.data ?? [], performanceResponses.data ?? [], performanceMatches.data ?? [], { since, now }) : null;
 
   const achievements = providerAchievements(performance);
+  const referral=await admin.rpc('scp_provider_referral_report',{p_provider_id:providerId});
+  const referralCounts=referral.error?null:referral.data?.providers?.[0]??{submitted:0,invited:0,responded:0,selected:0,fulfilled:0};
 
   return (
     <main className={`${styles.page} ${businessStyles.businessPage}`} data-workspace-shell>
@@ -277,6 +280,7 @@ export default async function ArtisanBusinessPage() {
         </section>
 
         <ProviderAvailabilityControl />
+        {profile.status==='active'&&profile.approval_status==='approved'&&<ProviderReferralCard providerId={providerId} name={displayName(profile)} counts={referralCounts}/>}
         <section className={businessStyles.growthStrip}><div><span>YOUR BUSINESS · YOUR NEXT OPPORTUNITY</span><h2>{leadAccess?.locked ? 'Keep your business growing' : 'Build momentum with every opportunity'}</h2><p>{leadAccess ? leadAccess.locked ? leadAccess.limitMessage : leadAccess.hasPaidAccess ? 'Your paid access is active. Keep managing your opportunities and growing your reputation.' : `${leadAccess.freeLeadsRemaining} of ${leadAccess.freeLeadLimit} complimentary leads remaining for new qualifying replies. Your workspace stays available even when your allowance is used.` : 'Lead balance is temporarily unavailable. Your existing workspace remains accessible.'}</p></div><Link href={providerPlansHref} className={businessStyles.workspaceAction}>{leadAccess?.hasPaidAccess ? 'Compare plans' : 'Explore plans from R49/month'} <ArrowRight size={16}/></Link></section>
 
         <section className={`${styles.stats} ${businessStyles.businessStats}`} aria-label="Provider business summary">

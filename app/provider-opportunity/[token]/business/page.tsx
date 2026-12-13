@@ -1,3 +1,4 @@
+import {ProviderReferralCard} from '@/components/ProviderReferralCard';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Award, BriefcaseBusiness, Clock3, LockKeyhole, ShieldCheck } from 'lucide-react';
@@ -22,6 +23,7 @@ export default async function InvitationBusinessPage({params}:{params:Promise<{t
     <div className={styles.shell}>
       <div className={business.guestHeader}><p className={business.performanceNote}>Monthly leads remaining: {lead.subscriptionRemaining ?? 0} · Once-off credits remaining: {lead.packRemaining ?? 0}</p><div className={business.guestActions}><Link href={opportunity} prefetch={false}><ArrowLeft size={16}/> Back to job opportunity</Link><WorkspaceThemeToggle/></div></div>
       <section className={`${styles.hero} ${business.businessHero}`}><div><span className={styles.eyebrow}>YOUR BUSINESS WORKSPACE · INVITATION ACCESS</span><h1>{name}</h1><p>{[category,location].filter(Boolean).join(' · ')}</p><p>Build your reputation. Manage opportunities. Grow your business.</p></div><span className={business.heroChip}><BriefcaseBusiness size={15}/> {lead.hasPaidAccess?'Paid access active':'Free provider access'}</span></section>
+      <ProviderReferralCard providerId={Number(providerId)} name={name}/>
       <section className={business.performance} aria-labelledby="lead-access-heading"><div className={business.performanceHeader}><div><span className={business.performanceEyebrow}>YOUR LEAD ACCESS</span><h2 id="lead-access-heading">Your lead allowance</h2></div><span className={business.performancePeriod}>{lead.hasPaidAccess?'Paid access active':lead.locked?'Additional lead access limited':'Free access'}</span></div>
       <div className={business.guestBalance}>{lead.freeLeadsRemaining}<small> / {lead.freeLeadLimit} remaining for new qualifying replies</small></div><progress className={business.guestBalanceBar} max={Math.max(1,lead.freeLeadLimit)} value={lead.freeLeadsRemaining} aria-label="Complimentary replies remaining"/>
       <p className={business.performanceNote}>One lead is used on your first qualifying reply to a new opportunity. Viewing, declining and editing replies do not consume another lead. {current.locked?current.limitMessage:'This opportunity is within your current access.'}</p>

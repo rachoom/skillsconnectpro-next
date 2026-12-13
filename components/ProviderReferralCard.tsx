@@ -1,0 +1,11 @@
+'use client';
+import {useState} from 'react';
+import styles from '@/app/artisan-business/business-console.module.css';
+type Counts={submitted:number;invited:number;responded:number;selected:number;fulfilled:number};
+export function ProviderReferralCard({providerId,name,counts}:{providerId:number;name:string;counts?:Counts|null}){
+ const url='https://www.skillsconnectpro.co.za/r/'+providerId;
+ const message='Need local services? Explore '+name+' on Skills Connect Pro and request assistance: '+url;
+ const [notice,setNotice]=useState('');
+ const copy=async()=>{try{await navigator.clipboard.writeText(url);setNotice('Business link copied.');}catch{setNotice('Select and copy the link below.');}};
+ return <section className={styles.performance}><div className={styles.performanceHeader}><div><span className={styles.performanceEyebrow}>YOUR BUSINESS · YOUR NETWORK</span><h2>Share your business link</h2><p>Help customers discover your services and request a quote. Share this public link, not your private job invitation.</p></div></div><input readOnly value={url} onFocus={e=>e.currentTarget.select()} aria-label="Your public business link" className="w-full rounded-xl border border-current/25 bg-transparent p-3 text-sm"/><div className={styles.guestActions}><a href={'https://wa.me/?text='+encodeURIComponent(message)} target="_blank" rel="noreferrer" className={styles.workspaceAction}>Share on WhatsApp</a><button type="button" onClick={copy} className={styles.workspaceAction}>Copy link</button><a href={url} target="_blank" rel="noreferrer" className={styles.workspaceAction}>Preview public page</a></div><p role="status" className={styles.performanceNote}>{notice}</p>{counts&&<><h3>Link activity · last 30 days</h3><div className={styles.performanceGrid}>{[['Requests',counts.submitted],['Invited to you',counts.invited],['Your replies',counts.responded],['Selected',counts.selected],['Verified jobs',counts.fulfilled]].map(([label,n])=><div key={label}><span>{label}</span><strong>{n}</strong></div>)}</div><p className={styles.performanceNote}>Requests may include tests or unclassified projects. Verified jobs count only genuine reviewed completions with you as the selected provider.</p></>}<p className={styles.performanceNote}>Free to share. No automatic lead credits, guaranteed selection or rewards.</p></section>;
+}

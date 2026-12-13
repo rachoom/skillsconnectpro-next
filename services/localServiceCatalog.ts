@@ -135,5 +135,6 @@ export const LOCAL_SERVICES = [
 export type LocalService = (typeof LOCAL_SERVICES)[number];
 export const localPath=(s:LocalService)=>'/services/'+s.trade+'/'+s.area;
 export const localService=(trade:string,area:string)=>LOCAL_SERVICES.find(s=>s.trade===trade&&s.area===area);
-export const assistantPath=(s:LocalService)=>'/assistant?'+new URLSearchParams({prompt:'I need '+s.label.toLowerCase()+' in '+s.place+', Ekurhuleni. ',utm_source:'local_service',utm_medium:'organic_landing',utm_campaign:s.trade+'_'+s.area}).toString();
-export const intakePath=(s:LocalService)=>'/get-help?'+new URLSearchParams({description:'I need '+s.label.toLowerCase()+' in '+s.place+', Ekurhuleni.',utm_source:'local_service',utm_medium:'organic_landing',utm_campaign:s.trade+'_'+s.area}).toString();
+const entryPath=(s:LocalService,mode:string)=>'/api/acquisition/enter?'+new URLSearchParams({source:'local_service',key:s.trade+'_'+s.area,mode}).toString();
+export const assistantPath=(s:LocalService)=>entryPath(s,'assistant');
+export const intakePath=(s:LocalService)=>entryPath(s,'manual');
