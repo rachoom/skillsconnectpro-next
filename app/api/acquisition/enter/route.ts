@@ -15,6 +15,6 @@ export async function GET(request:Request){
  }catch{console.error('Acquisition entry lookup unavailable');}
  const response=NextResponse.redirect(new URL(destination,'https://www.skillsconnectpro.co.za'),303);
  response.headers.set('Cache-Control','private, no-store');
- if(cookie)response.cookies.set(ACQUISITION_COOKIE,cookie,{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:3600});
+ response.cookies.set(ACQUISITION_COOKIE,cookie,{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:cookie?3600:0});
  return response;
 }
