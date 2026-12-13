@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Mic, Square, Volume2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Camera, Mic, Square, X } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import type { FunctionCall, LiveServerMessage } from '@google/genai';
 import { assistantActions, type AssistantEvent, type AssistantToolResult } from '@/services/marketplaceAssistant';
+import { assistantPhotoPrefix, prepareAssistantPhoto } from '@/services/assistantPhoto';
 import styles from './HomeImprovementAssistant.module.css';
 
-type Caption = { role: 'You' | 'Assistant'; text: string };
+type Caption = { role: 'You' | 'Assistant'; text: string; photoAttached?: boolean };
 
 type VoiceRecognition = {
   lang: string;
@@ -126,14 +128,46 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
   const recognition = useRef<VoiceRecognition | null>(null);
   const speech = useRef<SpeechSynthesisUtterance | null>(null);
   const [listening, setListening] = useState<'off' | 'listening' | 'finishing'>('off');
-  const [speaking, setSpeaking] = useState(false);
-  const [spokenReply, setSpokenReply] = useState('');
+  const [readReplies, setReadReplies] = useState(false);
+  const readRepliesEnabled = useRef(false);
+  const photoInput = useRef<HTMLInputElement | null>(null);
+  const [photo, setPhoto] = useState('');
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+
+  function setReadAloud(checked: boolean) {
+    if (checked && !current.current?.ready && (!window.speechSynthesis || !window.SpeechSynthesisUtterance)) {
+      setStatus('This browser can’t read replies aloud.');
+      return;
+    }
+    readRepliesEnabled.current = checked;
+    setReadReplies(checked);
+    if (!checked) {
+      stopSpeaking();
+      if (current.current) clearPlayback(current.current);
+    }
+  }
+
+  async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file || phase !== 'idle' || pendingChat.current || recognition.current) return;
+    setPreparingPhoto(true);
+    setStatus('');
+    try {
+      setPhoto(await prepareAssistantPhoto(file));
+    } catch (error) {
+      setStatus(error instanceof DOMException
+        ? 'This photo could not be opened. Try a JPG, PNG or WebP.'
+        : error instanceof Error ? error.message : 'This photo could not be prepared.');
+    } finally {
+      setPreparingPhoto(false);
+    }
+  }
 
   function stopSpeaking() {
     if (!speech.current) return;
     speech.current = null;
     window.speechSynthesis.cancel();
-    setSpeaking(false);
   }
 
   function speak(text: string) {
@@ -149,12 +183,10 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
     const finish = () => {
       if (speech.current !== utterance) return;
       speech.current = null;
-      setSpeaking(false);
     };
     utterance.onend = finish;
     utterance.onerror = finish;
     speech.current = utterance;
-    setSpeaking(true);
     try {
       window.speechSynthesis.speak(utterance);
     } catch {
@@ -163,7 +195,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
   }
 
   function toggleMic() {
-    if (pendingChat.current || current.current || listening === 'finishing') return;
+    if (pendingChat.current || current.current || preparingPhoto || listening === 'finishing') return;
     const active = recognition.current;
     if (active) {
       setListening('finishing');
@@ -212,7 +244,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
         setStatus('I didn’t catch that. Tap the microphone and try again.');
         return;
       }
-      void sendMessage([draft.trim(), transcript].filter(Boolean).join(' ').slice(0, 1400), true);
+      void sendMessage([draft.trim(), transcript].filter(Boolean).join(' ').slice(0, 1400));
     };
 
     setListening('listening');
@@ -272,7 +304,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
   }
 
   async function start() {
-    if (current.current || pendingChat.current || recognition.current) return;
+    if (current.current || pendingChat.current || recognition.current || photo || preparingPhoto) return;
     stopSpeaking();
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.AudioWorkletNode) {
       setStatus('Your browser cannot start live audio. Use the guided assistant below.');
@@ -389,7 +421,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
             if (transcription?.finished) completeCaption(call, role);
           }
           for (const part of content?.modelTurn?.parts || []) {
-            if (part.inlineData?.data && part.inlineData.mimeType) {
+            if (readRepliesEnabled.current && part.inlineData?.data && part.inlineData.mimeType) {
               playAudio(call, part.inlineData.data, part.inlineData.mimeType);
             }
           }
@@ -415,12 +447,14 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
     void sendMessage(draft.trim());
   }
 
-  async function sendMessage(text: string, readAloud = false) {
+  async function sendMessage(message: string) {
     const call = current.current;
-    if (!text || pendingChat.current || recognition.current || (call && !call.ready)) return;
+    const attachedPhoto = call ? '' : photo;
+    const text = message || (attachedPhoto ? 'Please help me work out what to do about the job in this photo.' : '');
+    if (!text || preparingPhoto || pendingChat.current || recognition.current || (call && !call.ready)) return;
     stopSpeaking();
-    setSpokenReply('');
     setDraft('');
+    setPhoto('');
     setTools(null);
 
     if (call?.ready) {
@@ -431,7 +465,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
       return;
     }
 
-    const turns: Caption[] = [...history, { role: 'You', text }];
+    const turns: Caption[] = [...history, { role: 'You', text, photoAttached: Boolean(attachedPhoto) }];
     setHistory(turns);
     setSending(true);
     setStatus('');
@@ -443,10 +477,23 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
       const response = await fetch('/api/assistant/conversation', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ turns: turns.slice(-12) }),
+        body: JSON.stringify({
+          turns: turns.slice(-12).map(({ role, text }) => ({ role, text })),
+          photo: attachedPhoto ? attachedPhoto.slice(assistantPhotoPrefix.length) : undefined,
+        }),
         signal: controller.signal,
       });
-      if (!response.ok || !response.body) throw new Error('Unable to open conversation.');
+      if (!response.ok || !response.body) {
+        const payload = await response.json().catch(() => null);
+        if (response.status === 400 && typeof payload?.error === 'string') {
+          setStatus(payload.error);
+          setHistory(history);
+          setDraft(message);
+          setPhoto(attachedPhoto);
+          return;
+        }
+        throw new Error('Unable to open conversation.');
+      }
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let remainder = '';
       while (true) {
@@ -465,15 +512,15 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
         }
       }
       if (!fullReply.trim() && !controller.signal.aborted) throw new Error('Empty reply.');
-      if (readAloud && !controller.signal.aborted && window.speechSynthesis && window.SpeechSynthesisUtterance) {
-        const reply = fullReply.trim();
-        setSpokenReply(reply);
-        speak(reply);
-      }
+      if (readRepliesEnabled.current && !controller.signal.aborted && fullReply.trim()) speak(fullReply.trim());
     } catch {
       if (!controller.signal.aborted) {
         setStatus('The assistant paused. Send your message again or use the guided tools below.');
-        setDraft(text);
+        if (!fullReply.trim()) {
+          setHistory(history);
+          setDraft(message);
+          setPhoto(attachedPhoto);
+        }
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -492,7 +539,9 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
       {needsSignIn && <Link href="/sign-in?next=/assistant">Sign in for live voice</Link>}
       {(history.length > 0 || partial.You || partial.Assistant || answer || tools) && (
         <div ref={scrollArea} className={styles.liveTranscript} role="region" aria-label="Conversation" tabIndex={0}>
-          {history.map(({ role, text }, index) => <p key={index}><strong>{role}</strong>{text}</p>)}
+          {history.map(({ role, text, photoAttached }, index) => (
+            <p key={index}><strong>{role}</strong>{photoAttached && <span className={styles.assistantPhotoLabel}>Photo attached</span>}{text}</p>
+          ))}
           {partial.You && <p><strong>You</strong>{partial.You}</p>}
           {(partial.Assistant || answer) && <p><strong>Assistant</strong>{partial.Assistant || answer}</p>}
           {sending && !answer && <p role="status">Thinking…</p>}
@@ -505,35 +554,50 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
             </div>
           )}
           {tools?.actions && <div className={styles.assistantLinks}>
-            {tools.actions.map(action => assistantActions[action] && (
+            {tools.actions.map(action => action === 'photo' && phase === 'idle' ? (
+              <button key={action} type="button" disabled={sending || preparingPhoto || listening !== 'off'}
+                onClick={() => photoInput.current?.click()}>{assistantActions.photo.label}</button>
+            ) : assistantActions[action] && (
               <Link key={action} href={assistantActions[action].href}>{assistantActions[action].label}</Link>
             ))}
           </div>}
         </div>
       )}
+      <input ref={photoInput} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
+      {photo && <div className={styles.assistantAttachment}>
+        <Image src={photo} alt="Project photo ready to send" width={52} height={52} unoptimized />
+        <p>Project photo</p>
+        <button type="button" aria-label="Remove photo" disabled={preparingPhoto || listening !== 'off'} onClick={() => setPhoto('')}>
+          <X size={17} aria-hidden="true" />
+        </button>
+      </div>}
+      {preparingPhoto && <p role="status">Preparing photo…</p>}
       <form className={styles.liveControls} onSubmit={sendText}>
         <input aria-label="Message the assistant" placeholder="What can I help with?" value={draft} maxLength={1400}
           readOnly={listening !== 'off'} onChange={event => setDraft(event.target.value)} />
-        <button type="submit" disabled={!draft.trim() || sending || phase === 'starting' || listening !== 'off'}>Send</button>
+        <button type="submit" disabled={(!draft.trim() && !photo) || preparingPhoto || sending || phase === 'starting' || listening !== 'off'}>Send</button>
+        {phase === 'idle' && <button type="button" className={styles.assistantMic} onClick={() => photoInput.current?.click()}
+          disabled={sending || preparingPhoto || listening !== 'off'} aria-label="Attach a project photo" title="Attach a project photo">
+          <Camera size={19} aria-hidden="true" />
+        </button>}
         {phase === 'idle' && <button type="button" className={styles.assistantMic} onClick={toggleMic}
-          disabled={sending || listening === 'finishing'}
+          disabled={sending || preparingPhoto || listening === 'finishing'}
           aria-label={listening === 'off' ? 'Speak a message' : 'Finish speaking'}
           aria-pressed={listening !== 'off'}
           title={listening === 'off' ? 'Speak a message' : 'Finish speaking'}>
           {listening === 'off' ? <Mic size={19} aria-hidden="true" /> : <Square size={17} aria-hidden="true" />}
         </button>}
       </form>
-      {(spokenReply || allowVoice) && <div className={styles.assistantVoiceOptions}>
-        {spokenReply && phase === 'idle' && <button type="button" disabled={listening !== 'off' || sending}
-          onClick={speaking ? stopSpeaking : () => speak(spokenReply)}>
-          {speaking ? <Square size={15} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-          {speaking ? 'Stop audio' : 'Read reply aloud'}
-        </button>}
-        {allowVoice && <button type="button" disabled={sending || listening !== 'off'}
+      <div className={styles.assistantVoiceOptions}>
+        <label className={styles.assistantReadAloud}>
+          <input type="checkbox" checked={readReplies} onChange={event => setReadAloud(event.target.checked)} />
+          Read replies aloud
+        </label>
+        {allowVoice && <button type="button" disabled={sending || Boolean(photo) || preparingPhoto || listening !== 'off'}
           onClick={phase === 'idle' ? start : () => stop('Microphone off')}>
           {phase === 'idle' ? 'Talk live' : phase === 'starting' ? 'Cancel connection' : 'End live voice'}
         </button>}
-      </div>}
+      </div>
     </section>
   );
 }

@@ -292,11 +292,11 @@ export const liveAssistantUsage = (accountId: string): UsageProfile => ({
   accountId,
 });
 
-export const assistantChatUsage = (): UsageProfile => ({
+export const assistantChatUsage = (hasImage = false): UsageProfile => ({
   kind: 'assistant_chat',
-  hasImage: false,
-  reserveCents: 30,
+  hasImage,
+  reserveCents: hasImage ? 80 : 30,
   sessionLimit: 30,
-  imageLimit: 0,
+  imageLimit: 3,
   windowSeconds: 60 * 60 * 24,
 });

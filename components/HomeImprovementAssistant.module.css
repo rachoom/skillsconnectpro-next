@@ -476,3 +476,27 @@
   cursor: pointer;
 }
 .assistantVoiceOptions button:disabled { opacity: .5; cursor: default; }
+.assistantReadAloud {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.assistantReadAloud input { width: 16px; height: 16px; accent-color: #d4a21c; }
+.assistantAttachment { display: flex; align-items: center; gap: 10px; }
+.assistantAttachment img { object-fit: cover; border-radius: 8px; }
+.assistantAttachment button { width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+.assistantPhotoLabel { display: block; font-size: .74rem; margin: 2px 0; }
+.assistantLinks button {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--assistant-line);
+  border-radius: 8px;
+  font-size: .8rem;
+  font-weight: 700;
+  color: inherit;
+}
+.assistantLinks button:not(:disabled) { cursor: pointer; }
+.assistantLinks button:not(:disabled):hover, .assistantLinks button:focus-visible { border-color: #a87900; }

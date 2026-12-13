@@ -1,5 +1,6 @@
 import { GoogleGenAI, ThinkingLevel, type Content } from '@google/genai';
 import { NextResponse } from 'next/server';
+import { assistantPhotoBase64Limit } from '@/services/assistantPhoto';
 import { assistantChatUsage, releaseAiUsage, reserveAiUsage, settleAiUsage, withAiUsageCookie } from '@/services/aiUsageGuard';
 import { assistantInstructions, assistantPreviewEnabled, marketplaceAssistantFunctions, type AssistantEvent, type AssistantTurn } from '@/services/marketplaceAssistant';
 import { guidedMarketplaceReply, runMarketplaceAssistantTool } from '@/services/marketplaceAssistantTools';
@@ -20,6 +21,17 @@ function readTurns(value: unknown): AssistantTurn[] {
   });
 }
 
+function readPhoto(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > assistantPhotoBase64Limit ||
+    value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return null;
+  const bytes = Buffer.from(value, 'base64');
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff ||
+    bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) return null;
+  return bytes.toString('base64') === value ? value : null;
+}
+
+const photoFallback = 'I couldn’t analyse the photo here. Tell me what you’d like fixed or changed, and I can still help.';
+
 function guided(turns: AssistantTurn[], notice?: string) {
   const answer = guidedMarketplaceReply(turns);
   const lines = [{ delta: notice ? `${notice}\n\n${answer.text}` : answer.text }, ...(answer.tool ? [{ tool: answer.tool }] : [])];
@@ -32,18 +44,30 @@ export async function POST(request: Request) {
   if (origin && origin !== new URL(request.url).origin) return new NextResponse(null, { status: 403 });
 
   try {
-    const turns = readTurns((await readBoundedJson(request, 36_000)).turns);
+    const body = await readBoundedJson(request, 120_000 + assistantPhotoBase64Limit);
+    const turns = readTurns(body.turns);
     if (turns.at(-1)?.role !== 'You') return NextResponse.json({ error: 'Write a message to get started.' }, { status: 400 });
+    const photo = readPhoto(body.photo);
+    if (body.photo !== undefined && !photo) {
+      return NextResponse.json({ error: 'This photo could not be opened. Choose another JPG, PNG or WebP photo.' }, { status: 400 });
+    }
 
     const key = process.env.GEMINI_API_KEY;
-    if (!key) return guided(turns);
+    if (!key) return guided(turns, photo ? photoFallback : undefined);
     const limited = await enforcePublicRequestLimit(request, 'assistant_chat', 40);
-    if (limited) return guided(turns);
-    const usage = await reserveAiUsage(request, assistantChatUsage());
-    if (!usage.allowed || !usage.reservation) return guided(turns, 'Live AI is unavailable right now. You can still use the guided options below.');
+    if (limited) return guided(turns, photo ? photoFallback : undefined);
+    const usage = await reserveAiUsage(request, assistantChatUsage(Boolean(photo)));
+    if (!usage.allowed || !usage.reservation) {
+      const reason = usage.allowed ? null : await usage.response.clone().json().catch(() => null);
+      const notice = photo && reason?.code === 'AI_PHOTO_LIMIT'
+        ? 'You’ve reached the chat photo limit for now. You can still describe the job in words.'
+        : photo ? photoFallback : 'Live AI is unavailable right now. You can still use the guided options below.';
+      return guided(turns, notice);
+    }
     const reservation = usage.reservation;
     const ai = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 14_000 } });
     const contents: Content[] = turns.map(turn => ({ role: turn.role === 'You' ? 'user' : 'model', parts: [{ text: turn.text }] }));
+    if (photo) contents.at(-1)?.parts?.push({ inlineData: { mimeType: 'image/jpeg', data: photo } });
     const encoder = new TextEncoder();
     const abort = new AbortController();
     const signal = AbortSignal.any([abort.signal, request.signal]);
@@ -116,7 +140,7 @@ export async function POST(request: Request) {
           if (!signal.aborted) {
             if (!emittedText) {
               const answer = guidedMarketplaceReply(turns);
-              emit({ delta: answer.text });
+              emit({ delta: photo ? `${photoFallback}\n\n${answer.text}` : answer.text });
               if (answer.tool) emit({ tool: answer.tool });
             }
             controller.close();
