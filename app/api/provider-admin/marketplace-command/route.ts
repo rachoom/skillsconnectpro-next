@@ -26,10 +26,12 @@ export async function GET(request: Request) {
       count('project_matches').gte('selected_at',since).lte('selected_at',end),
       count('lead_invitations').eq('status','failed').gte('created_at',since).lte('created_at',end),
       count('projects').in('status',['matching','responses_received']),
+      db.from('admin_project_reviews').select('project_id,projects!inner(id)',{count:'exact',head:true}).eq('classification','genuine').eq('fulfilment_verified',true).eq('projects.status','completed'),
+      db.from('admin_project_reviews').select('project_id,projects!inner(id)',{count:'exact',head:true}).in('classification',['genuine','test','demo']).eq('projects.status','completed'),
     ]);
     if(all.some(r=>r.error||typeof r.count!=='number')) throw new Error('One or more exact counts unavailable');
-    const [profiles,approved,claimed,recordedCompletions,submitted,invited,delivered,responses,selections,failed,open]=all.map(r=>r.count!);
-    return NextResponse.json({checkedAt:end,since,providers:{profiles,approved,claimed,target:700},fulfilment:{recordedCompletions,verifiedCompletions:null,target:100},activity:{submitted,invited,delivered,responses,selections,failed,open}},{headers});
+    const [profiles,approved,claimed,recordedCompletions,submitted,invited,delivered,responses,selections,failed,open,verifiedCompletions,classifiedCompletions]=all.map(r=>r.count!);
+    return NextResponse.json({checkedAt:end,since,providers:{profiles,approved,claimed,target:700},fulfilment:{recordedCompletions,verifiedCompletions,classifiedCompletions,target:100},activity:{submitted,invited,delivered,responses,selections,failed,open}},{headers});
   } catch(error) {
     if(error instanceof Error && error.name==='UnauthorisedError') return NextResponse.json({error:'Unauthorised.'},{status:401,headers});
     console.error('Command centre count unavailable:',error);
