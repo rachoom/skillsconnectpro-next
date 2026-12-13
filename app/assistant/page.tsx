@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { HomeImprovementAssistant } from '@/components/HomeImprovementAssistant';
-import { assistantPreviewEnabled } from '@/services/marketplaceAssistant';
+import { assistantName, assistantPreviewEnabled } from '@/services/marketplaceAssistant';
 import { liveAssistantEnabled } from '@/services/liveAssistant';
 
 type Props = {
@@ -8,7 +8,7 @@ type Props = {
 };
 
 export const metadata: Metadata = {
-  title: 'AI Home Improvement Assistant | Skills Connect Pro',
+  title: `${assistantName} | Skills Connect Pro`,
   description: 'Describe, photograph or speak about a home-improvement project. Get practical guidance, a preliminary estimate and a tracked route to suitable East Rand professionals.',
 };
 

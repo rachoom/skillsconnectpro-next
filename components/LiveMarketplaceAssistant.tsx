@@ -6,7 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { FunctionCall, LiveServerMessage } from '@google/genai';
-import { assistantActions, assistantMatchPrompt, type AssistantEvent, type AssistantToolResult } from '@/services/marketplaceAssistant';
+import { assistantActions, assistantMatchPrompt, assistantName, type AssistantEvent, type AssistantToolResult } from '@/services/marketplaceAssistant';
 import { assistantPhotoPrefix, prepareAssistantPhoto } from '@/services/assistantPhoto';
 import { saveAssistantProjectDraft } from '@/services/assistantProjectDraft';
 import styles from './HomeImprovementAssistant.module.css';
@@ -114,8 +114,8 @@ async function executeTool(call: Call, request: FunctionCall) {
 
 const currency = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 
-export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMode }: {
-  allowVoice: boolean; initialPrompt: string; providerMode: boolean;
+export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMode, embedded = false }: {
+  allowVoice: boolean; initialPrompt: string; providerMode: boolean; embedded?: boolean;
 }) {
   const router = useRouter();
   const current = useRef<Call | null>(null);
@@ -547,8 +547,8 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
   }
 
   return (
-    <section className={styles.liveAssistant} aria-label="Skills Connect Pro conversation">
-      <p>{providerMode ? 'Ask about your invitations, availability or how to reply.' : 'Tell me what you need done, or ask how to offer your services.'}</p>
+    <section className={embedded ? `${styles.liveAssistant} ${styles.embeddedAssistant}` : styles.liveAssistant} aria-label={`${assistantName} conversation`}>
+      {!embedded && <p>{providerMode ? 'Ask about your invitations, availability or how to reply.' : 'Tell me what you need done, or ask how to offer your services.'}</p>}
       {providerMode && history.length === 0 && <div className={styles.assistantLinks}>
         <button type="button" disabled={sending || phase !== 'idle' || listening !== 'off'}
           onClick={() => void sendMessage('Show my open opportunities')}>Show my open opportunities</button>
@@ -627,7 +627,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
       </div>}
       {preparingPhoto && <p role="status">Preparing photo…</p>}
       <form className={styles.liveControls} onSubmit={sendText}>
-        <input aria-label="Message the assistant" placeholder="What can I help with?" value={draft} maxLength={1400}
+        <input aria-label="Message the assistant" placeholder="Type or speak to chat" value={draft} maxLength={1400}
           readOnly={listening !== 'off'} onChange={event => setDraft(event.target.value)} />
         <button type="submit" disabled={(!draft.trim() && !photo) || preparingPhoto || sending || phase === 'starting' || listening !== 'off'}>Send</button>
         {phase === 'idle' && <button type="button" className={styles.assistantInputAction} onClick={() => cameraInput.current?.click()}

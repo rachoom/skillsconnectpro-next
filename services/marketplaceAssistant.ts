@@ -1,5 +1,6 @@
 import type { FunctionDeclaration, Schema } from '@google/genai';
 
+export const assistantName = 'Intelligent AI Assistant';
 export const assistantMatchPrompt = 'Find matching providers for this job.';
 
 export const assistantPreviewEnabled = () =>

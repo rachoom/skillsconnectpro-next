@@ -387,6 +387,7 @@
 
 .liveAssistant {
   display: grid;
+  container-type: inline-size;
   gap: 10px;
   padding: 14px;
   margin: 0 0 16px;
@@ -394,6 +395,7 @@
   border-radius: 14px;
   color: inherit;
 }
+.embeddedAssistant { margin: 0; padding: 0; border: 0; }
 .liveAssistant h3 { margin: 0; font-size: .95rem; font-weight: 750; }
 .liveAssistant p { margin: 0; font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; }
 .liveAssistant a { text-decoration: underline; width: fit-content; }
@@ -407,6 +409,9 @@
   font-size: 16px;
   color: inherit;
 }
+.embeddedAssistant .liveControls input { background: rgba(8,8,8,.65); }
+.embeddedAssistant .liveControls input::placeholder { color: #c3c3c3; }
+.embeddedAssistant .liveControls input:focus-visible { outline: 2px solid #f5c518; outline-offset: 2px; }
 .liveControls button {
   display: inline-flex;
   min-height: 44px;
@@ -465,7 +470,7 @@
   background: #f9c62b;
   border-color: #f9c62b;
 }
-@media (max-width: 420px) {
+@container (max-width: 390px) {
   .liveControls { flex-wrap: wrap; }
   .liveControls input { flex-basis: 100%; }
 }

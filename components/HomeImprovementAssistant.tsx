@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import styles from './HomeImprovementAssistant.module.css';
 import { LiveMarketplaceAssistant } from './LiveMarketplaceAssistant';
+import { assistantName } from '@/services/marketplaceAssistant';
 
 type AssistantIntent = 'plan' | 'photo' | 'estimate' | 'find';
 
@@ -229,8 +230,8 @@ export const HomeImprovementAssistant = ({
           <div className={styles.assistantHeading}>
             <span className={styles.assistantMark}><Sparkles size={24} /></span>
             <div>
-              <p>Skills Connect Pro</p>
-              <h2 id="assistant-heading">{showConversation ? 'How can I help?' : 'Your Home Improvement Assistant'}</h2>
+              <p>{showConversation ? 'Conversational AI' : 'Skills Connect Pro'}</p>
+              <h2 id="assistant-heading">{assistantName}</h2>
               {!showConversation && <span>Choose a starting point, or tell us what you need.</span>}
             </div>
           </div>

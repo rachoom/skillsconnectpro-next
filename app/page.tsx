@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { PremiumLanding } from '../components/PremiumLanding';
 import { ClaimProfile } from '../components/ClaimProfile';
+import { LiveMarketplaceAssistant } from '@/components/LiveMarketplaceAssistant';
+import { assistantPreviewEnabled } from '@/services/marketplaceAssistant';
+import { liveAssistantEnabled } from '@/services/liveAssistant';
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -46,5 +49,9 @@ export default async function Page({ searchParams }: Props) {
     return <ClaimProfile />;
   }
 
-  return <PremiumLanding />;
+  const heroAssistant = assistantPreviewEnabled() ? (
+    <LiveMarketplaceAssistant allowVoice={liveAssistantEnabled()} initialPrompt="" providerMode={false} embedded />
+  ) : undefined;
+
+  return <PremiumLanding heroAssistant={heroAssistant} />;
 }
