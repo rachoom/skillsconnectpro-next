@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
-import {getSupabaseAdmin} from '@/services/supabaseAdmin';
+import {supabase} from '@/services/supabase';
 import {LOCAL_SERVICES,localService,localPath,assistantPath,intakePath,type LocalService} from '@/services/localServiceCatalog';
 import styles from '../../local-services.module.css';
 export const dynamic='force-dynamic';
@@ -15,7 +15,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
 }
 async function providers(s:LocalService){
  try{
- const {data,error,count}=await getSupabaseAdmin().from('artisans').select('id,name,first_name,last_name,category,location',{count:'exact'}).eq('status','active').eq('approval_status','approved').ilike('location','%'+s.place+'%').order('id').limit(1000);
+ const {data,error,count}=await supabase.from('artisans').select('id,name,first_name,last_name,category,location',{count:'exact'}).eq('status','active').eq('approval_status','approved').ilike('location','%'+s.place+'%').order('id').limit(1000);
  if(error||count===null||count!==(data?.length??0))return null;
  return (data??[]).filter(p=>new RegExp(s.pattern,'i').test(p.category||'')).filter(p=>typeof p.id==='number'||typeof p.id==='string').map(p=>({id:p.id,name:p.name?.trim()||[p.first_name,p.last_name].filter(Boolean).join(' ')||'Service provider',category:p.category})); 
  }catch{return null;}
