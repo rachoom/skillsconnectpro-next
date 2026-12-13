@@ -37,6 +37,11 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      {source:'/plumber-springs.html',destination:'/services/plumbers/springs',permanent:true},
+      {source:'/electrician-boksburg.html',destination:'/services/electricians/boksburg',permanent:true},
+      {source:'/builder-benoni.html',destination:'/services/builders/benoni',permanent:true},
+      {source:'/painter-brakpan.html',destination:'/services/painters/brakpan',permanent:true},
+      {source:'/general%20contractor-tsakane.html',destination:'/services/contractors/tsakane',permanent:true},
       {
         source: '/quick-join',
         destination: '/join',
