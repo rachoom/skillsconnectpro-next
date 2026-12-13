@@ -397,9 +397,9 @@
 .liveAssistant h3 { margin: 0; font-size: .95rem; font-weight: 750; }
 .liveAssistant p { margin: 0; font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; }
 .liveAssistant a { text-decoration: underline; width: fit-content; }
-.liveControls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.liveControls { display: flex; gap: 8px; align-items: center; }
 .liveControls input {
-  flex: 1 1 120px;
+  flex: 1 1 0;
   min-width: 0;
   padding: 9px;
   border: 1px solid var(--assistant-line);
@@ -453,3 +453,26 @@
   font-size: .85rem;
   font-weight: 650;
 }
+.liveControls .assistantMic {
+  flex: 0 0 44px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--assistant-line);
+}
+.liveControls .assistantMic[aria-pressed='true'] {
+  color: #161616;
+  background: #f9c62b;
+  border-color: #f9c62b;
+}
+.assistantVoiceOptions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.assistantVoiceOptions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  font-size: .8rem;
+  color: inherit;
+  cursor: pointer;
+}
+.assistantVoiceOptions button:disabled { opacity: .5; cursor: default; }

@@ -1,13 +1,30 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Mic, Square } from 'lucide-react';
+import { Mic, Square, Volume2 } from 'lucide-react';
 import Link from 'next/link';
 import type { FunctionCall, LiveServerMessage } from '@google/genai';
 import { assistantActions, type AssistantEvent, type AssistantToolResult } from '@/services/marketplaceAssistant';
 import styles from './HomeImprovementAssistant.module.css';
 
 type Caption = { role: 'You' | 'Assistant'; text: string };
+
+type VoiceRecognition = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: { results: SpeechRecognitionResultList }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+
+type SpeechWindow = {
+  SpeechRecognition?: new () => VoiceRecognition;
+  webkitSpeechRecognition?: new () => VoiceRecognition;
+};
 type Call = {
   controller: AbortController;
   context: AudioContext;
@@ -106,6 +123,108 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
   const [answer, setAnswer] = useState('');
   const [sending, setSending] = useState(false);
   const pendingChat = useRef<AbortController | null>(null);
+  const recognition = useRef<VoiceRecognition | null>(null);
+  const speech = useRef<SpeechSynthesisUtterance | null>(null);
+  const [listening, setListening] = useState<'off' | 'listening' | 'finishing'>('off');
+  const [speaking, setSpeaking] = useState(false);
+  const [spokenReply, setSpokenReply] = useState('');
+
+  function stopSpeaking() {
+    if (!speech.current) return;
+    speech.current = null;
+    window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }
+
+  function speak(text: string) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    stopSpeaking();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const voice = voices.find(item => item.lang.toLowerCase() === 'en-za')
+      || voices.find(item => item.default && /^en[-_]/i.test(item.lang))
+      || voices.find(item => /^en[-_]/i.test(item.lang));
+    if (voice) utterance.voice = voice;
+    utterance.lang = voice?.lang || 'en-ZA';
+    const finish = () => {
+      if (speech.current !== utterance) return;
+      speech.current = null;
+      setSpeaking(false);
+    };
+    utterance.onend = finish;
+    utterance.onerror = finish;
+    speech.current = utterance;
+    setSpeaking(true);
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      finish();
+    }
+  }
+
+  function toggleMic() {
+    if (pendingChat.current || current.current || listening === 'finishing') return;
+    const active = recognition.current;
+    if (active) {
+      setListening('finishing');
+      setStatus('Finishing your message…');
+      active.stop();
+      return;
+    }
+
+    const browser: SpeechWindow = window as unknown as SpeechWindow;
+    const Recognition = browser.SpeechRecognition || browser.webkitSpeechRecognition;
+    if (!Recognition) {
+      setStatus('Voice input is unavailable in this browser. You can still type your message here.');
+      return;
+    }
+
+    stopSpeaking();
+    const microphone = new Recognition();
+    microphone.lang = 'en-ZA';
+    microphone.continuous = false;
+    microphone.interimResults = false;
+    recognition.current = microphone;
+    let transcript = '';
+    let failed = false;
+
+    microphone.onresult = event => {
+      transcript = Array.from(event.results)
+        .filter(result => result.isFinal)
+        .map(result => result[0]?.transcript || '').join(' ').trim();
+    };
+    microphone.onerror = ({ error }) => {
+      if (recognition.current !== microphone) return;
+      failed = true;
+      setListening('finishing');
+      setStatus(error === 'not-allowed' || error === 'service-not-allowed'
+        ? 'Allow microphone access to speak, or type your message here.'
+        : error === 'no-speech'
+          ? 'I didn’t catch that. Tap the microphone and try again.'
+          : 'The microphone couldn’t finish. Try again or type your message.');
+    };
+    microphone.onend = () => {
+      if (recognition.current !== microphone) return;
+      recognition.current = null;
+      setListening('off');
+      if (failed) return;
+      if (!transcript) {
+        setStatus('I didn’t catch that. Tap the microphone and try again.');
+        return;
+      }
+      void sendMessage([draft.trim(), transcript].filter(Boolean).join(' ').slice(0, 1400), true);
+    };
+
+    setListening('listening');
+    setStatus('Listening…');
+    try {
+      microphone.start();
+    } catch {
+      recognition.current = null;
+      setListening('off');
+      setStatus('The microphone couldn’t start. Try again or type your message.');
+    }
+  }
 
   function showTools(result: AssistantToolResult) {
     if (!result.actions?.length) return;
@@ -118,6 +237,13 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
 
   useEffect(() => () => {
     pendingChat.current?.abort();
+    const microphone = recognition.current;
+    recognition.current = null;
+    microphone?.abort();
+    if (speech.current) {
+      speech.current = null;
+      window.speechSynthesis.cancel();
+    }
     if (current.current) dispose(current.current);
     current.current = null;
   }, []);
@@ -146,7 +272,8 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
   }
 
   async function start() {
-    if (current.current || pendingChat.current) return;
+    if (current.current || pendingChat.current || recognition.current) return;
+    stopSpeaking();
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.AudioWorkletNode) {
       setStatus('Your browser cannot start live audio. Use the guided assistant below.');
       return;
@@ -283,11 +410,16 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
     }
   }
 
-  async function sendText(event: FormEvent) {
+  function sendText(event: FormEvent) {
     event.preventDefault();
+    void sendMessage(draft.trim());
+  }
+
+  async function sendMessage(text: string, readAloud = false) {
     const call = current.current;
-    const text = draft.trim();
-    if (!text || pendingChat.current || (call && !call.ready)) return;
+    if (!text || pendingChat.current || recognition.current || (call && !call.ready)) return;
+    stopSpeaking();
+    setSpokenReply('');
     setDraft('');
     setTools(null);
 
@@ -333,6 +465,11 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
         }
       }
       if (!fullReply.trim() && !controller.signal.aborted) throw new Error('Empty reply.');
+      if (readAloud && !controller.signal.aborted && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        const reply = fullReply.trim();
+        setSpokenReply(reply);
+        speak(reply);
+      }
     } catch {
       if (!controller.signal.aborted) {
         setStatus('The assistant paused. Send your message again or use the guided tools below.');
@@ -376,13 +513,27 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
       )}
       <form className={styles.liveControls} onSubmit={sendText}>
         <input aria-label="Message the assistant" placeholder="What can I help with?" value={draft} maxLength={1400}
-          onChange={event => setDraft(event.target.value)} />
-        <button type="submit" disabled={!draft.trim() || sending || phase === 'starting'}>Send</button>
-        {allowVoice && <button type="button" disabled={sending} onClick={phase === 'idle' ? start : () => stop('Microphone off')}>
-          {phase === 'idle' ? <Mic size={17} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />}
-          {phase === 'idle' ? 'Talk live' : phase === 'starting' ? 'Cancel' : 'End voice'}
+          readOnly={listening !== 'off'} onChange={event => setDraft(event.target.value)} />
+        <button type="submit" disabled={!draft.trim() || sending || phase === 'starting' || listening !== 'off'}>Send</button>
+        {phase === 'idle' && <button type="button" className={styles.assistantMic} onClick={toggleMic}
+          disabled={sending || listening === 'finishing'}
+          aria-label={listening === 'off' ? 'Speak a message' : 'Finish speaking'}
+          aria-pressed={listening !== 'off'}
+          title={listening === 'off' ? 'Speak a message' : 'Finish speaking'}>
+          {listening === 'off' ? <Mic size={19} aria-hidden="true" /> : <Square size={17} aria-hidden="true" />}
         </button>}
       </form>
+      {(spokenReply || allowVoice) && <div className={styles.assistantVoiceOptions}>
+        {spokenReply && phase === 'idle' && <button type="button" disabled={listening !== 'off' || sending}
+          onClick={speaking ? stopSpeaking : () => speak(spokenReply)}>
+          {speaking ? <Square size={15} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+          {speaking ? 'Stop audio' : 'Read reply aloud'}
+        </button>}
+        {allowVoice && <button type="button" disabled={sending || listening !== 'off'}
+          onClick={phase === 'idle' ? start : () => stop('Microphone off')}>
+          {phase === 'idle' ? 'Talk live' : phase === 'starting' ? 'Cancel connection' : 'End live voice'}
+        </button>}
+      </div>}
     </section>
   );
 }
