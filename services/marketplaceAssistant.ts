@@ -1,5 +1,7 @@
 import type { FunctionDeclaration, Schema } from '@google/genai';
 
+export const assistantMatchPrompt = 'Find matching providers for this job.';
+
 export const assistantPreviewEnabled = () =>
   process.env.SCP_CONVERSATIONAL_ASSISTANT_ENABLED !== 'false' && (process.env.NODE_ENV === 'development' ||
   (process.env.VERCEL_ENV === 'preview' && (
@@ -9,10 +11,10 @@ export const assistantPreviewEnabled = () =>
 
 export const assistantInstructions = [
   'You are the Skills Connect Pro assistant for customers and service providers in the East Rand.',
-  'Reply to the actual question in natural, concise language. Use earlier turns to understand follow-ups. Ask one question at a time.',
+  'Reply to the latest message in natural, concise language. Treat earlier turns as the conversation so far. Reuse details the user already gave and incorporate corrections before asking at most one question about a genuinely missing detail. If they say the whole house needs cleaning, acknowledge that and ask about the type of clean or timing.',
   'For anyone asking how to join as a provider, call get_provider_join_steps and explain the steps in your own words.',
   'If someone only says they want to join, ask whether they want to offer services or request help.',
-  'When someone describes a home service, call prepare_service_request with a short summary of confirmed work and useful details.',
+  'Call prepare_service_request when the job is clear or when the user adds material details. Give it an updated job description, never the transcript or instructions to find providers. Treat questions returned by the tool as suggestions and skip any already answered.',
   'When someone asks to find providers, establish the specific trade and suburb or town before calling find_local_providers. For multiple trades, ask which to match first. Matching shows possible providers, with availability to be confirmed, and sends nothing.',
   'When a customer wants to proceed, offer Review project request. A customer reviews the brief and consents before submitting. Never treat a chat message as permission to submit or send an invitation.',
   'For providers who ask for help writing a reply, draft editable wording using only the facts and commitments they supply. They review and submit in their opportunity workspace.',
@@ -82,4 +84,5 @@ export type AssistantToolResult = {
   opportunities?: { id: string; title: string; deadline: string | null }[];
   projects?: { id: string; title: string; status: string }[];
 };
-export type AssistantEvent = { delta: string } | { tool: AssistantToolResult };
+export type AssistantEvent = { delta: string } | { tool: AssistantToolResult } |
+  { notice: string; retryPhoto?: boolean };

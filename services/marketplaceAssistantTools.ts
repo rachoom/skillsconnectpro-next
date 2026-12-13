@@ -2,7 +2,7 @@ import { POST as estimateProject } from '@/app/api/estimate/route';
 import { buildBaselineQuestions, describeIntakeTitle, detectIntakeCategory, isLikelyStreetAddress } from '@/services/marketplace/intakePolicy.js';
 import { previewLocalProviderMatches } from '@/services/marketplace/providerCandidates';
 import { parseProjectEstimate } from '@/services/projectEstimate';
-import type { AssistantAction, AssistantToolResult, AssistantTurn } from '@/services/marketplaceAssistant';
+import { assistantMatchPrompt, type AssistantAction, type AssistantToolResult, type AssistantTurn } from '@/services/marketplaceAssistant';
 
 type Result = AssistantToolResult & Record<string, unknown>;
 
@@ -11,7 +11,10 @@ function prepare(description: string): Result {
   return {
     title: describeIntakeTitle(description, category),
     category,
-    questions: buildBaselineQuestions(category, description).slice(0, 3).map(({ question }) => question),
+    questions: buildBaselineQuestions(category, description)
+      .filter(({ id }) => !(id === 'cleaning-property' && cleaningScope.test(description)) &&
+        !(id === 'cleaning-condition' && cleaningType.test(description)))
+      .slice(0, 3).map(({ question }) => question),
     actions: ['estimate', 'photo', 'match', 'request'],
     brief: { description },
   };
@@ -95,10 +98,15 @@ const providerWords = /\b(provider|artisan|tradesperson|contractor|offer (?:my )
 const jobWords = /\b(paint\w*|til(?:e\w*|ing)|grout|fix|repair|install|clean\w*|plumb\w*|electric\w*|leak|build\w*|renovat\w*|replac\w*|fit\w*)\b/i;
 const roomSize = /\b(?:\d+(?:\.\d+)?\s*(?:m²|sqm|square metres?|[x×]|by\s+\d))/i;
 const costWords = /\b(cost|estimate|how much|price|budget|quote|materials)\b/i;
+const cleaningScope = /\b(?:house|home|flat|apartment|office|shop|carpets?|upholstery|rooms?)\b/i;
+const cleaningType = /\b(?:routine|regular|standard|deep|move[ -](?:in|out)|after (?:building|construction))\b/i;
+const tidyBrief = (text: string) => text.replace(/\bi (?:already )?told you(?: that)?[.!?]*\s*$/i, '').trim();
 
 export function guidedMarketplaceReply(turns: AssistantTurn[]): { text: string; tool?: Result } {
   const current = turns.at(-1)?.text || '';
-  const earlier = turns.filter(turn => turn.role === 'You').slice(0, -1).map(turn => turn.text).join(' ');
+  const previous = turns.filter(turn => turn.role === 'You').slice(0, -1)
+    .map(turn => turn.text).filter(text => text !== assistantMatchPrompt);
+  const earlier = previous.join(' ');
   if ((joinWords.test(current) && providerWords.test(current)) ||
       (providerWords.test(current) && joinWords.test(earlier) && !jobWords.test(current)) ||
       (providerWords.test(earlier) && joinWords.test(earlier) && /\b(flyer|card|handwritten|approval|review|apply)\b/i.test(current))) {
@@ -108,14 +116,22 @@ export function guidedMarketplaceReply(turns: AssistantTurn[]): { text: string; 
     };
   }
   if (joinWords.test(current)) return { text: 'Would you like to join as a service provider, or are you looking for someone to help with a job?' };
+  const previousJob = previous.findLast(text => jobWords.test(text));
+  if (current === assistantMatchPrompt) {
+    return {
+      text: 'I can’t check matching providers in guided mode. You can review your draft or open the provider directory.',
+      tool: previousJob ? { ...prepare(tidyBrief(previousJob)), actions: ['browse', 'request'] } : { actions: ['browse', 'request'] },
+    };
+  }
   if (/\b(browse|find|looking for)\b/i.test(current) && providerWords.test(current) && !jobWords.test(current)) {
     return { text: 'You can browse local providers now. What kind of service and which suburb should I help you with?', tool: { actions: ['browse', 'request'] } };
   }
   if (jobWords.test(current) || jobWords.test(earlier)) {
-    const lastJob = [...turns].reverse().find(turn => turn.role === 'You' && jobWords.test(turn.text))?.text || '';
-    const description = lastJob === current ? current : `${lastJob} ${current}`.slice(0, 2_000);
+    const description = tidyBrief(jobWords.test(current) ? current : `${previousJob || ''} ${current}`).slice(0, 2_000);
     const tool = prepare(description);
-    const detail = roomSize.test([earlier, current].join(' '));
+    const known = `${earlier} ${current}`;
+    const asked = turns.filter(turn => turn.role === 'Assistant').map(turn => turn.text.toLowerCase()).join(' ');
+    const detail = roomSize.test(known);
     if (costWords.test(current)) {
       return {
         text: detail ? 'Open the project calculator to get a preliminary estimate with your measurements.'
@@ -123,13 +139,25 @@ export function guidedMarketplaceReply(turns: AssistantTurn[]): { text: string; 
         tool,
       };
     }
-    const knownSurface = /\b(?:floor|walls?|ceiling)\b/i.test([earlier, current].join(' '));
-    const question = detail ? 'Are there any old tiles or damaged surfaces that need to come off first?'
-      : knownSurface ? 'What are the approximate dimensions of the area?'
-      : tool.category === 'Tiling' ? 'Is it the floor or the walls you want tiled?'
-      : tool.category === 'Painting' ? 'Do you want the walls painted, the ceiling, or both?'
-      : String((tool.questions as string[])[0] || 'Which suburb is the job in?');
-    return { text: `I can help you get that job ready for a local provider. ${question}`, tool };
+    const knownSurface = /\b(?:floor|walls?|ceiling)\b/i.test(known);
+    const questions = tool.category === 'Cleaning'
+      ? [
+        !cleaningScope.test(known) && 'What needs cleaning?',
+        !cleaningType.test(known) && 'Do you need a regular clean or a deep clean?',
+      ]
+      : tool.category === 'Tiling' || tool.category === 'Painting'
+        ? [
+          !knownSurface && (tool.category === 'Tiling' ? 'Is it the floor or the walls you want tiled?' : 'Do you want the walls painted, the ceiling, or both?'),
+          !detail && 'What are the approximate dimensions of the area?',
+          ...(tool.questions as string[]).slice(1),
+        ]
+        : tool.questions as string[];
+    const question = [...questions, 'Which suburb is the job in?', 'When would you like the work done?']
+      .find(value => value && !asked.includes(value.toLowerCase()));
+    const opening = tool.category === 'Cleaning' && /\b(?:whole|entire|full)\s+(?:house|home|flat|apartment)\b/i.test(known)
+      ? 'Got it, you need the whole place cleaned.'
+      : 'I can help you get that job ready for a local provider.';
+    return { text: question ? `${opening} ${question}` : 'You can review the draft and add any details before you submit.', tool };
   }
   if (costWords.test(current)) return { text: 'What work would you like an estimate for? You can also open the project calculator and enter the details there.', tool: { actions: ['estimate'] } };
   if (/\b(?:bedroom|room|bathroom)\b/i.test(current)) return { text: 'What would you like done in that room? For example, tiling, painting, or a repair.' };

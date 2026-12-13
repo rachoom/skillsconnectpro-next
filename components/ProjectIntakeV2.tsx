@@ -544,6 +544,9 @@ export const ProjectIntakeV2: React.FC = () => {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.project?.id || !payload.accessToken) {
+        if (payload.code === 'REQUEST_GUARD_UNAVAILABLE') {
+          throw new Error('Your request wasn’t submitted. Your details are still on this page. Try again when the project service is back online.');
+        }
         throw new Error(payload.error || 'We could not create the project.');
       }
 

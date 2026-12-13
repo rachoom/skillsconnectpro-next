@@ -59,6 +59,6 @@ export async function enforcePublicRequestLimit(request: Request, bucket: string
     // Keep the browser response generic, but retain a safe diagnostic in
     // server logs so an outage can be resolved without weakening the guard.
     console.error('Public request limiter is unavailable:', error instanceof Error ? error.message : error);
-    return NextResponse.json({ error: 'Service temporarily unavailable. Please try again.' }, { status: 503 });
+    return NextResponse.json({ error: 'Service temporarily unavailable. Please try again.', code: 'REQUEST_GUARD_UNAVAILABLE' }, { status: 503 });
   }
 }

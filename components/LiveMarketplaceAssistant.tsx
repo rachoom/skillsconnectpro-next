@@ -6,7 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { FunctionCall, LiveServerMessage } from '@google/genai';
-import { assistantActions, type AssistantEvent, type AssistantToolResult } from '@/services/marketplaceAssistant';
+import { assistantActions, assistantMatchPrompt, type AssistantEvent, type AssistantToolResult } from '@/services/marketplaceAssistant';
 import { assistantPhotoPrefix, prepareAssistantPhoto } from '@/services/assistantPhoto';
 import { saveAssistantProjectDraft } from '@/services/assistantProjectDraft';
 import styles from './HomeImprovementAssistant.module.css';
@@ -515,7 +515,10 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
           if (!line) continue;
           const update = JSON.parse(line) as AssistantEvent;
           if ('tool' in update) showTools(update.tool);
-          else {
+          else if ('notice' in update) {
+            setStatus(update.notice);
+            if (update.retryPhoto && attachedPhoto) setPhoto(attachedPhoto);
+          } else {
             fullReply += update.delta;
             setAnswer(fullReply);
           }
@@ -605,7 +608,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
               }}>{assistantActions.request.label}</button>
             ) : action === 'match' && phase === 'idle' ? (
               <button key={action} type="button" disabled={sending || preparingPhoto || listening !== 'off' || Boolean(photo)}
-                onClick={() => void sendMessage('Find matching providers for this job.')}>{assistantActions.match.label}</button>
+                onClick={() => void sendMessage(assistantMatchPrompt)}>{assistantActions.match.label}</button>
             ) : assistantActions[action] && (
               <Link key={action} href={assistantActions[action].href}>{assistantActions[action].label}</Link>
             ))}

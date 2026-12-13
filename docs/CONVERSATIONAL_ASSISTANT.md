@@ -6,6 +6,8 @@ The app authenticates the user and reserves a portion of the platform AI allowan
 
 Typed and browser speech turns share the same conversation route. Continuous voice shares the preparation, estimate and shortlist tools. Set `SCP_CONVERSATIONAL_ASSISTANT_ENABLED=false` in the deployment environment and redeploy to switch the preview back to guided tools.
 
+Text and photo turns in the composer use Gemini 3.8 Flash. Live model calls require both a successful request-limit check and an AI budget reservation. If the staging database is paused or unreachable, the assistant identifies guided mode and the project form can still prepare a checklist using the written brief. Confirm staging is healthy before testing saving, actual matching or model-backed chat.
+
 Chat stays in the open page. On **Review project request**, the brief and optional suburb go into a temporary same-tab draft with a 30-minute expiry. Intake consumes the draft on entry. The customer can edit it and must confirm sharing before submitting. A submitted project uses the existing private dashboard and project retention. The temporary draft excludes the transcript, photo bytes and account details collected in the intake form.
 
 Sending a photo sends one compressed JPEG to Google's AI within the current request. Photo analysis uses a dedicated generation call and the existing budget guard. The app keeps no photo copy from chat and logs only operational failure stages and status codes. To include a photo on a project, the customer attaches it separately during intake. Confirm external AI processing and retention settings before any broad rollout.

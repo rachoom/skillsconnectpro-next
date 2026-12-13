@@ -189,7 +189,10 @@ function tokensFrom(response: unknown) {
 function estimatedCents(model: string, response: unknown, maximum: number) {
   const pricePerMillionUsd = model.includes('flash-lite')
     ? { input: 0.30, output: 2.50 }
-    : { input: 0.75, output: 3.75 };
+    : model === 'gemini-3.8-flash'
+      // Use the standard rate from January 2027 for conservative budget accounting.
+      ? { input: 1.50, output: 7.50 }
+      : { input: 0.75, output: 3.75 };
   const zarPerUsd = Number(process.env.AI_COST_ZAR_PER_USD || 20);
   const { input, output } = tokensFrom(response);
   const cents = Math.ceil(((input * pricePerMillionUsd.input + output * pricePerMillionUsd.output) / 1_000_000)

@@ -409,8 +409,6 @@ export async function POST(request: NextRequest) {
   let reservation: UsageReservation | null = null;
 
   try {
-    const blocked = await enforcePublicRequestLimit(request, 'assessment', 30);
-    if (blocked) return blocked;
     const contentLength = Number(request.headers.get('content-length') ?? 0);
     if (contentLength > 4_000_000) {
       return NextResponse.json({ error: 'The intake payload is too large.' }, { status: 413 });
@@ -426,6 +424,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'Please describe the job in a little more detail.' },
         { status: 400 },
+      );
+    }
+
+    const blocked = await enforcePublicRequestLimit(request, 'assessment', 30);
+    if (blocked) {
+      if (blocked.status !== 503) return blocked;
+      // Only prepare a local checklist here. Model calls and project writes still need the database guard.
+      const checklist = fallbackAssessment(description, answers);
+      return intakeResponse(
+        { ...checklist, estimatedMin: null, estimatedMax: null, floorPlan: undefined },
+        true, description, answers, questionsAlreadyAsked,
+        'The project service cannot connect right now. You can prepare the brief from your written details. Saving and matching require the service to come back online.',
       );
     }
 
