@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -29,6 +29,7 @@ import {
 import styles from './PremiumLanding.module.css';
 import { AppIntro } from './AppIntro';
 import { ThemeModeToggle } from './ThemeModeToggle';
+import { assistantName } from '@/services/marketplaceAssistant';
 
 const services = [
   { label: 'Mechanics', icon: Car, detail: 'Vehicle service & repairs', image: '/artisans/Cards/Mechanic.png' },
@@ -91,7 +92,7 @@ const mzansiPhrases = [
   { language: 'Afrikaans', phrase: 'Ons verbind jou.' },
 ];
 
-export function PremiumLanding() {
+export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [languageIndex, setLanguageIndex] = useState(0);
   const [introOpen, setIntroOpen] = useState(false);
@@ -160,7 +161,7 @@ export function PremiumLanding() {
             <a href="#services">Services</a>
             <a href="#how-it-works">How it works</a>
             <Link href="/my-projects">My Projects</Link>
-            <Link href="/assistant">AI Project Assistant</Link>
+            <Link href="/assistant">{assistantName}</Link>
             <Link href="/browse-providers">Find a provider</Link>
             <Link href="/plans?audience=providers">Provider plans</Link>
           </div>
@@ -189,7 +190,7 @@ export function PremiumLanding() {
             <a href="#how-it-works" onClick={closeMenu}>How it works</a>
             <Link href="/my-projects" onClick={closeMenu}>My Projects</Link>
             <Link href="/browse-providers" onClick={closeMenu}>Find a provider</Link>
-            <Link href="/assistant" onClick={closeMenu}>AI Project Assistant</Link>
+            <Link href="/assistant" onClick={closeMenu}>{assistantName}</Link>
             <Link href="/estimator" onClick={closeMenu}>Project estimator</Link>
             {homeContext?.providerAccess
               ? <Link href="/artisan-business" onClick={closeMenu}>Provider workspace</Link>
@@ -212,7 +213,7 @@ export function PremiumLanding() {
         </div>
         <div className={styles.scrim} aria-hidden="true" />
         <div className={styles.spotlightInner}>
-          <div className={styles.pitch}>
+          <div className={heroAssistant ? `${styles.pitch} ${styles.pitchWithAssistant}` : styles.pitch}>
             <span className={styles.location}><MapPin size={14} aria-hidden="true" /> STARTING IN EKURHULENI. BUILT FOR MZANSI.</span>
             <div className={styles.languageCarousel} aria-hidden="true">
               <span className={styles.languageLabel}>{activePhrase.language}</span>
@@ -225,11 +226,23 @@ export function PremiumLanding() {
             </div>
             <h1 id="home-heading">The right skills.<br /><span>For the job at hand.</span></h1>
             <p><span className={styles.serviceExamples}>Car trouble. A leaking tap. A home that needs care. </span>Connect with local service providers through one simple request.</p>
-            <Link href="/assistant" className={styles.mobileAssistantCta}>
+            {!heroAssistant && <Link href="/assistant" className={styles.mobileAssistantCta}>
               <span className={styles.mobileAssistantIcon}><Sparkles size={20} aria-hidden="true" /></span>
-              <span><strong>Try the AI Project Assistant</strong><small>Plan · clarify · estimate</small></span>
-            </Link>
-            <div id="start-request" className={styles.requestHub}>
+              <span><strong>{assistantName}</strong><small>Plan · clarify · estimate</small></span>
+            </Link>}
+            {heroAssistant ? (
+              <div id="start-request" className={`${styles.requestHub} ${styles.heroAssistantHub}`}>
+                <div className={styles.heroAssistantHeading}>
+                  <span className={styles.heroAssistantIcon}><Sparkles size={20} aria-hidden="true" /></span>
+                  <div>
+                    <span>Conversational AI</span>
+                    <h2>{assistantName}</h2>
+                  </div>
+                </div>
+                {heroAssistant}
+                <Link href="/get-help" className={styles.guidedRequestLink}>Use the guided form <ArrowRight size={14} aria-hidden="true" /></Link>
+              </div>
+            ) : <div id="start-request" className={styles.requestHub}>
               <span className={styles.requestLabel}>WHAT DO YOU NEED DONE?</span>
               <Link href="/get-help" className={styles.commandBar}>
                 <span className={styles.commandIcon}><Wrench size={22} aria-hidden="true" /></span>
@@ -240,7 +253,7 @@ export function PremiumLanding() {
                 <span className={styles.hintMethod}><span className={styles.hintIcon}><Mic size={15} /></span>Voice</span>
                 <span className={styles.hintNote}>Start in your own words</span>
               </div>
-            </div>
+            </div>}
             <Link href="/browse-providers" className={styles.secondary}><span><span className={styles.browseIntro}>Prefer to explore? </span>Browse providers</span> <ArrowRight size={16} aria-hidden="true" /></Link>
             <div className={styles.heroProof} aria-label="Marketplace benefits">
               <span><span className={styles.proofIcon}><ShieldCheck size={15} aria-hidden="true" /></span> Private until you choose</span>
@@ -305,13 +318,13 @@ export function PremiumLanding() {
         </section>
       )}
 
-      <section className={styles.assistantBand} aria-labelledby="assistant-heading">
+      {!heroAssistant && <section className={styles.assistantBand} aria-labelledby="assistant-heading">
         <div className={styles.assistantBandInner}>
           <span className={styles.aiMark}><Sparkles size={24} aria-hidden="true" /></span>
-          <div><span className={styles.kicker}>A LITTLE CLARITY BEFORE YOU START</span><h2 id="assistant-heading">Big idea? Start with a smarter plan.</h2><p>Explore your home project with the AI Project Assistant.</p></div>
-          <Link href="/assistant" className={styles.outlineButton}>Try the AI Project Assistant <ArrowRight size={18} aria-hidden="true" /></Link>
+          <div><span className={styles.kicker}>A LITTLE CLARITY BEFORE YOU START</span><h2 id="assistant-heading">Big idea? Start with a smarter plan.</h2><p>Explore your home project with the {assistantName}.</p></div>
+          <Link href="/assistant" className={styles.outlineButton}>Try the assistant <ArrowRight size={18} aria-hidden="true" /></Link>
         </div>
-      </section>
+      </section>}
 
       <section className={styles.mzansiStatement} aria-labelledby="mzansi-heading">
         <div className={styles.mzansiCopy}>
@@ -380,10 +393,10 @@ export function PremiumLanding() {
           <span className={styles.kicker}><Sparkles size={15} /> SPECIALIST TOOL · HOME IMPROVEMENT</span>
           <h2>Plan the job before you price the job.</h2>
           <p>
-            Use the AI Project Assistant to clarify the work, analyse a project photo and explore a
+            Use the {assistantName} to clarify the work, analyse a project photo and explore a
             preliminary estimate—then move into the provider marketplace when you are ready.
           </p>
-          <Link href="/assistant" className={styles.primary}>Explore the AI Project Assistant <ArrowRight size={18} /></Link>
+          <Link href="/assistant" className={styles.primary}>Open the assistant <ArrowRight size={18} /></Link>
           <small>Planning guidance and estimates are preliminary. Final prices are agreed directly with your provider.</small>
         </div>
       </section>
@@ -453,7 +466,7 @@ export function PremiumLanding() {
 
       <footer className={styles.footer}>
         <Link href="/" className={styles.brand} aria-label="Skills Connect Pro home"><Image src="/logo-new.svg" alt="Skills Connect Pro" width={220} height={58} /></Link>
-        <div><Link href="/get-help">Request a service</Link><Link href="/browse-providers">Find a provider</Link><Link href="/assistant">AI Project Assistant</Link><Link href="/plans?audience=providers">Provider plans</Link><Link href="/terms">Terms</Link><Link href="/privacy-policy">Privacy</Link></div>
+        <div><Link href="/get-help">Request a service</Link><Link href="/browse-providers">Find a provider</Link><Link href="/assistant">{assistantName}</Link><Link href="/plans?audience=providers">Provider plans</Link><Link href="/terms">Terms</Link><Link href="/privacy-policy">Privacy</Link></div>
         <p>Starting in Ekurhuleni. Built to grow across Mzansi. Customers contract directly with independent providers.</p>
       </footer>
     </main>

@@ -55,7 +55,7 @@ function cleanText(value: unknown, maximum = 4_000) {
   return typeof value === 'string' ? value.trim().slice(0, maximum) : '';
 }
 
-function mechanicsAssessment(body: Record<string, unknown>) {
+function mechanicsAssessment(body: Record<string, unknown>, serviceOffline = false) {
   const description = cleanText(body.description);
   const answers = Array.isArray(body.answers) ? body.answers as IntakeAnswer[] : [];
   const asked = Number.isFinite(Number(body.questionsAsked))
@@ -123,14 +123,15 @@ function mechanicsAssessment(body: Record<string, unknown>) {
       confidence: answers.length >= 3 ? 0.7 : 0.55,
       professionalInspectionRequired: true,
       safetyNotes,
-      estimatedMin: 650,
-      estimatedMax: 15_000,
+      estimatedMin: serviceOffline ? null : 650,
+      estimatedMax: serviceOffline ? null : 15_000,
       materials: [],
       clarifyingQuestions,
       estimateType: answers.length ? 'refined' : 'standardized',
       model: 'mechanics-policy-v1',
     },
-    usedFallback: false,
+    usedFallback: serviceOffline,
+    ...(serviceOffline && { fallbackNotice: 'The project service cannot connect right now. You can prepare the brief from your written details. Saving requires the service to come back online.' }),
     questionProgress: {
       asked: nextAsked,
       answered: answers.length,
@@ -158,14 +159,15 @@ export async function POST(request: NextRequest) {
   if (isMechanicsRequest(combined)) {
     if (description.length < 10) return NextResponse.json({ error: 'Please describe the job in a little more detail.' }, { status: 400 });
     const blocked = await enforcePublicRequestLimit(request, 'assessment', 30);
-    if (blocked) return blocked;
+    if (blocked && blocked.status !== 503) return blocked;
+    if (blocked) return mechanicsAssessment(body, true);
     return mechanicsAssessment(body);
   }
 
   const response = await assessV2(request);
   if (!response.ok) return response;
 
-  const payload = await response.json().catch(() => null) as Record<string, any> | null;
+  const payload = await response.json().catch(() => null) as { assessment?: Record<string, unknown> } | null;
   if (!payload?.assessment) return NextResponse.json(payload ?? {}, { status: response.status });
 
   const currentCategory = String(payload.assessment.category || '');

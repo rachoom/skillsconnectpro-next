@@ -410,6 +410,43 @@ export async function getProviderCandidates(projectId: string, preferredProvider
     };
   }
 
+  const candidates = await rankCandidates(project, { projectId, preferredProviderId });
+  return {
+    project,
+    candidates,
+    routingClosed: false,
+    routingReason: null,
+    selectedProviderId: null,
+  };
+}
+
+export async function previewLocalProviderMatches(description: string, category: string, suburb: string) {
+  const candidates = await rankCandidates({
+    id: '', title: '', customer_description: description, ai_summary: null, likely_issue: null,
+    category, urgency: 'planned', status: 'draft', location_text: suburb, suburb, city: null,
+  }, { localPreview: true });
+  if (candidates.length === 0) return [];
+
+  const { supabase: publicDirectory } = await import('../supabase');
+  const { data, error } = await publicDirectory.from('artisans').select('id, name, first_name, last_name, category, verified')
+    .eq('status', 'active').in('id', candidates.map(candidate => candidate.providerId));
+  if (error) throw new Error('Unable to check public provider profiles.');
+  const publicProfiles = new Map(data?.map(profile => [profile.id, profile]));
+  return candidates.flatMap(({ providerId }) => {
+    const profile = publicProfiles.get(providerId);
+    if (!profile) return [];
+    const name = profile.name?.trim() || [profile.first_name, profile.last_name].filter(Boolean).join(' ') || 'Service provider';
+    return [{ providerId, name, category: profile.category || category, verified: profile.verified === true }];
+  }).slice(0, 4);
+}
+
+async function rankCandidates(
+  project: ProjectCandidateRow,
+  { projectId, preferredProviderId, localPreview = false }: {
+    projectId?: string; preferredProviderId?: number | null; localPreview?: boolean;
+  },
+) {
+  const supabase = getSupabaseAdmin();
   const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
 
   const [artisanResult, availabilityResult, invitationResult] = await Promise.all([
@@ -459,8 +496,8 @@ export async function getProviderCandidates(projectId: string, preferredProvider
     if (fallbackCategory) projectSignals.add(fallbackCategory);
   }
 
-  const candidates = artisans
-    .map((artisan): (ProviderCandidate & { eligible: boolean }) => {
+  return artisans
+    .flatMap((artisan): ProviderCandidate[] => {
       const providerHistory = historyByProvider.get(artisan.id) ?? [];
       const alreadyInvited = providerHistory.some((item) => item.project_id === projectId);
       const providerAvailability = availabilityByProvider.get(artisan.id);
@@ -472,11 +509,13 @@ export async function getProviderCandidates(projectId: string, preferredProvider
         recentHistory: providerHistory.filter((item) => item.project_id !== projectId),
         alreadyInvited,
       });
+      if (!eligible || (localPreview && (!reasons.includes('Exact trade match') ||
+        !(reasons.includes('Local provider location match') || reasons.includes('Declared service-area match'))))) return [];
 
       const firstName = artisan.first_name?.trim() || 'Provider';
       const lastName = artisan.last_name?.trim() || '';
 
-      return {
+      return [{
         providerId: artisan.id,
         firstName,
         lastName,
@@ -493,20 +532,9 @@ export async function getProviderCandidates(projectId: string, preferredProvider
         score,
         scoreReasons: reasons,
         alreadyInvited,
-        eligible,
-      };
+      }];
     })
-    .filter((candidate) => candidate.eligible)
     .sort((left, right) => Number(right.providerId === preferredProviderId) - Number(left.providerId === preferredProviderId)
       || right.score - left.score || left.displayName.localeCompare(right.displayName))
-    .slice(0, 20)
-    .map(({ eligible: _eligible, ...candidate }) => candidate);
-
-  return {
-    project,
-    candidates,
-    routingClosed: false,
-    routingReason: null,
-    selectedProviderId: null,
-  };
+    .slice(0, 20);
 }
