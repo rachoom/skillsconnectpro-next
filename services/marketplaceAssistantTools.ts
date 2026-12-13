@@ -1,14 +1,10 @@
 import { POST as estimateProject } from '@/app/api/estimate/route';
-import { buildBaselineQuestions, describeIntakeTitle, detectIntakeCategory } from '@/services/marketplace/intakePolicy.js';
+import { buildBaselineQuestions, describeIntakeTitle, detectIntakeCategory, isLikelyStreetAddress } from '@/services/marketplace/intakePolicy.js';
+import { previewLocalProviderMatches } from '@/services/marketplace/providerCandidates';
 import { parseProjectEstimate } from '@/services/projectEstimate';
-import type { AssistantAction, AssistantEstimate, AssistantTurn } from '@/services/marketplaceAssistant';
+import type { AssistantAction, AssistantToolResult, AssistantTurn } from '@/services/marketplaceAssistant';
 
-type Result = {
-  actions?: AssistantAction[];
-  title?: string;
-  estimate?: AssistantEstimate;
-  [key: string]: unknown;
-};
+type Result = AssistantToolResult & Record<string, unknown>;
 
 function prepare(description: string): Result {
   const category = detectIntakeCategory(description.replace(/\btiling\b/gi, 'tile work'));
@@ -16,7 +12,8 @@ function prepare(description: string): Result {
     title: describeIntakeTitle(description, category),
     category,
     questions: buildBaselineQuestions(category, description).slice(0, 3).map(({ question }) => question),
-    actions: ['estimate', 'photo', 'request'],
+    actions: ['estimate', 'photo', 'match', 'request'],
+    brief: { description },
   };
 }
 
@@ -34,7 +31,7 @@ function providerJoin(): Result {
 
 export async function runMarketplaceAssistantTool(request: Request, name: string, args: unknown) {
   if (name === 'get_provider_join_steps') return { result: providerJoin() };
-  if (name !== 'prepare_service_request' && name !== 'get_project_estimate') {
+  if (name !== 'prepare_service_request' && name !== 'get_project_estimate' && name !== 'find_local_providers') {
     return { result: { error: 'That tool is unavailable in the assistant.' } };
   }
   const description = (args as { description?: unknown } | null)?.description;
@@ -44,6 +41,22 @@ export async function runMarketplaceAssistantTool(request: Request, name: string
 
   const clean = description.trim();
   if (name === 'prepare_service_request') return { result: prepare(clean) };
+  if (name === 'find_local_providers') {
+    const suburb = (args as { suburb?: unknown } | null)?.suburb;
+    if (typeof suburb !== 'string' || suburb.trim().length < 3 || suburb.length > 80 ||
+      isLikelyStreetAddress(suburb) || !/^[\p{L}\p{M} .,'’\-]+$/u.test(suburb)) {
+      return { result: { error: 'Ask which suburb or town the work is in.' } };
+    }
+    const brief = { description: clean, suburb: suburb.trim() };
+    const actions: AssistantAction[] = ['request', 'browse'];
+    try {
+      const matches = await previewLocalProviderMatches(clean, detectIntakeCategory(clean), brief.suburb);
+      return { result: { title: 'Possible local providers', matches, brief, actions } };
+    } catch {
+      console.warn('[assistant] Provider shortlist lookup failed.');
+      return { result: { error: 'I couldn’t check the local shortlist right now.', actions, brief } };
+    }
+  }
 
   const headers = new Headers(request.headers);
   headers.delete('content-length');
@@ -72,6 +85,7 @@ export async function runMarketplaceAssistantTool(request: Request, name: string
       recommendedService: estimate.recommendedService,
       questions: estimate.clarifyingQuestions.map(item => item.question),
       actions: ['estimate', 'request'] as AssistantAction[],
+      brief: { description: clean },
     },
   };
 }

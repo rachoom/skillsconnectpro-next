@@ -29,6 +29,7 @@ import {
   phoneValidationMessage,
 } from '../services/marketplace/intakePolicy.js';
 import dynamic from 'next/dynamic';
+import { takeAssistantProjectDraft } from '@/services/assistantProjectDraft';
 import type { FloorPlan } from './FloorPlanPreview';
 
 const FloorPlanPreview = dynamic(() => import('./FloorPlanPreview').then((module) => module.FloorPlanPreview), {
@@ -270,43 +271,54 @@ export const ProjectIntakeV2: React.FC = () => {
 
   useEffect(() => {
     if (hydratedEstimatorRef.current) return;
-
     const params = new URLSearchParams(window.location.search);
     const requestedMode = params.get('mode')?.toLowerCase();
-    if (requestedMode !== 'connect' && requestedMode !== 'questionnaire') return;
-    hydratedEstimatorRef.current = true;
+    if (!['assistant', 'connect', 'questionnaire'].includes(requestedMode ?? '')) return;
 
-    let context: ImportedEstimateContext = {};
-    const requestedDescription = params.get('description')?.trim() || '';
-    try {
-      const stored = window.sessionStorage.getItem('scp-connect-context');
-      window.sessionStorage.removeItem('scp-connect-context');
-      const draft = stored ? JSON.parse(stored) as ImportedEstimateContext | null : null;
-      if (draft?.description === requestedDescription) context = draft;
-    } catch {
-      // The URL description remains a safe fallback when storage is unavailable.
-    }
+    const hydrate = window.setTimeout(() => {
+      hydratedEstimatorRef.current = true;
+      if (requestedMode === 'assistant') {
+        const draft = takeAssistantProjectDraft();
+        if (draft) {
+          setDescription(previous => previous || draft.description);
+          if (draft.suburb && !isLikelyStreetAddress(draft.suburb)) setCustomLocation(previous => previous || draft.suburb);
+        }
+        return;
+      }
 
-    setDescription(requestedDescription);
-    const importedImage = typeof context.image === 'string' ? context.image : '';
-    setImageData(importedImage);
-    setImagePreview(importedImage);
+      let context: ImportedEstimateContext = {};
+      const requestedDescription = params.get('description')?.trim() || '';
+      try {
+        const stored = window.sessionStorage.getItem('scp-connect-context');
+        window.sessionStorage.removeItem('scp-connect-context');
+        const draft = stored ? JSON.parse(stored) as ImportedEstimateContext | null : null;
+        if (draft?.description === requestedDescription) context = draft;
+      } catch {
+        // The URL description remains a fallback when storage is unavailable.
+      }
 
-    const imported = requestedMode === 'connect' && requestedDescription && importedEstimateAssessment(context, requestedDescription);
-    if (!imported) {
-      setFromEstimateWithoutPrice(true);
-      return;
-    }
+      setDescription(requestedDescription);
+      const importedImage = typeof context.image === 'string' ? context.image : '';
+      setImageData(importedImage);
+      setImagePreview(importedImage);
 
-    setConnectMode(true);
-    setAssessment(imported);
-    const importedAnswers = Array.isArray(context.estimate?.answers)
-      ? context.estimate.answers.filter((item) => typeof item?.question === 'string' && typeof item?.answer === 'string')
-      : [];
-    setAnswerHistory(mergeAnswerHistory([], importedAnswers));
-    setQuestionCount(importedAnswers.length);
-    setStep('confirm');
-    window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 80);
+      const imported = requestedMode === 'connect' && requestedDescription && importedEstimateAssessment(context, requestedDescription);
+      if (!imported) {
+        setFromEstimateWithoutPrice(true);
+        return;
+      }
+
+      setConnectMode(true);
+      setAssessment(imported);
+      const importedAnswers = Array.isArray(context.estimate?.answers)
+        ? context.estimate.answers.filter((item) => typeof item?.question === 'string' && typeof item?.answer === 'string')
+        : [];
+      setAnswerHistory(mergeAnswerHistory([], importedAnswers));
+      setQuestionCount(importedAnswers.length);
+      setStep('confirm');
+      window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 80);
+    }, 0);
+    return () => window.clearTimeout(hydrate);
   }, []);
 
   const resolvedLocation = customLocation.trim() || location;
@@ -843,7 +855,7 @@ export const ProjectIntakeV2: React.FC = () => {
 
             {confirmStage === 'review' && (
               <FormCard icon={<ShieldCheck size={21} />} title="Ready to send?" description="Review your request. Your project brief is shared with suitable providers; your contact details remain private until you choose one.">
-                <div data-intake-review className="rounded-2xl border border-[#c8c7bb] bg-white p-4 text-sm leading-6"><p className="font-black">{assessment.title}</p><p className="mt-1">{resolvedLocation}{preferredDate ? ` · ${preferredDate}` : ''}</p><p className="mt-1">{customerName} · {phone}</p>{email && <p className="mt-1">{email}</p>}</div>
+                <div data-intake-review className="rounded-2xl border border-[#c8c7bb] bg-white p-4 text-sm leading-6"><p className="font-black">{assessment.title}</p><p className="mt-1 whitespace-pre-wrap">{description.trim()}</p><p className="mt-1">{resolvedLocation}{preferredDate ? ` · ${preferredDate}` : ''}</p><p className="mt-1">{customerName} · {phone}</p>{email && <p className="mt-1">{email}</p>}</div>
                 <div id="intake-consent" tabIndex={-1} className="mt-5 outline-none"><label data-intake-consent className={`flex cursor-pointer items-start gap-3 rounded-2xl border-2 bg-[#e8eee2] p-4 ${fieldErrors.consent ? 'border-red-500' : 'border-[#c8c7bb]'}`}><input type="checkbox" checked={consent} onChange={(event) => { setConsent(event.target.checked); setFieldErrors((current) => ({ ...current, consent: '' })); }} className="mt-1 h-5 w-5 accent-[#667764]" /><span className="text-sm leading-6 text-[#526052]">I confirm this information is accurate and allow Skills Connect Pro to share the project brief—but not my contact details—with suitable providers.</span></label><FieldError message={fieldErrors.consent} /></div>
                 <StageNavigation previousLabel="Contact details" onPrevious={() => setConfirmStage('contact')} nextLabel={isWorking ? 'Creating your project…' : 'Submit project request'} onNext={() => void submitProject()} isWorking={isWorking} finalAction />
               </FormCard>

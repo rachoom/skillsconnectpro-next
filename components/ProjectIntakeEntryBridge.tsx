@@ -30,7 +30,7 @@ export const ProjectIntakeEntryBridge = () => {
     const applyEntryContext = () => {
       // The estimator handoff is hydrated by ProjectIntakeV2. Leave the
       // keyboard closed so mobile users can review the imported description.
-      if (mode === 'connect' || mode === 'questionnaire') return true;
+      if (mode === 'connect' || mode === 'questionnaire' || mode === 'assistant') return true;
       const description = document.getElementById('job-description');
       if (!(description instanceof HTMLTextAreaElement)) return false;
 

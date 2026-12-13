@@ -4,7 +4,11 @@ The conversational assistant is available at `/assistant` on the conversational 
 
 The app authenticates the user and reserves a portion of the platform AI allowance before issuing a single-use Gemini token. The token expires after two minutes. Issuing a token counts as one of three sessions in a rolling 24-hour window for the account or IP. The budget records a fixed R3 allowance per issued session. This accounting amount is separate from Google's actual bill. The browser streams audio directly over Gemini Live's WebSocket and displays a transcript for the current session. The microphone stops when the user ends the conversation or the connection closes.
 
-The same allowlist serves typed and voice turns. The conversation streams model replies and shows links from the app. Provider onboarding uses the existing application. Project intake uses the existing intake policy. On explicit price questions the assistant can use the current estimator, which retains its own limits. If the text model cannot run, a local guide can still handle common onboarding and project questions. Transcripts are kept in the open page. The photo control includes one compressed JPEG with the current turn and uses the existing AI budget guard with a separate photo limit. The app does not attach conversation photos to projects or send them to providers.
+Typed and browser speech turns share the same conversation route. Continuous voice shares the preparation, estimate and shortlist tools. Set `SCP_CONVERSATIONAL_ASSISTANT_ENABLED=false` in the deployment environment and redeploy to switch the preview back to guided tools.
+
+Chat stays in the open page. On **Review project request**, the brief and optional suburb go into a temporary same-tab draft with a 30-minute expiry. Intake consumes the draft on entry. The customer can edit it and must confirm sharing before submitting. A submitted project uses the existing private dashboard and project retention. The temporary draft excludes the transcript, photo bytes and account details collected in the intake form.
+
+Sending a photo sends one compressed JPEG to Google's AI within the current request. Photo analysis uses a dedicated generation call and the existing budget guard. The app keeps no photo copy from chat and logs only operational failure stages and status codes. To include a photo on a project, the customer attaches it separately during intake. Confirm external AI processing and retention settings before any broad rollout.
 
 ## Tool integration map
 
@@ -12,10 +16,11 @@ The same allowlist serves typed and voice turns. The conversation streams model 
 | --- | --- | --- |
 | Ask how to join as a provider | `/join#provider-camera-assistant` | Explain the photo application and review process. |
 | Describe a job and identify the likely trade | `services/marketplace/intakePolicy.js` | Available in the preview. Ask the user to clarify uncertain details. |
-| Ask about a project photo | `/api/assistant/conversation` | Send it with one conversation turn. Ask about visible details and clarify the intended work. |
+| Ask about a project photo | `/api/assistant/conversation` | Describe visible details and ask about the intended work. |
 | Ask for a preliminary estimate | `/api/estimate` and `services/projectEstimate.ts` | Available in the preview. Share the preliminary materials and tools costs and labour hours, with assumptions. |
-| Create a project and invite matching providers | `/api/projects`, project candidates and invitations routes | Review the brief and what will be shared. Check consent and current project state before any dispatch. |
-| Ask about a project | `/api/account/projects/[id]/workspace` | Verify project access on the server and answer from recorded events. |
-| Ask about or respond to a provider opportunity | `/api/account/provider-opportunities/[id]` | Require an active artisan role linked to the invitation. Show lead cost or limits before a confirmed response. |
+| Find local providers | `services/marketplace/providerCandidates.ts` | Apply the existing marketplace ranking with an exact trade and local-area requirement. Show only public profile information. |
+| Create a project and invite matching providers | `/get-help` → `/api/projects/intake` | A review step shows the brief and collects consent. After submission the existing marketplace handles project creation, routing and dispatch. |
+| Track a project | `/my-projects` | Show recent status labels from the user's own account and link to the authenticated dashboard. |
+| Ask about applications, invitations and availability | `/assistant?intent=provider` | Check the signed-in provider application or active linked provider profile. Open the workspace to send a reply or save settings. Account lookup data is returned directly to the client. |
 
 For the preview walkthrough, try “I need a bedroom painted in Brakpan,” answer a follow-up, and send one typed message from the same session. Confirm you hear a reply and see the words appear. End the session and check that the microphone indicator turns off. Reopen the page with microphone permission denied and confirm the guided request is accessible.

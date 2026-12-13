@@ -4,9 +4,11 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { Camera, Mic, Square, X } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { FunctionCall, LiveServerMessage } from '@google/genai';
 import { assistantActions, type AssistantEvent, type AssistantToolResult } from '@/services/marketplaceAssistant';
 import { assistantPhotoPrefix, prepareAssistantPhoto } from '@/services/assistantPhoto';
+import { saveAssistantProjectDraft } from '@/services/assistantProjectDraft';
 import styles from './HomeImprovementAssistant.module.css';
 
 type Caption = { role: 'You' | 'Assistant'; text: string; photoAttached?: boolean };
@@ -112,7 +114,10 @@ async function executeTool(call: Call, request: FunctionCall) {
 
 const currency = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 
-export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowVoice: boolean; initialPrompt: string }) {
+export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMode }: {
+  allowVoice: boolean; initialPrompt: string; providerMode: boolean;
+}) {
+  const router = useRouter();
   const current = useRef<Call | null>(null);
   const scrollArea = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<'idle' | 'starting' | 'live'>('idle');
@@ -122,6 +127,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
   const [partial, setPartial] = useState<Call['partial']>({});
   const [draft, setDraft] = useState(initialPrompt);
   const [tools, setTools] = useState<AssistantToolResult | null>(null);
+  const [projectDraft, setProjectDraft] = useState<AssistantToolResult['brief']>();
   const [answer, setAnswer] = useState('');
   const [sending, setSending] = useState(false);
   const pendingChat = useRef<AbortController | null>(null);
@@ -259,11 +265,15 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
   }
 
   function showTools(result: AssistantToolResult) {
-    if (!result.actions?.length) return;
+    const { actions, brief } = result;
+    if (!actions?.length) return;
+    if (brief) setProjectDraft(previous => previous?.suburb && !brief.suburb &&
+      previous.description === brief.description ? previous : brief);
     setTools(previous => ({
       ...result,
       estimate: result.estimate ?? (result.actions?.includes('join') ? undefined : previous?.estimate),
-      actions: result.actions,
+      matches: result.matches ?? previous?.matches,
+      actions: Array.from(new Set([...(previous?.actions ?? []), ...actions])),
     }));
   }
 
@@ -534,7 +544,13 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
 
   return (
     <section className={styles.liveAssistant} aria-label="Skills Connect Pro conversation">
-      <p>Tell me what you need done, or ask how to offer your services.</p>
+      <p>{providerMode ? 'Ask about your invitations, availability or how to reply.' : 'Tell me what you need done, or ask how to offer your services.'}</p>
+      {providerMode && history.length === 0 && <div className={styles.assistantLinks}>
+        <button type="button" disabled={sending || phase !== 'idle' || listening !== 'off'}
+          onClick={() => void sendMessage('Show my open opportunities')}>Show my open opportunities</button>
+        <button type="button" disabled={sending || phase !== 'idle' || listening !== 'off'}
+          onClick={() => void sendMessage('Check my availability')}>Check my availability</button>
+      </div>}
       {status && <p role="status">{status}</p>}
       {needsSignIn && <Link href="/sign-in?next=/assistant">Sign in for live voice</Link>}
       {(history.length > 0 || partial.You || partial.Assistant || answer || tools) && (
@@ -553,10 +569,43 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
               {tools.estimate.notes && <p>{tools.estimate.notes}</p>}
             </div>
           )}
+          {tools?.matches && <div className={styles.assistantResult}>
+            <strong>Possible local providers</strong>
+            {tools.matches.length ? tools.matches.map(provider => (
+              <p key={provider.providerId}>
+                <Link href={`/provider/${provider.providerId}`}>{provider.name}</Link>
+                {' · '}{provider.category}{provider.verified && ' · Verified'}
+              </p>
+            )) : <p>No eligible public matches found for this trade and area. You can still review a request or browse the directory.</p>}
+          </div>}
+          {Boolean(tools?.opportunities?.length) && <div className={styles.assistantResult}>
+            <strong>Open invitations</strong>
+            {tools?.opportunities?.map(opportunity => (
+              <p key={opportunity.id}><Link href={`/artisan-business/opportunity/${encodeURIComponent(opportunity.id)}#provider-reply`}>{opportunity.title}</Link>
+                {opportunity.deadline && ` · Reply by ${new Date(opportunity.deadline).toLocaleString('en-ZA', {
+                  timeZone: 'Africa/Johannesburg', dateStyle: 'medium', timeStyle: 'short',
+                })}`}
+              </p>
+            ))}
+          </div>}
+          {Boolean(tools?.projects?.length) && <div className={styles.assistantResult}>
+            <strong>Recent project updates</strong>
+            {tools?.projects?.map(project => (
+              <p key={project.id}><Link href={`/my-projects/${encodeURIComponent(project.id)}/dashboard`} prefetch={false}>{project.title}</Link> · {project.status}</p>
+            ))}
+          </div>}
           {tools?.actions && <div className={styles.assistantLinks}>
             {tools.actions.map(action => action === 'photo' && phase === 'idle' ? (
               <button key={action} type="button" disabled={sending || preparingPhoto || listening !== 'off'}
                 onClick={() => photoInput.current?.click()}>{assistantActions.photo.label}</button>
+            ) : action === 'request' && projectDraft ? (
+              <button key={action} type="button" disabled={sending} onClick={() => {
+                if (saveAssistantProjectDraft(projectDraft)) router.push('/get-help?mode=assistant');
+                else setStatus('This browser couldn’t transfer your draft. Copy the work description and open the guided request below.');
+              }}>{assistantActions.request.label}</button>
+            ) : action === 'match' && phase === 'idle' ? (
+              <button key={action} type="button" disabled={sending || preparingPhoto || listening !== 'off' || Boolean(photo)}
+                onClick={() => void sendMessage('Find matching providers for this job.')}>{assistantActions.match.label}</button>
             ) : assistantActions[action] && (
               <Link key={action} href={assistantActions[action].href}>{assistantActions[action].label}</Link>
             ))}
@@ -566,7 +615,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowV
       <input ref={photoInput} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
       {photo && <div className={styles.assistantAttachment}>
         <Image src={photo} alt="Project photo ready to send" width={52} height={52} unoptimized />
-        <p>Project photo</p>
+        <p>Sending shares this photo with Google’s AI for analysis. To share a photo with providers, attach it separately to your project request.</p>
         <button type="button" aria-label="Remove photo" disabled={preparingPhoto || listening !== 'off'} onClick={() => setPhoto('')}>
           <X size={17} aria-hidden="true" />
         </button>

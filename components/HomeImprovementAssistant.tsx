@@ -235,7 +235,7 @@ export const HomeImprovementAssistant = ({
             </div>
           </div>
 
-          {showConversation && <LiveMarketplaceAssistant allowVoice={showLiveVoice} initialPrompt={initialPrompt} />}
+          {showConversation && <LiveMarketplaceAssistant allowVoice={showLiveVoice} initialPrompt={initialPrompt} providerMode={initialIntent === 'provider'} />}
 
           <GuidedOptions>
             {showConversation && <summary className={styles.guidedOptions}>Open a guided tool</summary>}

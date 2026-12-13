@@ -17,6 +17,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { getAuthenticatedAccount } from '@/services/supabase/server';
+import { assistantPreviewEnabled } from '@/services/marketplaceAssistant';
 import { getSupabaseAdmin } from '@/services/supabaseAdmin';
 import { loadProviderLeadAccess } from '@/services/marketplace/providerResponses';
 import { WorkspaceThemeToggle } from '../my-projects/workspace-theme-toggle';
@@ -265,6 +266,9 @@ export default async function ArtisanBusinessPage() {
             <span className={styles.eyebrow}>Artisan Business Workspace</span>
             <h1>{displayName(profile)}</h1>
             <p>Track incoming opportunities, responses and jobs in one place.</p>
+            {assistantPreviewEnabled() && <Link href="/assistant?intent=provider" className={businessStyles.workspaceAction}>
+              Ask the provider assistant <ArrowRight size={16} />
+            </Link>}
             <div className={businessStyles.heroMeta} aria-label="Provider business status">
               <span className={businessStyles.heroChip}><BriefcaseBusiness size={13} aria-hidden="true" /> {profile.category || 'Service provider'}</span>
               <span className={businessStyles.heroChip}><UserRoundCheck size={13} aria-hidden="true" /> {profile.verified ? 'Verified profile' : 'Verification pending'}</span>
@@ -276,7 +280,7 @@ export default async function ArtisanBusinessPage() {
           </Link>
         </section>
 
-        <ProviderAvailabilityControl />
+        <div id="provider-availability"><ProviderAvailabilityControl /></div>
         <section className={businessStyles.growthStrip}><div><span>YOUR BUSINESS · YOUR NEXT OPPORTUNITY</span><h2>{leadAccess?.locked ? 'Keep your business growing' : 'Build momentum with every opportunity'}</h2><p>{leadAccess ? leadAccess.locked ? leadAccess.limitMessage : leadAccess.hasPaidAccess ? 'Your paid access is active. Keep managing your opportunities and growing your reputation.' : `${leadAccess.freeLeadsRemaining} of ${leadAccess.freeLeadLimit} complimentary leads remaining for new qualifying replies. Your workspace stays available even when your allowance is used.` : 'Lead balance is temporarily unavailable. Your existing workspace remains accessible.'}</p></div><Link href={providerPlansHref} className={businessStyles.workspaceAction}>{leadAccess?.hasPaidAccess ? 'Compare plans' : 'Explore plans from R49/month'} <ArrowRight size={16}/></Link></section>
 
         <section className={`${styles.stats} ${businessStyles.businessStats}`} aria-label="Provider business summary">
