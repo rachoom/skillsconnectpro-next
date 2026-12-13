@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { liveAssistantEnabled, liveAssistantTool } from '@/services/liveAssistant';
-import { buildBaselineQuestions, describeIntakeTitle, detectIntakeCategory } from '@/services/marketplace/intakePolicy.js';
+import { liveAssistantEnabled } from '@/services/liveAssistant';
+import { runMarketplaceAssistantTool } from '@/services/marketplaceAssistantTools';
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
 import { getAuthenticatedAccount } from '@/services/supabase/server';
 
@@ -20,19 +20,10 @@ export async function POST(request: Request) {
     if (limited) return limited;
 
     const { name, args } = await readBoundedJson(request, 8_000);
-    if (name !== liveAssistantTool) return reply({ error: 'That tool is unavailable in this conversation.' }, 400);
-    const description = (args as { description?: unknown } | null)?.description;
-    if (typeof description !== 'string' || description.trim().length < 10 || description.length > 2_000) {
-      return reply({ error: 'Ask the customer for a brief description of the work.' }, 400);
-    }
-
-    const clean = description.trim();
-    const category = detectIntakeCategory(clean);
-    return reply({
-      title: describeIntakeTitle(clean, category),
-      category,
-      questions: buildBaselineQuestions(category, clean).slice(0, 3).map(({ question }) => question),
-    });
+    const { result, cookie } = await runMarketplaceAssistantTool(request, String(name ?? ''), args);
+    const response = reply(result);
+    if (cookie) response.headers.append('Set-Cookie', cookie);
+    return response;
   } catch (error) {
     return publicRequestError(error) ?? reply({ error: 'That tool is temporarily unavailable.' }, 503);
   }

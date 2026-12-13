@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Mic, Square } from 'lucide-react';
 import Link from 'next/link';
 import type { FunctionCall, LiveServerMessage } from '@google/genai';
+import { assistantActions, type AssistantEvent, type AssistantToolResult } from '@/services/marketplaceAssistant';
 import styles from './HomeImprovementAssistant.module.css';
 
 type Caption = { role: 'You' | 'Assistant'; text: string };
@@ -79,7 +80,7 @@ async function executeTool(call: Call, request: FunctionCall) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: request.name, args: request.args }),
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]),
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(35_000)]),
     });
     result = await response.json();
   } catch {
@@ -90,7 +91,9 @@ async function executeTool(call: Call, request: FunctionCall) {
   return controller.signal.aborted ? null : { id: request.id, name: request.name, response: result };
 }
 
-export function LiveMarketplaceAssistant() {
+const currency = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
+
+export function LiveMarketplaceAssistant({ allowVoice, initialPrompt }: { allowVoice: boolean; initialPrompt: string }) {
   const current = useRef<Call | null>(null);
   const scrollArea = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<'idle' | 'starting' | 'live'>('idle');
@@ -98,16 +101,30 @@ export function LiveMarketplaceAssistant() {
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [history, setHistory] = useState<Caption[]>([]);
   const [partial, setPartial] = useState<Call['partial']>({});
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(initialPrompt);
+  const [tools, setTools] = useState<AssistantToolResult | null>(null);
+  const [answer, setAnswer] = useState('');
+  const [sending, setSending] = useState(false);
+  const pendingChat = useRef<AbortController | null>(null);
+
+  function showTools(result: AssistantToolResult) {
+    if (!result.actions?.length) return;
+    setTools(previous => ({
+      ...result,
+      estimate: result.estimate ?? (result.actions?.includes('join') ? undefined : previous?.estimate),
+      actions: result.actions,
+    }));
+  }
 
   useEffect(() => () => {
+    pendingChat.current?.abort();
     if (current.current) dispose(current.current);
     current.current = null;
   }, []);
 
   useEffect(() => {
     if (scrollArea.current) scrollArea.current.scrollTop = scrollArea.current.scrollHeight;
-  }, [history, partial]);
+  }, [history, partial, answer, tools]);
 
   function completeCaption(call: Call, role: Caption['role']) {
     const text = call.partial[role]?.trim();
@@ -129,7 +146,7 @@ export function LiveMarketplaceAssistant() {
   }
 
   async function start() {
-    if (current.current) return;
+    if (current.current || pendingChat.current) return;
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.AudioWorkletNode) {
       setStatus('Your browser cannot start live audio. Use the guided assistant below.');
       return;
@@ -144,7 +161,6 @@ export function LiveMarketplaceAssistant() {
     setPhase('starting');
     setStatus('Connecting…');
     setNeedsSignIn(false);
-    setHistory([]);
     setPartial({});
 
     try {
@@ -223,7 +239,9 @@ export function LiveMarketplaceAssistant() {
           if (requests?.length) {
             void Promise.all(requests.map(request => executeTool(call, request))).then(results => {
               const functionResponses = results.filter(result => result !== null);
-              if (call.ready && functionResponses.length) send(call, { toolResponse: { functionResponses } });
+              if (!call.ready || !functionResponses.length) return;
+              for (const response of functionResponses) showTools(response.response);
+              send(call, { toolResponse: { functionResponses } });
             });
           }
 
@@ -237,6 +255,7 @@ export function LiveMarketplaceAssistant() {
             ['Assistant', content?.outputTranscription],
           ] as const) {
             if (transcription?.text) {
+              if (role === 'You' && !call.partial.You) setTools(null);
               call.partial[role] = (call.partial[role] || '') + transcription.text;
               setPartial({ ...call.partial });
             }
@@ -264,46 +283,106 @@ export function LiveMarketplaceAssistant() {
     }
   }
 
-  function sendText(event: FormEvent) {
+  async function sendText(event: FormEvent) {
     event.preventDefault();
     const call = current.current;
     const text = draft.trim();
-    if (!call?.ready || !text) return;
-    completeCaption(call, 'You');
-    completeCaption(call, 'Assistant');
-    setHistory(previous => [...previous, { role: 'You', text }]);
-    send(call, { realtimeInput: { text } });
+    if (!text || pendingChat.current || (call && !call.ready)) return;
     setDraft('');
+    setTools(null);
+
+    if (call?.ready) {
+      completeCaption(call, 'You');
+      completeCaption(call, 'Assistant');
+      setHistory(previous => [...previous, { role: 'You', text }]);
+      send(call, { realtimeInput: { text } });
+      return;
+    }
+
+    const turns: Caption[] = [...history, { role: 'You', text }];
+    setHistory(turns);
+    setSending(true);
+    setStatus('');
+    const controller = new AbortController();
+    pendingChat.current = controller;
+    let fullReply = '';
+
+    try {
+      const response = await fetch('/api/assistant/conversation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ turns: turns.slice(-12) }),
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.body) throw new Error('Unable to open conversation.');
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let remainder = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        const lines = (remainder + value).split('\n');
+        remainder = lines.pop() || '';
+        for (const line of lines) {
+          if (!line) continue;
+          const update = JSON.parse(line) as AssistantEvent;
+          if ('tool' in update) showTools(update.tool);
+          else {
+            fullReply += update.delta;
+            setAnswer(fullReply);
+          }
+        }
+      }
+      if (!fullReply.trim() && !controller.signal.aborted) throw new Error('Empty reply.');
+    } catch {
+      if (!controller.signal.aborted) {
+        setStatus('The assistant paused. Send your message again or use the guided tools below.');
+        setDraft(text);
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        if (fullReply.trim()) setHistory(previous => [...previous, { role: 'Assistant', text: fullReply.trim() }]);
+        setAnswer('');
+        setSending(false);
+      }
+      pendingChat.current = null;
+    }
   }
 
   return (
-    <section className={styles.liveAssistant} aria-labelledby="live-assistant-heading">
-      <div className={styles.liveControls}>
-        <div>
-          <h3 id="live-assistant-heading">Live voice preview</h3>
-          <p>Talk through your project and see replies as text.</p>
-        </div>
-        <button type="button" onClick={phase === 'idle' ? start : () => stop('Microphone off')}>
-          {phase === 'idle' ? <Mic size={17} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />}
-          {phase === 'idle' ? 'Start voice' : phase === 'starting' ? 'Cancel' : 'End voice'}
-        </button>
-      </div>
+    <section className={styles.liveAssistant} aria-label="Skills Connect Pro conversation">
+      <p>Tell me what you need done, or ask how to offer your services.</p>
       {status && <p role="status">{status}</p>}
-      {needsSignIn && <Link href="/sign-in?next=/assistant">Sign in</Link>}
-      {(history.length > 0 || partial.You || partial.Assistant) && (
-        <div ref={scrollArea} className={styles.liveTranscript} role="region" aria-label="Voice transcript" tabIndex={0}>
-          {history.map(({ role, text }, index) => <p key={index}><strong>{role}</strong> {text}</p>)}
-          {partial.You && <p><strong>You</strong> {partial.You}</p>}
-          {partial.Assistant && <p><strong>Assistant</strong> {partial.Assistant}</p>}
+      {needsSignIn && <Link href="/sign-in?next=/assistant">Sign in for live voice</Link>}
+      {(history.length > 0 || partial.You || partial.Assistant || answer || tools) && (
+        <div ref={scrollArea} className={styles.liveTranscript} role="region" aria-label="Conversation" tabIndex={0}>
+          {history.map(({ role, text }, index) => <p key={index}><strong>{role}</strong>{text}</p>)}
+          {partial.You && <p><strong>You</strong>{partial.You}</p>}
+          {(partial.Assistant || answer) && <p><strong>Assistant</strong>{partial.Assistant || answer}</p>}
+          {sending && !answer && <p role="status">Thinking…</p>}
+          {tools?.error && <p role="status">{tools.error}</p>}
+          {tools?.estimate && (
+            <div className={styles.assistantResult}>
+              <strong>{tools.title || 'Preliminary project estimate'}</strong>
+              <p>Materials {currency.format(tools.estimate.materials)} · Tools {currency.format(tools.estimate.tools)} · Labour {tools.estimate.labourHours} hours</p>
+              {tools.estimate.notes && <p>{tools.estimate.notes}</p>}
+            </div>
+          )}
+          {tools?.actions && <div className={styles.assistantLinks}>
+            {tools.actions.map(action => assistantActions[action] && (
+              <Link key={action} href={assistantActions[action].href}>{assistantActions[action].label}</Link>
+            ))}
+          </div>}
         </div>
       )}
-      {phase === 'live' && (
-        <form className={styles.liveControls} onSubmit={sendText}>
-          <input aria-label="Message the assistant" placeholder="Type a message" value={draft} maxLength={1000}
-            onChange={event => setDraft(event.target.value)} />
-          <button type="submit" disabled={!draft.trim()}>Send</button>
-        </form>
-      )}
+      <form className={styles.liveControls} onSubmit={sendText}>
+        <input aria-label="Message the assistant" placeholder="What can I help with?" value={draft} maxLength={1400}
+          onChange={event => setDraft(event.target.value)} />
+        <button type="submit" disabled={!draft.trim() || sending || phase === 'starting'}>Send</button>
+        {allowVoice && <button type="button" disabled={sending} onClick={phase === 'idle' ? start : () => stop('Microphone off')}>
+          {phase === 'idle' ? <Mic size={17} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />}
+          {phase === 'idle' ? 'Talk live' : phase === 'starting' ? 'Cancel' : 'End voice'}
+        </button>}
+      </form>
     </section>
   );
 }

@@ -1,0 +1,132 @@
+import { GoogleGenAI, ThinkingLevel, type Content } from '@google/genai';
+import { NextResponse } from 'next/server';
+import { assistantChatUsage, releaseAiUsage, reserveAiUsage, settleAiUsage, withAiUsageCookie } from '@/services/aiUsageGuard';
+import { assistantInstructions, assistantPreviewEnabled, marketplaceAssistantFunctions, type AssistantEvent, type AssistantTurn } from '@/services/marketplaceAssistant';
+import { guidedMarketplaceReply, runMarketplaceAssistantTool } from '@/services/marketplaceAssistantTools';
+import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
+
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+const model = 'gemini-3.6-flash';
+const headers = { 'Cache-Control': 'private, no-store', 'Content-Type': 'application/x-ndjson; charset=utf-8' };
+
+function readTurns(value: unknown): AssistantTurn[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(-12).flatMap(turn => {
+    if (!turn || (turn.role !== 'You' && turn.role !== 'Assistant') || typeof turn.text !== 'string') return [];
+    const text = turn.text.trim().slice(0, 1400);
+    return text ? [{ role: turn.role, text }] : [];
+  });
+}
+
+function guided(turns: AssistantTurn[], notice?: string) {
+  const answer = guidedMarketplaceReply(turns);
+  const lines = [{ delta: notice ? `${notice}\n\n${answer.text}` : answer.text }, ...(answer.tool ? [{ tool: answer.tool }] : [])];
+  return new NextResponse(lines.map(line => JSON.stringify(line)).join('\n') + '\n', { headers });
+}
+
+export async function POST(request: Request) {
+  if (!assistantPreviewEnabled()) return new NextResponse(null, { status: 404 });
+  const origin = request.headers.get('origin');
+  if (origin && origin !== new URL(request.url).origin) return new NextResponse(null, { status: 403 });
+
+  try {
+    const turns = readTurns((await readBoundedJson(request, 36_000)).turns);
+    if (turns.at(-1)?.role !== 'You') return NextResponse.json({ error: 'Write a message to get started.' }, { status: 400 });
+
+    const key = process.env.GEMINI_API_KEY;
+    if (!key) return guided(turns);
+    const limited = await enforcePublicRequestLimit(request, 'assistant_chat', 40);
+    if (limited) return guided(turns);
+    const usage = await reserveAiUsage(request, assistantChatUsage());
+    if (!usage.allowed || !usage.reservation) return guided(turns, 'Live AI is unavailable right now. You can still use the guided options below.');
+    const reservation = usage.reservation;
+    const ai = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 14_000 } });
+    const contents: Content[] = turns.map(turn => ({ role: turn.role === 'You' ? 'user' : 'model', parts: [{ text: turn.text }] }));
+    const encoder = new TextEncoder();
+    const abort = new AbortController();
+    const signal = AbortSignal.any([abort.signal, request.signal]);
+    const toolHeaders = new Headers(request.headers);
+    if (reservation.cookieValue) {
+      const cookies = [toolHeaders.get('cookie'), `scp_ai_session=${reservation.cookieValue}`].filter(Boolean);
+      toolHeaders.set('Cookie', cookies.join('; '));
+    }
+    const toolRequest = new Request(request.url, { method: 'POST', headers: toolHeaders, signal });
+    let emittedText = false;
+    let calledModel = false;
+    let estimated = false;
+    let input = 0;
+    let output = 0;
+
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const emit = (event: AssistantEvent) => {
+          if (!signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'));
+        };
+        try {
+          // At most two tool rounds, followed by an answer without tools.
+          for (let round = 0; round < 3 && !signal.aborted; round++) {
+            const tools = round < 2 ? [{ functionDeclarations: marketplaceAssistantFunctions }] : undefined;
+            const replies = await ai.models.generateContentStream({
+              model, contents,
+              config: { systemInstruction: assistantInstructions, tools, abortSignal: signal,
+                maxOutputTokens: 420, thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } },
+            });
+            calledModel = true;
+
+            const parts: NonNullable<Content['parts']> = [];
+            let metadata;
+            for await (const reply of replies) {
+              parts.push(...(reply.candidates?.[0]?.content?.parts || []));
+              if (reply.usageMetadata) metadata = reply.usageMetadata;
+              if (reply.text) {
+                emittedText = true;
+                emit({ delta: reply.text });
+              }
+            }
+            input += metadata?.promptTokenCount || 0;
+            output += metadata?.candidatesTokenCount || 0;
+            const calls = parts.flatMap(part => part.functionCall?.name ? [part.functionCall] : []);
+            if (!calls.length || round === 2) break;
+            contents.push({ role: 'model', parts });
+            const results: NonNullable<Content['parts']> = [];
+            for (const [index, call] of calls.entries()) {
+              const name = call.name!;
+              const skip = name === 'get_project_estimate' && estimated;
+              if (name === 'get_project_estimate' && index < 4) estimated = true;
+              const result = index >= 4 ? { error: 'Use the tool results already available for this turn.' }
+                : skip ? { error: 'Use the estimate already returned on this turn.' }
+                : (await runMarketplaceAssistantTool(toolRequest, name, call.args)).result;
+              if ('actions' in result) emit({ tool: result });
+              results.push({ functionResponse: { name, id: call.id, response: result } });
+            }
+            contents.push({ role: 'user', parts: results });
+          }
+        } catch (error) {
+          if (!signal.aborted) console.error('Marketplace conversation failed.', {
+            name: error instanceof Error ? error.name : undefined,
+          });
+        } finally {
+          if (calledModel) {
+            await settleAiUsage(reservation, model, { usageMetadata: { promptTokenCount: input, candidatesTokenCount: output } });
+          } else {
+            await releaseAiUsage(reservation);
+          }
+          if (!signal.aborted) {
+            if (!emittedText) {
+              const answer = guidedMarketplaceReply(turns);
+              emit({ delta: answer.text });
+              if (answer.tool) emit({ tool: answer.tool });
+            }
+            controller.close();
+          }
+        }
+      },
+      cancel: () => abort.abort(),
+    });
+    return withAiUsageCookie(new NextResponse(stream, { headers }), reservation);
+  } catch (error) {
+    return publicRequestError(error) ?? NextResponse.json({ error: 'The assistant is temporarily unavailable.' }, { status: 503 });
+  }
+}

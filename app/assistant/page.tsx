@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { HomeImprovementAssistant } from '@/components/HomeImprovementAssistant';
+import { assistantPreviewEnabled } from '@/services/marketplaceAssistant';
 import { liveAssistantEnabled } from '@/services/liveAssistant';
 
 type Props = {
@@ -21,6 +22,7 @@ export default async function AssistantPage({ searchParams }: Props) {
     <HomeImprovementAssistant
       initialPrompt={firstValue(params.prompt)}
       initialIntent={firstValue(params.intent)}
+      showConversation={assistantPreviewEnabled()}
       showLiveVoice={liveAssistantEnabled()}
     />
   );

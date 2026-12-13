@@ -113,12 +113,15 @@ const destinationFor = (intent: AssistantIntent, prompt = '', entryMode = '') =>
 export const HomeImprovementAssistant = ({
   initialPrompt = '',
   initialIntent = '',
+  showConversation = false,
   showLiveVoice = false,
 }: {
   initialPrompt?: string;
   initialIntent?: string;
+  showConversation?: boolean;
   showLiveVoice?: boolean;
 }) => {
+  const GuidedOptions = showConversation ? 'details' : 'div';
   const router = useRouter();
   const [prompt, setPrompt] = useState(initialPrompt);
   const [selectedIntent, setSelectedIntent] = useState<AssistantIntent | null>(() => normaliseIntent(initialIntent));
@@ -227,83 +230,87 @@ export const HomeImprovementAssistant = ({
             <span className={styles.assistantMark}><Sparkles size={24} /></span>
             <div>
               <p>Skills Connect Pro</p>
-              <h2 id="assistant-heading">Your Home Improvement Assistant</h2>
-              <span>Choose a starting point, or tell us what you need.</span>
+              <h2 id="assistant-heading">{showConversation ? 'How can I help?' : 'Your Home Improvement Assistant'}</h2>
+              {!showConversation && <span>Choose a starting point, or tell us what you need.</span>}
             </div>
           </div>
 
-          {showLiveVoice && <LiveMarketplaceAssistant />}
+          {showConversation && <LiveMarketplaceAssistant allowVoice={showLiveVoice} initialPrompt={initialPrompt} />}
 
-          <div className={styles.actionList} aria-label="Assistant options">
-            {actions.map(({ intent, label, detail, icon: Icon }) => {
-              const selected = selectedIntent === intent;
-              return (
+          <GuidedOptions>
+            {showConversation && <summary className={styles.guidedOptions}>Open a guided tool</summary>}
+            <div className={styles.actionList} aria-label="Assistant options">
+              {actions.map(({ intent, label, detail, icon: Icon }) => {
+                const selected = selectedIntent === intent;
+                return (
+                  <button
+                    key={intent}
+                    type="button"
+                    aria-pressed={selected}
+                    className={`${styles.actionButton} ${selected ? styles.actionSelected : ''}`}
+                    onClick={() => handleAction(intent)}
+                    disabled={isRouting}
+                  >
+                    <span className={styles.actionIcon}><Icon size={20} /></span>
+                    <span className={styles.actionCopy}><strong>{label}</strong><small>{detail}</small></span>
+                    <ArrowRight className={styles.actionArrow} size={19} />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className={styles.composer}>
+              <label htmlFor="assistant-project-description">Describe what you need</label>
+              <textarea
+                id="assistant-project-description"
+                rows={3}
+                value={prompt}
+                onChange={(event) => {
+                  setPrompt(event.target.value);
+                  if (status) setStatus('');
+                }}
+                onKeyDown={(event) => {
+                  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') handleSubmit();
+                }}
+                placeholder="e.g., My bathroom tiles are cracked and I need to understand the likely work and cost…"
+              />
+              <div className={styles.composerTools}>
+                <div className={styles.inputMethods}>
+                  <button type="button" onClick={() => continueTo('photo', prompt, 'camera')} title="Take a project photo" aria-label="Take a project photo" disabled={isRouting}>
+                    <Camera size={19} />
+                  </button>
+                  <button type="button" onClick={() => continueTo('photo', prompt, 'gallery')} title="Choose a project image from your device" aria-label="Choose a project image from your device" disabled={isRouting}>
+                    <ImageIcon size={19} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleVoiceInput}
+                    title={isListening ? 'Listening' : 'Describe the project by voice'}
+                    aria-label={isListening ? 'Listening for your project description' : 'Describe the project by voice'}
+                    aria-pressed={isListening}
+                    className={isListening ? styles.listening : ''}
+                    disabled={isRouting}
+                  >
+                    <Mic size={19} />
+                  </button>
+                </div>
                 <button
-                  key={intent}
                   type="button"
-                  aria-pressed={selected}
-                  className={`${styles.actionButton} ${selected ? styles.actionSelected : ''}`}
-                  onClick={() => handleAction(intent)}
+                  className={styles.sendButton}
+                  onClick={handleSubmit}
+                  aria-label="Continue with this project"
                   disabled={isRouting}
                 >
-                  <span className={styles.actionIcon}><Icon size={20} /></span>
-                  <span className={styles.actionCopy}><strong>{label}</strong><small>{detail}</small></span>
-                  <ArrowRight className={styles.actionArrow} size={19} />
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={styles.composer}>
-            <label htmlFor="assistant-project-description">Describe what you need</label>
-            <textarea
-              id="assistant-project-description"
-              rows={3}
-              value={prompt}
-              onChange={(event) => {
-                setPrompt(event.target.value);
-                if (status) setStatus('');
-              }}
-              onKeyDown={(event) => {
-                if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') handleSubmit();
-              }}
-              placeholder="e.g., My bathroom tiles are cracked and I need to understand the likely work and cost…"
-            />
-            <div className={styles.composerTools}>
-              <div className={styles.inputMethods}>
-                <button type="button" onClick={() => continueTo('photo', prompt, 'camera')} title="Take a project photo" aria-label="Take a project photo" disabled={isRouting}>
-                  <Camera size={19} />
-                </button>
-                <button type="button" onClick={() => continueTo('photo', prompt, 'gallery')} title="Choose a project image from your device" aria-label="Choose a project image from your device" disabled={isRouting}>
-                  <ImageIcon size={19} />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleVoiceInput}
-                  title={isListening ? 'Listening' : 'Describe the project by voice'}
-                  aria-label={isListening ? 'Listening for your project description' : 'Describe the project by voice'}
-                  aria-pressed={isListening}
-                  className={isListening ? styles.listening : ''}
-                  disabled={isRouting}
-                >
-                  <Mic size={19} />
+                  {isRouting ? <Loader2 size={20} className={styles.spinner} /> : <Send size={18} />}<span>{isRouting ? 'Opening…' : 'Continue'}</span>
                 </button>
               </div>
-              <button
-                type="button"
-                className={styles.sendButton}
-                onClick={handleSubmit}
-                aria-label="Continue with this project"
-                disabled={isRouting}
-              >
-                {isRouting ? <Loader2 size={20} className={styles.spinner} /> : <Send size={18} />}<span>{isRouting ? 'Opening…' : 'Continue'}</span>
-              </button>
             </div>
-          </div>
 
-          <div className={styles.statusRow} aria-live="polite">
-            <span>{status || (selectedAction ? `${selectedAction.label} selected` : 'Choose an option or describe the project in your own words.')}</span>
-          </div>
+            <div className={styles.statusRow} aria-live="polite">
+              <span>{status || (selectedAction ? `${selectedAction.label} selected` : 'Choose an option or describe the project in your own words.')}</span>
+            </div>
+
+          </GuidedOptions>
 
           <div className={styles.assurances}>
             <span><LockKeyhole size={16} /> Private details</span>

@@ -6,7 +6,7 @@ const SESSION_COOKIE = 'scp_ai_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 type UsageProfile = {
-  kind: 'customer_project' | 'provider_onboarding' | 'quick_intent' | 'live_assistant';
+  kind: 'customer_project' | 'provider_onboarding' | 'quick_intent' | 'live_assistant' | 'assistant_chat';
   hasImage: boolean;
   reserveCents: number;
   sessionLimit: number;
@@ -290,4 +290,13 @@ export const liveAssistantUsage = (accountId: string): UsageProfile => ({
   imageLimit: 0,
   windowSeconds: 60 * 60 * 24,
   accountId,
+});
+
+export const assistantChatUsage = (): UsageProfile => ({
+  kind: 'assistant_chat',
+  hasImage: false,
+  reserveCents: 30,
+  sessionLimit: 30,
+  imageLimit: 0,
+  windowSeconds: 60 * 60 * 24,
 });
