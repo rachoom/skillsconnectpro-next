@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Camera, Mic, Square, X } from 'lucide-react';
+import { Camera, Image as ImageIcon, Mic, Square, X } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -136,7 +136,8 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
   const [listening, setListening] = useState<'off' | 'listening' | 'finishing'>('off');
   const [readReplies, setReadReplies] = useState(false);
   const readRepliesEnabled = useRef(false);
-  const photoInput = useRef<HTMLInputElement | null>(null);
+  const cameraInput = useRef<HTMLInputElement | null>(null);
+  const galleryInput = useRef<HTMLInputElement | null>(null);
   const [photo, setPhoto] = useState('');
   const [preparingPhoto, setPreparingPhoto] = useState(false);
 
@@ -600,7 +601,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
           {tools?.actions && <div className={styles.assistantLinks}>
             {tools.actions.map(action => action === 'photo' && phase === 'idle' ? (
               <button key={action} type="button" disabled={sending || preparingPhoto || listening !== 'off'}
-                onClick={() => photoInput.current?.click()}>{assistantActions.photo.label}</button>
+                onClick={() => galleryInput.current?.click()}>{assistantActions.photo.label}</button>
             ) : action === 'request' && projectDraft ? (
               <button key={action} type="button" disabled={sending} onClick={() => {
                 if (saveAssistantProjectDraft(projectDraft)) router.push('/get-help?mode=assistant');
@@ -615,7 +616,8 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
           </div>}
         </div>
       )}
-      <input ref={photoInput} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
+      <input ref={cameraInput} type="file" hidden accept="image/*" capture="environment" onChange={choosePhoto} />
+      <input ref={galleryInput} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
       {photo && <div className={styles.assistantAttachment}>
         <Image src={photo} alt="Project photo ready to send" width={52} height={52} unoptimized />
         <p>Sending shares this photo with Google’s AI for analysis. To share a photo with providers, attach it separately to your project request.</p>
@@ -628,11 +630,15 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
         <input aria-label="Message the assistant" placeholder="What can I help with?" value={draft} maxLength={1400}
           readOnly={listening !== 'off'} onChange={event => setDraft(event.target.value)} />
         <button type="submit" disabled={(!draft.trim() && !photo) || preparingPhoto || sending || phase === 'starting' || listening !== 'off'}>Send</button>
-        {phase === 'idle' && <button type="button" className={styles.assistantMic} onClick={() => photoInput.current?.click()}
-          disabled={sending || preparingPhoto || listening !== 'off'} aria-label="Attach a project photo" title="Attach a project photo">
+        {phase === 'idle' && <button type="button" className={styles.assistantInputAction} onClick={() => cameraInput.current?.click()}
+          disabled={sending || preparingPhoto || listening !== 'off'} aria-label="Take a photo" title="Take a photo">
           <Camera size={19} aria-hidden="true" />
         </button>}
-        {phase === 'idle' && <button type="button" className={styles.assistantMic} onClick={toggleMic}
+        {phase === 'idle' && <button type="button" className={styles.assistantInputAction} onClick={() => galleryInput.current?.click()}
+          disabled={sending || preparingPhoto || listening !== 'off'} aria-label="Choose a photo" title="Choose a photo">
+          <ImageIcon size={19} aria-hidden="true" />
+        </button>}
+        {phase === 'idle' && <button type="button" className={styles.assistantInputAction} onClick={toggleMic}
           disabled={sending || preparingPhoto || listening === 'finishing'}
           aria-label={listening === 'off' ? 'Speak a message' : 'Finish speaking'}
           aria-pressed={listening !== 'off'}
