@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
+import {CommercialReconciliationPanel} from './CommercialReconciliationPanel';
 import {RefreshCw,Wallet} from 'lucide-react';
 type Payments={total:number;complete:number;initiated:number;other:number;completeCents:number;initiatedCents:number};
 type Report={checkedAt:string;providerPayments:Payments;customerPayments:Payments;activeProviderEntitlements:number;activeCustomerSubscriptions:number;planCounts:[string,number][];ai:{month:string;budget:number;settled:number;reserved:number;guardEnabled:boolean}};
@@ -14,5 +15,5 @@ export function CommercialIntelligencePanel(){
  <div className="grid grid-cols-2 gap-3">{[['Active/trial provider entitlements',data.activeProviderEntitlements],['Active/trial homeowner subscriptions',data.activeCustomerSubscriptions]].map(([label,n])=><div key={label} className="rounded-xl border border-white/10 bg-zinc-950 p-3"><p className="text-xs">{label}</p><strong className="text-2xl text-amber-300">{n}</strong></div>)}</div>
  {data.planCounts.map(([plan,n])=><p key={plan} className="text-sm">{plan.replaceAll('_',' ')}: {n}</p>)}
  <div className="rounded-xl border border-white/10 bg-zinc-950 p-4"><h4 className="font-bold">Monthly AI budget · {data.ai.month.slice(0,7)}</h4><p className="mt-2 text-2xl font-black text-amber-300">{money(used)} / {money(data.ai.budget)}</p><progress className="mt-2 w-full accent-amber-400" max={data.ai.budget} value={Math.min(used,data.ai.budget)} aria-label="AI budget consumed or reserved"/><p className="text-sm">Settled {money(data.ai.settled)} · reserved {money(data.ai.reserved)} · remaining {money(Math.max(0,data.ai.budget-used))}</p><p className="mt-2 text-xs text-zinc-400">Guard {data.ai.guardEnabled?'enabled':'disabled'} · internal ledger, not reconciled provider invoice.</p></div>
- <p className="text-xs text-zinc-400">Lead deductions, unique buyer conversion and payment reconciliation are not yet verified. No balances or billing rules are modified by this report. Checked {new Date(data.checkedAt).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})} SAST.</p></>}</section>;
+ <p className="text-xs text-zinc-400">External processor settlement and unique buyer conversion are not yet verified. No balances or billing rules are modified by this report. Checked {new Date(data.checkedAt).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})} SAST.</p></>}<CommercialReconciliationPanel /></section>;
 }
