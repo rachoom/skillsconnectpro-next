@@ -38,64 +38,16 @@ export async function POST(request: Request) {
 
     const supabase = getSupabaseAdmin();
 
-    const { data: providerPayment, error: providerPaymentError } = await supabase
-      .from('payment_transactions')
-      .select('m_payment_id,amount_cents')
-      .eq('m_payment_id', paymentReference)
-      .maybeSingle();
-    if (providerPaymentError) throw new Error(`Unable to find provider payment: ${providerPaymentError.message}`);
-
-    if (providerPayment) {
-      if (paidCents !== Number(providerPayment.amount_cents)) {
-        return new NextResponse('Payment amount does not match', { status: 400 });
-      }
-
-      const { error: updateError } = await supabase.from('payment_transactions').update({
-        processor_status: paymentStatus || 'UNKNOWN',
-        payfast_payment_id: processorReference,
-        subscription_token: fields.token || null,
-        processor_payload: fields,
-        updated_at: new Date().toISOString(),
-      }).eq('m_payment_id', paymentReference);
-      if (updateError) throw new Error(`Unable to record provider payment result: ${updateError.message}`);
-
-      if (paymentStatus === 'COMPLETE') {
-        const { error: entitlementError } = await supabase.rpc('grant_provider_payment_entitlement', {
-          payment_ref: paymentReference,
-          processor_ref: processorReference,
-        });
-        if (entitlementError) throw new Error(`Unable to activate provider access: ${entitlementError.message}`);
-      }
-
-      return new NextResponse('OK', { status: 200 });
-    }
-
-    const { data: customerPayment, error: customerPaymentError } = await supabase
-      .from('customer_payment_transactions')
-      .select('m_payment_id,amount_cents,user_id')
-      .eq('m_payment_id', paymentReference)
-      .maybeSingle();
-    if (customerPaymentError) throw new Error(`Unable to find customer payment: ${customerPaymentError.message}`);
-    if (!customerPayment) return new NextResponse('Unknown payment', { status: 400 });
-
-    if (paidCents !== Number(customerPayment.amount_cents)) {
-      return new NextResponse('Payment amount does not match', { status: 400 });
-    }
-
-    const { error: customerUpdateError } = await supabase.from('customer_payment_transactions').update({
-      processor_status: paymentStatus || 'UNKNOWN',
-      payfast_payment_id: processorReference,
-      processor_payload: fields,
-      updated_at: new Date().toISOString(),
-    }).eq('m_payment_id', paymentReference);
-    if (customerUpdateError) throw new Error(`Unable to record customer payment result: ${customerUpdateError.message}`);
-
-    if (paymentStatus === 'COMPLETE' && customerPayment.user_id) {
-      const { error: entitlementError } = await supabase.rpc('grant_customer_payment_entitlement', {
-        payment_ref: paymentReference,
-        processor_ref: processorReference,
-      });
-      if (entitlementError) throw new Error(`Unable to activate homeowner plan: ${entitlementError.message}`);
+    const { error } = await supabase.rpc('scp_apply_verified_payment', {
+      p_payment_ref: paymentReference,
+      p_processor_ref: processorReference,
+      p_status: paymentStatus || 'UNKNOWN',
+      p_paid_cents: paidCents,
+      p_payload: fields,
+    });
+    if (error) {
+      if (error.code === '22023' || error.code === 'P0002') return new NextResponse('Invalid payment notification', { status: 400 });
+      throw new Error('Unable to record and activate payment: ' + error.message);
     }
 
     return new NextResponse('OK', { status: 200 });
