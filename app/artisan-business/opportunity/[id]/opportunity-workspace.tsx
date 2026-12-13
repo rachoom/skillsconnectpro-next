@@ -267,10 +267,10 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
             <div>
               <span className={styles.kicker}>LEAD ACCESS PAUSED</span>
               <h2>Unlock this opportunity to respond.</h2>
-              <p>You’ve used your complimentary lead access. Your job preview remains visible, but the full brief and response tools stay locked until provider access is active.</p>
+              <p>{opportunity.leadAccess.limitMessage || 'Refresh to check your lead balance before purchasing.'}</p>
               <div className={styles.lockActions}>
                 <Link href={`/plans?audience=providers&provider=${opportunity.providerId}`}>
-                  View provider plans <ArrowRight size={16} />
+                  Compare monthly plans and lead packs <ArrowRight size={16} />
                 </Link>
                 <button type="button" onClick={() => setForm((current) => ({ ...current, responseType: 'declined' }))}>
                   Decline instead
@@ -390,7 +390,7 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
                   </label>
                 </fieldset>
 
-                {error && <p className={replyStyles.problem} role="alert">{error}</p>}
+                {error && <p className={replyStyles.problem} role="alert">{error} <button type="button" onClick={()=>void load().then(syncOpportunity).catch(()=>{})}>Refresh lead access</button></p>}
                 <ProviderReplyActions
                   value={form.responseType}
                   suggested={!choiceMade && !opportunity.currentResponse}

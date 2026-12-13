@@ -20,12 +20,18 @@ export function buildProviderLeadAccess(input?: {
   freeLeadLimit?: number;
   entitlements?: unknown[];
   now?: Date;
+  allocated?: boolean;
 }): {
   freeLeadLimit: number;
   freeLeadsUsed: number;
   freeLeadsRemaining: number;
   hasPaidAccess: boolean;
   locked: boolean;
+  allocated: boolean;
+  limitReason: 'FREE_LIMIT' | 'SUBSCRIPTION_LIMIT' | 'LEAD_PACK_LIMIT' | 'SUBSCRIPTION_EXPIRED' | null;
+  limitMessage: string | null;
+  subscriptionRemaining: number;
+  packRemaining: number;
   activePlan: {
     id?: string;
     code: string;

@@ -218,7 +218,7 @@ export default async function ArtisanBusinessPage() {
     }
   }
 
-  // Use the same invitation-based access calculation as opportunity pages.
+  // Use the same transactional lead allocation calculation as opportunity pages.
   const leadAccess = await loadProviderLeadAccess(providerId).catch(error => { console.error('Provider lead balance unavailable:',error); return null; });
   const openOpportunities = invitations.filter((row) => ['sent', 'delivered', 'viewed'].includes(row.status));
   const workspaceOpportunities = invitations.filter((row) => ['sent', 'delivered', 'viewed', 'accepted'].includes(row.status)).slice(0, 12);
@@ -277,7 +277,7 @@ export default async function ArtisanBusinessPage() {
         </section>
 
         <ProviderAvailabilityControl />
-        <section className={businessStyles.growthStrip}><div><span>YOUR BUSINESS · YOUR NEXT OPPORTUNITY</span><h2>{leadAccess?.locked ? 'Keep your business growing' : 'Build momentum with every opportunity'}</h2><p>{leadAccess ? leadAccess.hasPaidAccess ? 'Your paid access is active. Keep managing your opportunities and growing your reputation.' : `${leadAccess.freeLeadsRemaining} of ${leadAccess.freeLeadLimit} complimentary slots remaining for additional invitations. Your workspace stays available even when your allowance is used.` : 'Lead balance is temporarily unavailable. Your existing workspace remains accessible.'}</p></div><Link href={providerPlansHref} className={businessStyles.workspaceAction}>{leadAccess?.hasPaidAccess ? 'Compare plans' : 'Explore plans from R49/month'} <ArrowRight size={16}/></Link></section>
+        <section className={businessStyles.growthStrip}><div><span>YOUR BUSINESS · YOUR NEXT OPPORTUNITY</span><h2>{leadAccess?.locked ? 'Keep your business growing' : 'Build momentum with every opportunity'}</h2><p>{leadAccess ? leadAccess.locked ? leadAccess.limitMessage : leadAccess.hasPaidAccess ? 'Your paid access is active. Keep managing your opportunities and growing your reputation.' : `${leadAccess.freeLeadsRemaining} of ${leadAccess.freeLeadLimit} complimentary leads remaining for new qualifying replies. Your workspace stays available even when your allowance is used.` : 'Lead balance is temporarily unavailable. Your existing workspace remains accessible.'}</p></div><Link href={providerPlansHref} className={businessStyles.workspaceAction}>{leadAccess?.hasPaidAccess ? 'Compare plans' : 'Explore plans from R49/month'} <ArrowRight size={16}/></Link></section>
 
         <section className={`${styles.stats} ${businessStyles.businessStats}`} aria-label="Provider business summary">
           <div className={styles.stat}><span>Open opportunities</span><strong>{openOpportunities.length}</strong></div>
@@ -335,7 +335,7 @@ export default async function ArtisanBusinessPage() {
             <div className={styles.list}>
               <div className={styles.row}><div><strong>Verification</strong><small>Marketplace profile</small></div><span className={styles.status}>{profile.verified ? 'verified' : 'pending'}</span></div>
               <div className={styles.row}><div><strong>Availability</strong><small>Last provider setting</small></div><span>{effectiveAvailability(availability).replaceAll('_', ' ')}</span></div>
-              <div className={styles.row}><div><strong>Free leads remaining</strong><small>Current invitation-based allowance · {leadAccess?.freeLeadLimit ?? '—'} complimentary</small></div><span className={styles.amount}>{leadAccess?.freeLeadsRemaining ?? '—'}</span></div>
+              <div className={styles.row}><div><strong>Monthly leads / once-off credits remaining</strong><small>Viewing, declining and editing a reply do not use additional credits.</small></div><span className={styles.amount}>{leadAccess ? (leadAccess.subscriptionRemaining ?? 0)+' / '+(leadAccess.packRemaining ?? 0) : '—'}</span></div><div className={styles.row}><div><strong>Free leads remaining</strong><small>First qualifying reply only · {leadAccess?.freeLeadLimit ?? '—'} complimentary</small></div><span className={styles.amount}>{leadAccess?.freeLeadsRemaining ?? '—'}</span></div>
             </div>
           </aside>
         </section>

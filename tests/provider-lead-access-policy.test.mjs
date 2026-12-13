@@ -38,3 +38,22 @@ test('rejects an invalid configured free-lead limit', () => {
   assert.equal(parseFreeLeadLimit('nope'), 3);
   assert.equal(parseFreeLeadLimit('5'), 5);
 });
+
+test('monthly limits are enforced and available packs provide fallback',()=>{
+ const subscription={plan_code:'starter_monthly',status:'active',qualified_leads_used:15,qualified_leads_limit:15};
+ const exhausted=buildProviderLeadAccess({usedFreeLeads:3,entitlements:[subscription]});
+ assert.equal(exhausted.locked,true);assert.equal(exhausted.limitReason,'SUBSCRIPTION_LIMIT');
+ const pack={plan_code:'lead_pack_4',status:'active',qualified_leads_used:2,qualified_leads_limit:4};
+ const access=buildProviderLeadAccess({usedFreeLeads:3,entitlements:[subscription,pack]});
+ assert.equal(access.locked,false);assert.equal(access.activePlan.type,'lead_pack');assert.equal(access.packRemaining,2);
+});
+test('allocated opportunities are preserved after exhaustion',()=>{
+ const access=buildProviderLeadAccess({usedFreeLeads:3,allocated:true});
+ assert.equal(access.locked,false);assert.equal(access.allocated,true);
+});
+test('expired subscription and exhausted packs explain the correct reason',()=>{
+ const expired={plan_code:'growth_monthly',status:'expired',ends_at:'2026-01-01T00:00:00Z'};
+ assert.equal(buildProviderLeadAccess({usedFreeLeads:3,entitlements:[expired]}).limitReason,'SUBSCRIPTION_EXPIRED');
+ assert.equal(buildProviderLeadAccess({usedFreeLeads:3,entitlements:[{plan_code:'lead_pack_4',status:'active',qualified_leads_used:4,qualified_leads_limit:4}]}).limitReason,'LEAD_PACK_LIMIT');
+ assert.equal(parseFreeLeadLimit(''),3);
+});

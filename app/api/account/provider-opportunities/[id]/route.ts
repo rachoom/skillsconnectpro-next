@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedAccount } from '@/services/supabase/server';
 import {
+  ProviderLeadLimitError,
   getProviderOpportunityForAccount,
   submitProviderResponseForAccount,
   type SubmitProviderResponseInput,
@@ -86,6 +87,7 @@ function parseProviderResponse(body: unknown): SubmitProviderResponseInput {
 }
 
 function errorResponse(error: unknown) {
+  if(error instanceof ProviderLeadLimitError) return NextResponse.json({error:error.message,code:error.code,plansUrl:'/plans?audience=providers'},{status:409,headers:{'Cache-Control':'private, no-store'}});
   const message = error instanceof Error ? error.message : 'Provider opportunity service failed.';
   const expired = message.toLowerCase().includes('expired');
   const missing = message.toLowerCase().includes('not found');

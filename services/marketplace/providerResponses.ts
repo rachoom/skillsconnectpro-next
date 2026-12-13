@@ -7,12 +7,21 @@ import { buildProviderLeadAccess, parseFreeLeadLimit } from './providerLeadAcces
 import { providerPerformance } from './providerPerformance.js';
 import { providerAchievements } from './providerAchievements.js';
 
+export class ProviderLeadLimitError extends Error {
+  constructor(public readonly code:string,message:string){super(message);this.name='ProviderLeadLimitError';}
+}
+
 type ProviderLeadAccess = {
   freeLeadLimit: number;
   freeLeadsUsed: number;
   freeLeadsRemaining: number;
   hasPaidAccess: boolean;
   locked: boolean;
+  allocated?: boolean;
+  limitReason?: string | null;
+  limitMessage?: string | null;
+  subscriptionRemaining?: number;
+  packRemaining?: number;
   activePlan: {
     id?: string;
     code: string;
@@ -173,26 +182,14 @@ export async function loadProviderLeadAccess(
 ): Promise<ProviderLeadAccess> {
   const supabase = getSupabaseAdmin();
   const providerSubjectId = String(providerId);
-  const countQuery = supabase.from('lead_invitations').select('id', { count: 'exact', head: true }).eq('provider_id', providerId).in('status', ['sent', 'delivered', 'viewed', 'accepted']);
-  const [{ count, error: countError }, { data: entitlementData, error: entitlementError }] = await Promise.all([
-    currentInvitationId ? countQuery.neq('id', currentInvitationId) : countQuery,
-    supabase
-      .from('subscription_entitlements')
-      .select('id, plan_code, status, qualified_leads_used, qualified_leads_limit, starts_at, ends_at')
-      .eq('subject_type', 'provider')
-      .eq('subject_id', providerSubjectId)
-      .in('status', ['trial', 'active'])
-      .order('created_at', { ascending: false }),
+  const [free, entitlements, allocation] = await Promise.all([
+    supabase.from('provider_lead_allocations').select('invitation_id',{count:'exact',head:true}).eq('provider_id',providerId).in('allocation_kind',['free','legacy']),
+    supabase.from('subscription_entitlements').select('id,plan_code,status,qualified_leads_used,qualified_leads_limit,starts_at,ends_at').eq('subject_type','provider').eq('subject_id',providerSubjectId).order('created_at',{ascending:false}).order('id'),
+    currentInvitationId ? supabase.from('provider_lead_allocations').select('invitation_id').eq('provider_id',providerId).eq('invitation_id',currentInvitationId).maybeSingle() : Promise.resolve({data:null,error:null}),
   ]);
+  if(free.error || free.count===null || entitlements.error || allocation.error) throw new Error('Lead balance temporarily unavailable. Please retry; no purchase is needed to resolve this issue.');
+  return buildProviderLeadAccess({usedFreeLeads:free.count,freeLeadLimit:parseFreeLeadLimit(process.env.PROVIDER_FREE_LEAD_LIMIT),entitlements:(entitlements.data??[]) as SubscriptionEntitlementRow[],allocated:Boolean(allocation.data)});
 
-  if (countError) throw new Error(`Unable to check provider lead access: ${countError.message}`);
-  if (entitlementError) throw new Error(`Unable to check provider plan: ${entitlementError.message}`);
-
-  return buildProviderLeadAccess({
-    usedFreeLeads: count ?? 0,
-    freeLeadLimit: parseFreeLeadLimit(process.env.PROVIDER_FREE_LEAD_LIMIT),
-    entitlements: (entitlementData ?? []) as SubscriptionEntitlementRow[],
-  }) as ProviderLeadAccess;
 }
 
 // Invitation access deliberately grants aggregate business insights only, never
@@ -225,25 +222,6 @@ export async function getInvitationBusinessPreview(token: string) {
   return { providerId, name:profile.name?.trim() || [profile.first_name,profile.last_name].filter(Boolean).join(' ') || 'Service provider',
     category:profile.category, location:profile.location, leadAccess, currentLeadAccess, performance,
     achievements:providerAchievements(performance), responded:!response.error && Boolean(response.data) };
-}
-
-async function consumeLeadPackCredit(access: ProviderLeadAccess): Promise<void> {
-  if (access.activePlan?.type !== 'lead_pack' || !access.activePlan.id) return;
-
-  const used = access.activePlan.qualifiedLeadsUsed ?? 0;
-  const limit = access.activePlan.qualifiedLeadsLimit ?? 0;
-  if (used >= limit) throw new Error('Your lead pack has no remaining credits.');
-
-  const { data, error } = await getSupabaseAdmin()
-    .from('subscription_entitlements')
-    .update({ qualified_leads_used: used + 1 })
-    .eq('id', access.activePlan.id)
-    .eq('qualified_leads_used', used)
-    .select('id')
-    .maybeSingle();
-
-  if (error) throw new Error(`Unable to use lead credit: ${error.message}`);
-  if (!data) throw new Error('That lead credit was just used. Please reopen this opportunity.');
 }
 
 async function getProviderOpportunityFromInvitation(
@@ -291,7 +269,7 @@ async function getProviderOpportunityFromInvitation(
     const { error: viewedError } = await supabase
       .from('lead_invitations')
       .update({ status: 'viewed', viewed_at: new Date().toISOString() })
-      .eq('id', invitation.id);
+      .eq('id', invitation.id).in('status',['queued','sent','delivered']);
 
     if (viewedError) {
       console.error('Unable to record provider opportunity view:', viewedError.message);
@@ -396,10 +374,6 @@ async function submitProviderResponseForInvitation(
   ensureTokenActive(invitation);
 
   if (!input.responseType) throw new Error('responseType is required.');
-  const leadAccess = await loadProviderLeadAccess(invitation.provider_id, invitation.id);
-  if (leadAccess.locked && input.responseType !== 'declined') {
-    throw new Error('This opportunity is locked. Choose a provider plan to unlock and respond to more leads.');
-  }
   assertOptionalMoney(input.siteVisitFee, 'siteVisitFee');
   assertOptionalMoney(input.estimateMin, 'estimateMin');
   assertOptionalMoney(input.estimateMax, 'estimateMax');
@@ -414,90 +388,22 @@ async function submitProviderResponseForInvitation(
     throw new Error('estimateMin cannot be greater than estimateMax.');
   }
 
-  const supabase = getSupabaseAdmin();
-  const declined = input.responseType === 'declined';
-  const invitationStatus = declined ? 'declined' : 'accepted';
-
-  const { data: responseData, error: responseError } = await supabase
-    .from('provider_responses')
-    .upsert(
-      {
-        lead_invitation_id: invitation.id,
-        project_id: invitation.project_id,
-        provider_id: invitation.provider_id,
-        response_type: input.responseType,
-        arrival_window_start: input.arrivalWindowStart ?? null,
-        arrival_window_end: input.arrivalWindowEnd ?? null,
-        site_visit_fee: input.siteVisitFee ?? null,
-        estimate_min: input.estimateMin ?? null,
-        estimate_max: input.estimateMax ?? null,
-        estimate_currency: input.estimateCurrency ?? 'ZAR',
-        provider_message: input.providerMessage?.trim() || null,
-        valid_until: input.validUntil ?? null,
-      },
-      { onConflict: 'lead_invitation_id' },
-    )
-    .select('id')
-    .single();
-
-  if (responseError) throw new Error(`Unable to save provider response: ${responseError.message}`);
-  if (!responseData) throw new Error('Unable to save provider response: no row returned.');
-
-  if (!declined) {
-    try {
-      await consumeLeadPackCredit(leadAccess);
-    } catch (creditError) {
-      // The provider response is already durable. Keep the customer workflow
-      // intact and surface the reconciliation failure for operational follow-up.
-      console.error('Provider response saved but lead-pack credit was not consumed:', creditError);
-    }
-  }
-
-  const { error: invitationError } = await supabase
-    .from('lead_invitations')
-    .update({ status: invitationStatus })
-    .eq('id', invitation.id);
-
-  if (invitationError) {
-    throw new Error(`Provider response saved but invitation update failed: ${invitationError.message}`);
-  }
-
-  if (!declined) {
-    const { error: projectError } = await supabase
-      .from('projects')
-      .update({ status: 'responses_received' })
-      .eq('id', invitation.project_id)
-      .in('status', ['assessment_complete', 'matching', 'responses_received']);
-
-    if (projectError) {
-      console.error('Provider response saved but project status update failed:', projectError.message);
-    }
-  }
-
-  const { error: eventError } = await supabase.from('project_status_events').insert({
-    project_id: invitation.project_id,
-    event_type: declined ? 'provider_declined' : 'provider_response_received',
-    actor_type: 'provider',
-    actor_id: String(invitation.provider_id),
-    message: declined
-      ? 'A provider declined the opportunity.'
-      : 'A provider submitted an availability or estimate response.',
-    event_data: {
-      invitationId: invitation.id,
-      responseId: responseData.id,
-      responseType: input.responseType,
-    },
+  const {data,error}=await getSupabaseAdmin().rpc('scp_submit_provider_response',{
+    p_invitation_id:invitation.id,p_provider_id:invitation.provider_id,p_free_limit:parseFreeLeadLimit(process.env.PROVIDER_FREE_LEAD_LIMIT),
+    p_response:{response_type:input.responseType,arrival_window_start:input.arrivalWindowStart??null,arrival_window_end:input.arrivalWindowEnd??null,site_visit_fee:input.siteVisitFee??null,estimate_min:input.estimateMin??null,estimate_max:input.estimateMax??null,estimate_currency:input.estimateCurrency??'ZAR',provider_message:input.providerMessage?.trim()||null,valid_until:input.validUntil??null}
   });
-
-  if (eventError) {
-    console.error('Provider response saved but timeline event failed:', eventError.message);
+  if(error?.message==='LEAD_ALLOWANCE_EXHAUSTED'){
+    const access=await loadProviderLeadAccess(invitation.provider_id,invitation.id);
+    throw new ProviderLeadLimitError(access.limitReason||'LEAD_ALLOWANCE_EXHAUSTED',access.limitMessage||'Your lead allowance changed. Refresh to check your balance before purchasing.');
   }
+  if(error){
+    if(error.code==='22023') throw new Error('This opportunity is closed, expired or the response is invalid. No new lead credit was used.');
+    console.error('Transactional provider reply failed',error.code,error.message);
+    throw new Error('Unable to save your reply right now. Please retry; no additional purchase is required.');
+  }
+  if(!data?.responseId) throw new Error('Unable to confirm your reply. Please refresh before retrying.');
+  return data as {responseId:string;projectId:string;invitationStatus:string};
 
-  return {
-    responseId: responseData.id,
-    projectId: invitation.project_id,
-    invitationStatus,
-  };
 }
 
 export async function submitProviderResponse(

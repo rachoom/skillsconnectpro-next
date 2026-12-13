@@ -22,7 +22,7 @@ export const providerPlans: ProviderPlan[] = [
       { title: 'See the full job before you respond', description: 'View the customer brief, project images, area, timing and preliminary context in one focused workspace.' },
       { title: 'Reply professionally in minutes', description: 'Send availability, a site-visit option, an estimate range or a question without chasing details over multiple calls.' },
     ],
-    included: ['Active provider access', 'Full opportunity briefs', 'Structured response tools', 'Monthly access, cancel any time'],
+    included: ['15 qualifying leads per billing period', 'Full opportunity briefs', 'Structured response tools', 'Monthly access, cancel any time'],
   },
   {
     slug: 'growth', code: 'growth_monthly', name: 'Growth', price: 'R99', cadence: 'per month', kind: 'subscription',
@@ -33,25 +33,25 @@ export const providerPlans: ProviderPlan[] = [
       { title: 'Build a stronger quote-ready routine', description: 'Use clear job information and structured replies to decide faster which work is worth taking on.' },
       { title: 'Designed for regular local service work', description: 'A practical home for plumbers, mechanics, electricians, cleaners and other skilled providers growing their name in the area.' },
     ],
-    included: ['Everything in Starter', 'Ongoing provider access', 'Full job-response workspace', 'Built for regular local work'],
+    included: ['Everything in Starter', '40 qualifying leads per billing period', 'Full job-response workspace', 'Built for regular local work'],
   },
   {
     slug: 'pro', code: 'pro_monthly', name: 'Pro', price: 'R199', cadence: 'per month', kind: 'subscription',
     audience: 'For established service businesses', headline: 'Give your business a serious home in the local skills economy.',
     summary: 'Pro is for teams and established independents who want a reliable digital front door for the work they are best at.',
     benefits: [
-      { title: 'Keep your business ready for the right work', description: 'Maintain uninterrupted access to customer opportunities that fit your service category and operating area.' },
+      { title: 'Keep your business ready for the right work', description: 'Respond to up to 100 new suitable opportunities per billing period.' },
       { title: 'Protect your time with better context', description: 'Review the job information before committing your time, travel and team capacity.' },
       { title: 'A platform that grows with your business', description: 'Your provider access is ready for the richer matching, business tools and category expansion being built into Skills Connect Pro.' },
     ],
-    included: ['Everything in Growth', 'Continuous provider access', 'Complete project context', 'Ready for future business tools'],
+    included: ['Everything in Growth', '100 qualifying leads per billing period', 'Complete project context', 'Ready for future business tools'],
   },
   {
     slug: 'lead-pack-4', code: 'lead_pack_4', name: '4 lead credits', price: 'R99', cadence: 'once-off', kind: 'lead_pack',
     audience: 'For flexible top-ups', headline: 'Four more chances to win the right work.',
     summary: 'A small, once-off lead pack for providers who want flexibility without a monthly commitment.',
     benefits: [
-      { title: 'Four unlocks when you need them', description: 'Use a credit only when you open and respond to a new customer opportunity.' },
+      { title: 'Four unlocks when you need them', description: 'Use one credit on the first qualifying reply to a new opportunity, not when viewing or declining.' },
       { title: 'No monthly plan required', description: 'Top up your access as your workload, capacity and appetite for new work changes.' },
       { title: 'The same complete workspace', description: 'Every unlocked opportunity includes the full brief and the tools to reply clearly.' },
     ],
@@ -63,7 +63,7 @@ export const providerPlans: ProviderPlan[] = [
     summary: 'Ten lead credits for the provider who wants meaningful flexibility and a more confident runway for new work.',
     benefits: [
       { title: 'Ten new opportunity unlocks', description: 'Keep capacity available for the right customer jobs as they come through.' },
-      { title: 'Control your pace', description: 'Use credits only when you choose to open a new opportunity and put your name forward.' },
+      { title: 'Control your pace', description: 'Use one credit on your first qualifying reply. Editing that reply does not use another credit.' },
       { title: 'Make decisions with the full picture', description: 'Review the job context before spending time on a visit, estimate or detailed reply.' },
     ],
     included: ['10 lead credits', 'One-time purchase', 'Flexible use', 'Full opportunity access'],
