@@ -6,12 +6,13 @@ const SESSION_COOKIE = 'scp_ai_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 type UsageProfile = {
-  kind: 'customer_project' | 'provider_onboarding' | 'quick_intent';
+  kind: 'customer_project' | 'provider_onboarding' | 'quick_intent' | 'live_assistant';
   hasImage: boolean;
   reserveCents: number;
   sessionLimit: number;
   imageLimit: number;
   windowSeconds: number;
+  accountId?: string;
 };
 
 export type UsageReservation = {
@@ -119,7 +120,7 @@ export async function reserveAiUsage(request: Request, profile: UsageProfile): P
   try {
     const session = getSession(request);
     const { data, error } = await getSupabaseAdmin().rpc('reserve_ai_usage', {
-      p_session_hash: hash(session.value),
+      p_session_hash: hash(profile.accountId ? `live-assistant:${profile.accountId}` : session.value),
       p_ip_hash: hash(clientIp(request)),
       p_usage_kind: profile.kind,
       p_has_image: profile.hasImage,
@@ -196,14 +197,16 @@ function estimatedCents(model: string, response: unknown, maximum: number) {
   return { cents: Math.max(1, Math.min(maximum, cents)), input, output };
 }
 
-export async function settleAiUsage(reservation: UsageReservation | null, model: string, response: unknown) {
+export async function settleAiUsage(
+  reservation: UsageReservation | null, model: string, response: unknown, useReservedAmount = false,
+) {
   if (!reservation || reservation.settled) return;
   reservation.settled = true;
   const amount = estimatedCents(model, response, reservation.reserveCents);
   try {
     const { error } = await getSupabaseAdmin().rpc('settle_ai_usage', {
       p_reservation_id: reservation.id,
-      p_settled_cents: amount.cents,
+      p_settled_cents: useReservedAmount ? reservation.reserveCents : amount.cents,
       p_input_tokens: amount.input,
       p_output_tokens: amount.output,
       p_model: model,
@@ -277,4 +280,14 @@ export const providerOnboardingUsage = (): UsageProfile => ({
   sessionLimit: 5,
   imageLimit: 5,
   windowSeconds: 60 * 60 * 24,
+});
+
+export const liveAssistantUsage = (accountId: string): UsageProfile => ({
+  kind: 'live_assistant',
+  hasImage: false,
+  reserveCents: 300,
+  sessionLimit: 3,
+  imageLimit: 0,
+  windowSeconds: 60 * 60 * 24,
+  accountId,
 });

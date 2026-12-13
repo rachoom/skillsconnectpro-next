@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { HomeImprovementAssistant } from '@/components/HomeImprovementAssistant';
+import { liveAssistantEnabled } from '@/services/liveAssistant';
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -20,6 +21,7 @@ export default async function AssistantPage({ searchParams }: Props) {
     <HomeImprovementAssistant
       initialPrompt={firstValue(params.prompt)}
       initialIntent={firstValue(params.intent)}
+      showLiveVoice={liveAssistantEnabled()}
     />
   );
 }

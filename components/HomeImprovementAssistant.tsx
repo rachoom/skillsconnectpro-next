@@ -22,6 +22,7 @@ import {
   UserSearch,
 } from 'lucide-react';
 import styles from './HomeImprovementAssistant.module.css';
+import { LiveMarketplaceAssistant } from './LiveMarketplaceAssistant';
 
 type AssistantIntent = 'plan' | 'photo' | 'estimate' | 'find';
 
@@ -112,9 +113,11 @@ const destinationFor = (intent: AssistantIntent, prompt = '', entryMode = '') =>
 export const HomeImprovementAssistant = ({
   initialPrompt = '',
   initialIntent = '',
+  showLiveVoice = false,
 }: {
   initialPrompt?: string;
   initialIntent?: string;
+  showLiveVoice?: boolean;
 }) => {
   const router = useRouter();
   const [prompt, setPrompt] = useState(initialPrompt);
@@ -228,6 +231,8 @@ export const HomeImprovementAssistant = ({
               <span>Choose a starting point, or tell us what you need.</span>
             </div>
           </div>
+
+          {showLiveVoice && <LiveMarketplaceAssistant />}
 
           <div className={styles.actionList} aria-label="Assistant options">
             {actions.map(({ intent, label, detail, icon: Icon }) => {
