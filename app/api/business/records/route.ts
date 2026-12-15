@@ -31,8 +31,16 @@ export async function POST(request: Request) {
       case 'add_site':
         result = await supabase.from('business_sites').insert({ organisation_id: organisationId, name: field(body.name, 140), address: field(body.address, 300), property_type: field(body.propertyType, 60), reference: field(body.reference, 80), manager_name: field(body.managerName, 100) }).select('id').single();
         break;
+      case 'update_site':
+        if (!id(body.siteId)) return NextResponse.json({ error: 'Select a site.' }, { status: 400 });
+        result = await supabase.from('business_sites').update({ name: field(body.name, 140), address: field(body.address, 300), property_type: field(body.propertyType, 60), reference: field(body.reference, 80), manager_name: field(body.managerName, 100) }).eq('organisation_id', organisationId).eq('id', id(body.siteId)).select('id').single();
+        break;
       case 'add_contractor':
         result = await supabase.from('business_contractors').insert({ organisation_id: organisationId, display_name: field(body.name, 140), trade: field(body.trade, 80), contact_email: field(body.email, 254), contact_phone: field(body.phone, 40), private_notes: field(body.notes, 1000) }).select('id').single();
+        break;
+      case 'update_contractor':
+        if (!id(body.contractorId)) return NextResponse.json({ error: 'Select a contractor.' }, { status: 400 });
+        result = await supabase.from('business_contractors').update({ display_name: field(body.name, 140), trade: field(body.trade, 80), contact_email: field(body.email, 254), contact_phone: field(body.phone, 40), private_notes: field(body.notes, 1000) }).eq('organisation_id', organisationId).eq('id', id(body.contractorId)).select('id').single();
         break;
       case 'track_document':
         result = await supabase.rpc('business_track_document', { p_org: organisationId, p_contractor: id(body.contractorId), p_type: field(body.documentType, 40), p_expires_on: field(body.expiresOn, 20) || null });
