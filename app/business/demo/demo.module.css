@@ -6,6 +6,8 @@
 .mark { width:31px; height:31px; display:grid; place-items:center; border-radius:9px; background:#ffda20; color:#171500; }
 .header nav { display:flex; gap:18px; font-size:.85rem; }
 .shell { max-width:1300px; margin:auto; padding:32px 20px 80px; }
+.shell[aria-busy='true'] { opacity:.55; }
+.loading { max-width:1300px; margin:0 auto; padding:13px 20px 0; color:#f2d160; font-weight:700; }
 .eyebrow { color:#f2d160; letter-spacing:.13em; font-size:.7rem; font-weight:850; text-transform:uppercase; }
 .intro { margin:0 0 25px; }
 .intro h1 { max-width:850px; font-size:clamp(2rem,4vw,3.4rem); line-height:1.1; letter-spacing:-.045em; margin:12px 0; }
@@ -56,6 +58,7 @@
 :global(html[data-scp-theme='light']) .page { background:#f5f5f0; color:#1b211a; }
 :global(html[data-scp-theme='light']) .header,:global(html[data-scp-theme='light']) .metrics > div,:global(html[data-scp-theme='light']) .panel,:global(html[data-scp-theme='light']) .stepRow { background:#fff; border-color:#d6d9cb; }
 :global(html[data-scp-theme='light']) .eyebrow { color:#6e5600; }
+:global(html[data-scp-theme='light']) .loading { color:#6e5600; }
 :global(html[data-scp-theme='light']) .intro p,:global(html[data-scp-theme='light']) .panel p,:global(html[data-scp-theme='light']) .metrics small,:global(html[data-scp-theme='light']) .facts dt,:global(html[data-scp-theme='light']) .recordButton small,:global(html[data-scp-theme='light']) .history li span { color:#4d584d; }
 :global(html[data-scp-theme='light']) .navigation button,:global(html[data-scp-theme='light']) .quickActions button { background:#fff9da; color:#4d3e00; }
 :global(html[data-scp-theme='light']) .task,:global(html[data-scp-theme='light']) .stepRow[aria-current='step'],:global(html[data-scp-theme='light']) .notice,:global(html[data-scp-theme='light']) .answer { background:#fff9dc; color:#28250c !important; border-color:#b99c37; }

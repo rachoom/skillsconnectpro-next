@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import styles from './demo.module.css';
 
@@ -28,6 +28,8 @@ const defaultVisit = () => { const day=new Date(); day.setDate(day.getDate()+2);
 const rand = (amount:number) => new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:0}).format(amount);
 
 export function BusinessDemo() {
+  const [ready,setReady] = useState(false);
+  useEffect(()=>setReady(true),[]);
   const [step,setStep] = useState(0);
   const [progress,setProgress] = useState(-1);
   const [priority,setPriority] = useState('Urgent');
@@ -64,7 +66,8 @@ export function BusinessDemo() {
   const completed=progress>=0;
   return <main className={styles.page}>
     <header className={styles.header}><div className={styles.headerInner}><Link className={styles.brand} href="/business"><span className={styles.mark}>S</span> SCP Business</Link><nav aria-label="Demo links"><Link href="/business#enquire">Book a demo</Link><Link href="/business/workspace">Workspace</Link></nav></div></header>
-    <div className={styles.shell}>
+    {!ready&&<p className={styles.loading} role="status">Preparing interactive demo…</p>}
+    <div className={styles.shell} inert={!ready} aria-busy={!ready}>
       <div className={styles.intro}><span className={styles.eyebrow}>Interactive demonstration · fictional data</span><h1>Run a maintenance job from request to completion.</h1><p>Tap each step and perform the sample action. This demo stays in your browser: it does not change business records, contact contractors, or process payments.</p></div>
       <div className={styles.metrics}><div><small>Fictional company</small><strong>Riverview Property Co.</strong></div><div><small>Properties</small><strong>3 sample sites</strong></div><div><small>Unit 14 request</small><strong>{!completed?'Draft':progress>=6?'Completed':stages[progress].name}</strong></div><div><small>Quotation</small><strong>{progress>=3?rand(quote):'Not recorded'}</strong></div></div>
       <div className={styles.layout}><section id="stage-panel" className={styles.panel} aria-labelledby="stage-title"><span className={styles.eyebrow}>Step {step+1} of {stages.length}</span><h2 id="stage-title">{stages[step].name}</h2><p>{stages[step].body}</p>
