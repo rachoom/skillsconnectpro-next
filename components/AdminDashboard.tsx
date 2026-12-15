@@ -408,6 +408,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
             <button onClick={onBack} className="mb-4 text-xs font-bold uppercase tracking-widest text-zinc-500 hover:text-amber-300">← Back to Home</button>
             <h1 className="text-4xl font-black">Admin <span className="text-amber-300">Dashboard</span></h1>
             <p className="mt-2 text-zinc-400">Provider management, customer outcomes and network moderation.</p>
+            <a href="/business/admin" className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-amber-400/50 px-4 text-sm font-bold text-amber-200">Commercial Command Centre →</a>
           </div>
           <button onClick={() => void fetchData()} className="rounded-xl bg-zinc-800 px-6 py-3 text-xs font-black uppercase tracking-wider hover:bg-zinc-700">Refresh data</button>
         </header>

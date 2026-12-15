@@ -161,6 +161,7 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
             <a href="#services">Services</a>
             <a href="#how-it-works">How it works</a>
             <Link href="/my-projects">My Projects</Link>
+            <Link href="/business">For Business</Link>
             <Link href="/assistant">{assistantName}</Link>
             <Link href="/browse-providers">Find a provider</Link>
             <Link href="/plans?audience=providers">Provider plans</Link>
@@ -189,6 +190,7 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
             <a href="#services" onClick={closeMenu}>Explore services</a>
             <a href="#how-it-works" onClick={closeMenu}>How it works</a>
             <Link href="/my-projects" onClick={closeMenu}>My Projects</Link>
+            <Link href="/business" onClick={closeMenu}>For Business</Link>
             <Link href="/browse-providers" onClick={closeMenu}>Find a provider</Link>
             <Link href="/assistant" onClick={closeMenu}>{assistantName}</Link>
             <Link href="/estimator" onClick={closeMenu}>Project estimator</Link>
@@ -466,7 +468,7 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
 
       <footer className={styles.footer}>
         <Link href="/" className={styles.brand} aria-label="Skills Connect Pro home"><Image src="/logo-new.svg" alt="Skills Connect Pro" width={220} height={58} /></Link>
-        <div><Link href="/get-help">Request a service</Link><Link href="/browse-providers">Find a provider</Link><Link href="/assistant">{assistantName}</Link><Link href="/plans?audience=providers">Provider plans</Link><Link href="/terms">Terms</Link><Link href="/privacy-policy">Privacy</Link></div>
+        <div><Link href="/get-help">Request a service</Link><Link href="/browse-providers">Find a provider</Link><Link href="/business">For Business</Link><Link href="/assistant">{assistantName}</Link><Link href="/plans?audience=providers">Provider plans</Link><Link href="/terms">Terms</Link><Link href="/privacy-policy">Privacy</Link></div>
         <p>Starting in Ekurhuleni. Built to grow across Mzansi. Customers contract directly with independent providers.</p>
       </footer>
     </main>
