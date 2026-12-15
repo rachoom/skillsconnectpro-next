@@ -30,6 +30,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly',
       priority: 0.8,
     },
+    { url: `${baseUrl}/business`, changeFrequency: 'monthly', priority: 0.8 },
     {url:baseUrl+'/services',changeFrequency:'weekly',priority:0.85},
     ...LOCAL_SERVICES.map(s=>({url:baseUrl+localPath(s),changeFrequency:'weekly' as const,priority:0.75})),
   ];

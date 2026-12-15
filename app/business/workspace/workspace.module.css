@@ -1,0 +1,60 @@
+.page { min-height:100vh; background:#0b0c0a; color:#f5f5ed; }
+.header { border-bottom:1px solid #36372e; background:#141510; position:sticky; top:0; z-index:20; }
+.headerInner { max-width:1300px; margin:auto; min-height:69px; padding:10px 20px; display:flex; justify-content:space-between; align-items:center; gap:15px; }
+.header a { color:inherit; text-decoration:none; }
+.brand { display:flex; align-items:center; gap:10px; font-weight:850; font-size:1rem; }
+.mark { display:grid; place-items:center; border-radius:9px; width:31px; height:31px; background:#ffda20; color:#171500; }
+.headerLinks { display:flex; gap:18px; color:#dbddca; font-size:.83rem; }
+.shell { max-width:1300px; margin:auto; padding:30px 20px 80px; }
+.intro { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:26px; }
+.eyebrow { color:#f2d160; letter-spacing:.13em; font-size:.69rem; font-weight:850; text-transform:uppercase; }
+.intro h1 { margin:10px 0; font-size:clamp(2rem,4vw,3.3rem); letter-spacing:-.045em; line-height:1.1; }
+.intro p { color:#bdc0b6; margin:0; }
+.switcher { border:1px solid #55564b; background:#20211d; color:#fff; border-radius:10px; padding:12px; max-width:210px; }
+.tabs { display:flex; gap:7px; overflow:auto; scrollbar-width:thin; padding:4px 0 13px; margin-bottom:18px; }
+.tabs button { flex:none; border:1px solid #42443a; color:#c8cbc1; background:#181a16; border-radius:11px; padding:12px 15px; font-weight:700; cursor:pointer; }
+.tabs button[aria-current='page'] { background:#ffda20; color:#181600; border-color:#ffda20; }
+.grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; }
+.metric,.panel,.form,.row { border:1px solid #383a32; background:#191b17; border-radius:17px; }
+.metric { padding:19px; text-decoration:none; color:inherit; min-height:118px; display:flex; flex-direction:column; justify-content:space-between; }
+.metric span { color:#bfc2b8; font-size:.78rem; }
+.metric strong { font-size:1.7rem; line-height:1; }
+.metric:hover,.row:hover { border-color:#ad973e; }
+.panel { padding:23px; margin-top:17px; }
+.panel h2 { margin:0 0 17px; font-size:1.2rem; letter-spacing:-.02em; }
+.panel p { color:#bdc0b6; }
+.list { display:grid; gap:10px; }
+.row { display:flex; gap:14px; align-items:center; justify-content:space-between; padding:16px; color:inherit; text-decoration:none; }
+.row strong,.row small { display:block; }
+.row small { color:#b6b9ae; margin-top:5px; line-height:1.45; }
+.badge { border:1px solid #827335; color:#f6d855; border-radius:99px; padding:6px 9px; font-size:.69rem; text-transform:capitalize; white-space:nowrap; }
+.form { margin-top:18px; padding:22px; display:grid; gap:13px; }
+.form h2 { margin:0; font-size:1.18rem; }
+.form label { display:grid; gap:6px; color:#e0e2d9; font-size:.84rem; font-weight:650; }
+.form input,.form select,.form textarea { width:100%; min-height:44px; padding:11px 12px; border-radius:10px; border:1px solid #55584d; background:#0c0d0a; color:#f7f7f0; font:inherit; }
+.form textarea { min-height:90px; }
+.form input:focus,.form select:focus,.form textarea:focus { outline:2px solid #f9d522; outline-offset:1px; }
+.formColumns { display:grid; grid-template-columns:1fr 1fr; gap:13px; }
+.form button,.button { min-height:47px; border:0; border-radius:10px; padding:11px 15px; background:#ffda20; color:#141200; font-weight:850; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+.form button:disabled { opacity:.55; cursor:wait; }
+.alert { background:#381e1e; color:#ffd0c9; border:1px solid #9c5a56; padding:11px; border-radius:10px; }
+.success { background:#1d3527; color:#b7f4ce; border:1px solid #56805d; padding:11px; border-radius:10px; }
+.split { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(300px,.8fr); gap:17px; }
+.empty { border:1px dashed #595d4d; border-radius:14px; color:#c3c6b9; padding:23px; }
+.fine { color:#b9bcb0; font-size:.81rem; }
+.actions { display:flex; flex-wrap:wrap; gap:9px; }
+.actions button { border:1px solid #827238; color:#f2d35e; background:#222118; border-radius:9px; padding:10px 12px; cursor:pointer; }
+@media(max-width:900px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .split { grid-template-columns:1fr; } }
+@media(max-width:600px) { .shell { padding:19px 14px 70px; } .headerInner { padding-inline:14px; } .brand { font-size:.84rem; } .headerLinks { gap:9px; font-size:.73rem; } .headerLinks a:first-child { display:none; } .intro { align-items:start; flex-direction:column; } .switcher { max-width:100%; width:100%; } .grid { gap:9px; } .metric { min-height:100px; padding:14px; } .metric strong { font-size:1.45rem; } .panel,.form { padding:17px; } .formColumns { grid-template-columns:1fr; } .row { align-items:flex-start; } .row .badge { white-space:normal; text-align:center; } }
+:global(html[data-scp-theme='light']) .page { background:#f5f5f0; color:#1b211a; }
+:global(html[data-scp-theme='light']) .header { background:#fff; border-color:#d9dccf; }
+:global(html[data-scp-theme='light']) .headerLinks,:global(html[data-scp-theme='light']) .intro p { color:#4a5449; }
+:global(html[data-scp-theme='light']) .eyebrow { color:#6e5600; }
+:global(html[data-scp-theme='light']) .switcher,:global(html[data-scp-theme='light']) .tabs button,:global(html[data-scp-theme='light']) .metric,:global(html[data-scp-theme='light']) .panel,:global(html[data-scp-theme='light']) .form,:global(html[data-scp-theme='light']) .row { background:#fff; border-color:#d6d9cb; color:#1b211a; }
+:global(html[data-scp-theme='light']) .tabs button[aria-current='page'] { background:#ffda20; border-color:#bc9e17; color:#171500; }
+:global(html[data-scp-theme='light']) .metric span,:global(html[data-scp-theme='light']) .panel p,:global(html[data-scp-theme='light']) .row small,:global(html[data-scp-theme='light']) .fine { color:#4d584d; }
+:global(html[data-scp-theme='light']) .badge { color:#554500; border-color:#9e8430; background:#fff9db; }
+:global(html[data-scp-theme='light']) .form label { color:#263028; }
+:global(html[data-scp-theme='light']) .form input,:global(html[data-scp-theme='light']) .form select,:global(html[data-scp-theme='light']) .form textarea { background:#fff; color:#171d17; border-color:#afb6a9; }
+:global(html[data-scp-theme='light']) .empty { border-color:#abb2a1; color:#465045; }
+:global(html[data-scp-theme='light']) .actions button { color:#4d3e00; background:#fff9da; }
