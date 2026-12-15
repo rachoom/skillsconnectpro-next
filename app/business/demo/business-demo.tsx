@@ -1,27 +1,94 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import styles from '../workspace/workspace.module.css';
+import styles from './demo.module.css';
 
-const stages=[
-  {name:'Request received',body:'A manager reports a leaking pipe at Unit 14, Riverview Court.'},
-  {name:'Assessment',body:'The guided assistant flags an urgent plumbing issue and recommends an inspection. This is a fictional example.'},
-  {name:'Contractor identified',body:'A preferred plumbing contractor is selected from the fictional company network.'},
-  {name:'Quotation received',body:'A R2,450 quotation is recorded for the repair.'},
-  {name:'Approval',body:'An authorised operations manager approves R2,450.'},
-  {name:'Scheduled',body:'The job is scheduled for the next available visit.'},
-  {name:'Completion',body:'The contractor submits completion photos and the coordinator confirms the work.'},
-  {name:'Maintenance history',body:'The completed request is retained on Riverview Court’s property record.'},
+const stages = [
+  { name:'Request received', body:'Create a maintenance request for a leaking pipe at Unit 14, Riverview Court.', action:'Create sample request' },
+  { name:'Assessment', body:'Assess the issue and record its priority. The assistant can suggest a priority, while a person decides what to do.', action:'Record assessment' },
+  { name:'Contractor identified', body:'Select one of the company’s fictional preferred contractors. This does not send an invitation.', action:'Assign sample contractor' },
+  { name:'Quotation received', body:'Record the amount supplied by the contractor. A quotation is separate from an initial estimate.', action:'Record sample quote' },
+  { name:'Approval', body:'An authorised manager explicitly approves the fictional quotation before work is scheduled.', action:'Approve sample quote' },
+  { name:'Scheduled', body:'Set a visit date after approval. Scheduling here does not contact a real contractor.', action:'Schedule sample visit' },
+  { name:'Completion', body:'Record a completion note after the visit. The example then appears in the site’s maintenance history.', action:'Record sample completion' },
+  { name:'Maintenance history', body:'Review the completed job on Riverview Court’s fictional property record.', action:'Add to sample history' },
+] as const;
+
+const sampleSites = [
+  { name:'Riverview Court', detail:'24 residential units · Unit 14 leak', active:true },
+  { name:'Market Square', detail:'Retail site · no open work', active:false },
+  { name:'Oakfield Offices', detail:'Office building · no open work', active:false },
 ];
-export function BusinessDemo(){
-  const [step,setStep]=useState(0);
-  const [question,setQuestion]=useState(false);
-  return <main className={styles.page}><header className={styles.header}><div className={styles.headerInner}><Link className={styles.brand} href="/business"><span className={styles.mark}>S</span> SCP Business</Link><div className={styles.headerLinks}><Link href="/business#enquire">Book a demo</Link><Link href="/business/workspace">Workspace</Link></div></div></header><div className={styles.shell}>
-    <div className={styles.intro}><div><span className={styles.eyebrow}>Interactive demonstration · fictional data</span><h1>See the whole job come together.</h1><p>Explore a sample property management workflow. This demonstration never contacts contractors or changes live records.</p></div></div>
-    <div className={styles.grid}><div className={styles.metric}><span>Fictional company</span><strong style={{fontSize:'1.2rem'}}>Riverview Property Co.</strong></div><div className={styles.metric}><span>Example sites</span><strong>3</strong></div><div className={styles.metric}><span>Example request</span><strong style={{fontSize:'1.2rem'}}>Unit 14 · Leak</strong></div><div className={styles.metric}><span>Quoted amount</span><strong>R2,450</strong></div></div>
-    <div className={styles.split}><section className={styles.panel}><span className={styles.eyebrow}>Step {step+1} of {stages.length}</span><h2 style={{fontSize:'1.7rem',marginTop:12}}>{stages[step].name}</h2><p>{stages[step].body}</p><div className={styles.actions}><button disabled={step===0} onClick={()=>setStep(step-1)}>← Previous</button><button disabled={step===stages.length-1} onClick={()=>setStep(step+1)}>Continue →</button><button onClick={()=>setStep(0)}>Restart</button></div><div className={styles.list} style={{marginTop:22}}>{stages.map((s,i)=><button key={s.name} className={styles.row} style={{textAlign:'left',cursor:'pointer',color:'inherit'}} onClick={()=>setStep(i)}><strong>{i+1}. {s.name}</strong><span className={styles.badge}>{i===step?'Viewing':i<step?'Earlier':'Explore'}</span></button>)}</div></section>
-      <aside><section className={styles.panel}><span className={styles.eyebrow}>Sample request</span><h2 style={{marginTop:12}}>Riverview Court · Unit 14</h2><p>Plumbing · Urgent · Assisted coordination</p><p className={styles.fine}>The sample operations team retains its own contractor. The SCP team would assist with follow-ups during a real pilot.</p><p>Estimate: not recorded</p><p>Quotation: {step>=3?'R2,450':'Awaiting quotation'}</p><p>Approved: {step>=4?'R2,450':'Not approved'}</p><p>Payment: not recorded</p></section><section className={styles.panel}><h2>Operations Assistant example</h2><button className={styles.button} onClick={()=>setQuestion(!question)}>Ask: What needs attention?</button>{question&&<p role="status">In this fictional example, Unit 14’s urgent leak needs an assessment{step>=3?' and a quotation decision':''}. No real system action has been taken.</p>}<p className={styles.fine}>The live business pilot uses recorded company data and requires explicit approval for financial actions.</p></section></aside>
-    </div><div className={styles.panel}><h2>Ready to discuss your workflow?</h2><p>Explore a demo with your own maintenance scenarios and contractor arrangements.</p><Link href="/business#enquire" className={styles.button}>Book a Business Demo</Link></div>
-  </div></main>;
+const sampleContractors = [
+  { name:'Mpho Plumbing', trade:'Plumbing', availability:'Sample preferred contractor' },
+  { name:'Lebo Maintenance', trade:'General maintenance', availability:'Sample alternative' },
+];
+const defaultVisit = () => { const day=new Date(); day.setDate(day.getDate()+2); return day.toISOString().slice(0,10); };
+const rand = (amount:number) => new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:0}).format(amount);
+
+export function BusinessDemo() {
+  const [step,setStep] = useState(0);
+  const [progress,setProgress] = useState(-1);
+  const [priority,setPriority] = useState('Urgent');
+  const [contractor,setContractor] = useState(sampleContractors[0].name);
+  const [quote,setQuote] = useState(2450);
+  const [visit,setVisit] = useState(defaultVisit);
+  const [completion,setCompletion] = useState('Pipe repaired, leak tested, and the work area cleared.');
+  const [assistantAnswer,setAssistantAnswer] = useState('');
+  const [notice,setNotice] = useState('');
+  const [showHistory,setShowHistory] = useState(false);
+  const [selectedSite,setSelectedSite] = useState('Riverview Court');
+
+  function move(to:number) { setStep(Math.max(0,Math.min(stages.length-1,to))); setNotice(''); }
+  function restart() { setStep(0); setProgress(-1); setPriority('Urgent'); setContractor(sampleContractors[0].name); setQuote(2450); setVisit(defaultVisit()); setCompletion('Pipe repaired, leak tested, and the work area cleared.'); setAssistantAnswer(''); setShowHistory(false); setSelectedSite('Riverview Court'); setNotice('Sample reset. Start by creating the request.'); }
+  function record(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (progress !== step-1) return;
+    if (step===3 && (!Number.isFinite(quote) || quote<=0)) { setNotice('Enter a quoted amount greater than zero.'); return; }
+    if (step===5 && !visit) { setNotice('Choose a visit date.'); return; }
+    if (step===6 && completion.trim().length<8) { setNotice('Add a short completion note.'); return; }
+    setProgress(step); setAssistantAnswer('');
+    if (step===7) { setShowHistory(true); setNotice('The completed job is now in the fictional site history.'); }
+    else { setNotice(`${stages[step].name} recorded in the fictional workflow.`); setStep(step+1); }
+  }
+  function ask(topic:'attention'|'quote'|'contractor') {
+    const reply = topic==='attention'
+      ? progress<0 ? 'The Unit 14 leak is still a draft. Create the sample request to begin.' : progress<1 ? 'Unit 14 needs an assessment.' : progress<4 ? `Unit 14 is ${priority.toLowerCase()}. ${progress<2?'Assign a contractor next.':progress<3?'Record the contractor’s quotation next.':'The quotation needs an authorised approval.'}` : progress<6 ? 'The approved repair is ready for scheduling or completion.' : 'The repair is completed in this fictional example.'
+      : topic==='quote' ? progress<3 ? 'No quotation has been recorded. A maintenance request does not generate a quotation automatically.' : progress<4 ? `${contractor} quoted ${rand(quote)}. An authorised manager must approve it.` : `${rand(quote)} was approved in this fictional workflow. No payment was recorded.`
+        : progress<2 ? 'No contractor has been assigned yet. Open Step 3 to choose a preferred contractor.' : `${contractor} is the selected fictional contractor. No real invitation or message was sent.`;
+    setAssistantAnswer(reply);
+  }
+  const nextRequired=progress+1;
+  const completed=progress>=0;
+  return <main className={styles.page}>
+    <header className={styles.header}><div className={styles.headerInner}><Link className={styles.brand} href="/business"><span className={styles.mark}>S</span> SCP Business</Link><nav aria-label="Demo links"><Link href="/business#enquire">Book a demo</Link><Link href="/business/workspace">Workspace</Link></nav></div></header>
+    <div className={styles.shell}>
+      <div className={styles.intro}><span className={styles.eyebrow}>Interactive demonstration · fictional data</span><h1>Run a maintenance job from request to completion.</h1><p>Tap each step and perform the sample action. This demo stays in your browser: it does not change business records, contact contractors, or process payments.</p></div>
+      <div className={styles.metrics}><div><small>Fictional company</small><strong>Riverview Property Co.</strong></div><div><small>Properties</small><strong>3 sample sites</strong></div><div><small>Unit 14 request</small><strong>{!completed?'Draft':progress>=6?'Completed':stages[progress].name}</strong></div><div><small>Quotation</small><strong>{progress>=3?rand(quote):'Not recorded'}</strong></div></div>
+      <div className={styles.layout}><section id="stage-panel" className={styles.panel} aria-labelledby="stage-title"><span className={styles.eyebrow}>Step {step+1} of {stages.length}</span><h2 id="stage-title">{stages[step].name}</h2><p>{stages[step].body}</p>
+        <div className={styles.navigation}><button type="button" disabled={step===0} onClick={()=>move(step-1)}>← Previous</button><button type="button" disabled={step===stages.length-1} onClick={()=>move(step+1)}>Continue →</button><button type="button" onClick={restart}>Restart</button></div>
+        {progress<step-1 ? <div className={styles.task}><strong>Earlier steps are needed first.</strong><p>Explore any step, then return to the next action to run the sample in order.</p><button className={styles.primary} onClick={()=>move(nextRequired)}>Go to Step {nextRequired+1} →</button></div>
+          : progress>=step ? <div className={styles.task}><strong>Recorded in this sample</strong><p>{step===7?'Open the fictional site record below to review the history.':'The sample action for this step is complete.'}</p>{step<stages.length-1?<button className={styles.primary} onClick={()=>move(step+1)}>View next step →</button>:<button className={styles.primary} onClick={()=>{setSelectedSite('Riverview Court');setShowHistory(true);document.getElementById('demo-history')?.scrollIntoView({behavior:'smooth',block:'start'});}}>View maintenance history →</button>}</div>
+          : <form className={styles.task} onSubmit={record}>
+              {step===0&&<div className={styles.sampleBrief}><strong>Unit 14 · Leaking pipe</strong><span>Riverview Court · Plumbing · Assisted coordination</span><p>A resident reports a leaking pipe beneath the kitchen sink.</p></div>}
+              {step===1&&<label>Priority<select value={priority} onChange={e=>setPriority(e.target.value)}><option>Urgent</option><option>Planned</option><option>Emergency</option></select></label>}
+              {step===2&&<label>Preferred contractor<select value={contractor} onChange={e=>setContractor(e.target.value)}>{sampleContractors.map(c=><option key={c.name} value={c.name}>{c.name} · {c.trade}</option>)}</select></label>}
+              {step===3&&<><label>Quoted amount (ZAR)<input type="number" min="1" step="0.01" value={quote} onChange={e=>setQuote(Number(e.target.value))} required /></label><p>No expenditure is approved by recording a quote.</p></>}
+              {step===4&&<div className={styles.sampleBrief}><strong>Manager approval · {rand(quote)}</strong><span>{contractor} · fictional quotation</span><p>This is an explicit approval within the demo only.</p></div>}
+              {step===5&&<label>Sample visit date<input type="date" value={visit} onChange={e=>setVisit(e.target.value)} required /></label>}
+              {step===6&&<label>Completion note<textarea value={completion} minLength={8} onChange={e=>setCompletion(e.target.value)} required /></label>}
+              {step===7&&<div className={styles.sampleBrief}><strong>Riverview Court · Unit 14</strong><span>{contractor} · {rand(quote)} approved · visit {visit}</span><p>{completion}</p></div>}
+              <button type="submit" className={styles.primary}>{stages[step].action} →</button>
+            </form>}
+        {notice&&<p role="status" className={styles.notice}>{notice}</p>}
+        <div className={styles.stepList} aria-label="Demo steps">{stages.map((stage,i)=><button type="button" key={stage.name} className={styles.stepRow} aria-current={i===step?'step':undefined} onClick={()=>move(i)}><strong>{i+1}. {stage.name}</strong><span>{i===step?'Viewing':i<=progress?'Recorded':'Explore'}</span></button>)}</div>
+      </section>
+      <aside><section className={styles.panel}><span className={styles.eyebrow}>Sample records</span><h2>Riverview Court · Unit 14</h2><p>Plumbing · {priority} · Assisted coordination</p><dl className={styles.facts}><div><dt>Contractor</dt><dd>{progress>=2?contractor:'Not assigned'}</dd></div><div><dt>Estimate</dt><dd>Not recorded</dd></div><div><dt>Quotation</dt><dd>{progress>=3?rand(quote):'Awaiting quotation'}</dd></div><div><dt>Approved</dt><dd>{progress>=4?rand(quote):'Not approved'}</dd></div><div><dt>Scheduled</dt><dd>{progress>=5?visit:'Not scheduled'}</dd></div><div><dt>Payment</dt><dd>Not recorded</dd></div></dl></section>
+      <section className={styles.panel}><h2>Operations Assistant preview</h2><p>These scripted sample answers follow the fictional records above. The signed-in workspace has the live read-only assistant.</p><div className={styles.quickActions}><button onClick={()=>ask('attention')}>What needs attention?</button><button onClick={()=>ask('quote')}>What about the quote?</button><button onClick={()=>ask('contractor')}>Who is assigned?</button></div>{assistantAnswer&&<p role="status" className={styles.answer}>{assistantAnswer}</p>}</section></aside></div>
+      <section className={styles.panel}><h2>Property and contractor records</h2><div className={styles.recordGrid}><div><h3>Properties & Sites</h3>{sampleSites.map(site=><button className={styles.recordButton} key={site.name} onClick={()=>{setSelectedSite(site.name);setShowHistory(true);document.getElementById('demo-history')?.scrollIntoView({behavior:'smooth',block:'start'});}}><strong>{site.name}</strong><small>{site.detail}</small><span>View →</span></button>)}</div><div><h3>Preferred contractors</h3>{sampleContractors.map(c=><button className={styles.recordButton} key={c.name} onClick={()=>{setStep(2);setContractor(c.name);setNotice(`${c.name} selected for the fictional contractor step. Complete preceding steps to record the assignment.`);document.getElementById('stage-panel')?.scrollIntoView({behavior:'smooth',block:'start'});}}><strong>{c.name}</strong><small>{c.trade} · {c.availability}</small><span>Open →</span></button>)}</div></div>
+      <div id="demo-history" className={styles.history}><h3>{showHistory?`${selectedSite} · maintenance history`:'Sample activity'}</h3><p>{selectedSite!=='Riverview Court'?'This fictional site has no maintenance requests. Choose Riverview Court to inspect the Unit 14 example.':showHistory&&progress<7?'The Unit 14 job appears as completed history after all eight sample actions. Current steps are shown below.':'Every recorded action below is fictional and stays in this browser.'}</p>{selectedSite!=='Riverview Court'?<div className={styles.empty}>No sample maintenance recorded for {selectedSite}.</div>:progress<0?<div className={styles.empty}>Create the sample request to start the activity trail.</div>:<ol>{stages.slice(0,progress+1).map((stage,i)=><li key={stage.name}><strong>{stage.name}</strong><span>{i===3?`${contractor} quoted ${rand(quote)}`:i===4?`${rand(quote)} approved by a fictional manager`:i===5?`Visit recorded for ${visit}`:i===6?completion:stage.body}</span></li>)}</ol>}</div></section>
+      <section className={styles.panel}><h2>Ready to discuss your workflow?</h2><p>Explore a demo with your own maintenance scenarios and contractor arrangements.</p><Link className={styles.primary} href="/business#enquire">Book a Business Demo →</Link></section>
+    </div>
+  </main>;
 }
