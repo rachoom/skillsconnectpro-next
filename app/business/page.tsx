@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Building2, ClipboardCheck, Layers3, MessageCircleMore, ShieldCheck, Wrench } from 'lucide-react';
+import Image from 'next/image';
+import { ArrowRight, Building2, ShieldCheck } from 'lucide-react';
 import { BusinessEnquiryForm } from './business-enquiry-form';
 import styles from './business.module.css';
 
@@ -37,10 +38,10 @@ export default function BusinessLanding() {
       <p className={styles.eyebrow}>Built for teams managing real places</p>
       <h2>Make the work visible. Make the next step clear.</h2>
       <div className={styles.features}>
-        <article><Layers3 /><h3>One maintenance register</h3><p>See requests across properties and sites, with a clear history from first report to completion.</p></article>
-        <article><Wrench /><h3>Your contractor network</h3><p>Keep trusted contractors close. Record private contacts and bring in local providers when you need more capacity.</p></article>
-        <article><ClipboardCheck /><h3>Controlled approvals</h3><p>Record quotes separately from estimates. Give an authorised manager a clear decision point before spend is approved.</p></article>
-        <article><MessageCircleMore /><h3>Human help when it counts</h3><p>Choose self-managed, assisted or managed coordination. During the pilot, our team handles assisted work with you.</p></article>
+        <article><Image src="/images/business/icons/maintenance.webp" width={240} height={192} alt="" className={styles.featureArtwork} unoptimized /><h3>One maintenance register</h3><p>See requests across properties and sites, with a clear history from first report to completion.</p></article>
+        <article><Image src="/images/business/icons/contractors.webp" width={240} height={192} alt="" className={styles.featureArtwork} unoptimized /><h3>Your contractor network</h3><p>Keep trusted contractors close. Record private contacts and bring in local providers when you need more capacity.</p></article>
+        <article><Image src="/images/business/icons/quotations.webp" width={240} height={192} alt="" className={styles.featureArtwork} unoptimized /><h3>Controlled approvals</h3><p>Record quotes separately from estimates. Give an authorised manager a clear decision point before spend is approved.</p></article>
+        <article><Image src="/images/business/icons/partners.webp" width={240} height={192} alt="" className={styles.featureArtwork} unoptimized /><h3>Human help when it counts</h3><p>Choose self-managed, assisted or managed coordination. During the pilot, our team handles assisted work with you.</p></article>
       </div>
     </section>
     <section className={styles.partner} id="enquire">
