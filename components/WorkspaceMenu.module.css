@@ -5,3 +5,11 @@
 @keyframes enter{from{transform:translateX(28px);opacity:.5}to{transform:translateX(0);opacity:1}}@media(prefers-reduced-motion:reduce){.dialog[open]{animation:none}.item{transition:none}}@media print{.bar,.dialog{display:none!important}}
 
 :global(html[data-scp-theme=light]) .copy strong{color:#493b17}:global(html[data-scp-theme=light]) .item[aria-current=page] .copy strong{color:#171500}
+
+
+/* Approved premium 3D icons: only the opt-in Business Suite menu uses these. */
+.visualIcon{width:62px;height:50px;display:grid;place-items:center;flex:none;border-radius:12px;overflow:hidden;background:#151515;border:1px solid #9c7b2f}
+.visualIcon img{width:100%;height:100%;object-fit:contain;display:block}
+.item[aria-current=page] .visualIcon{border-color:#a17b10;box-shadow:0 0 0 1px #9d7a174d}
+:global(html[data-scp-theme=light]) .visualIcon{background:#292722;border-color:#b49c5e}
+@media(max-width:380px){.visualIcon{width:54px;height:44px}}
