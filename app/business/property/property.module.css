@@ -9,3 +9,25 @@
 :global(html:not([data-scp-theme='light'])) :is(.form input,.form select,.form textarea,.search input,.search select,.controls input,.controls select) { background: var(--workspace-inset); color: var(--workspace-text); border-color: var(--workspace-line); }
 :global(html:not([data-scp-theme='light'])) :is(.hero p,.hero small,.panel p,.metric span,.row small,.fine) { color: var(--workspace-muted); }
 :global(html:not([data-scp-theme='light'])) :is(.kicker,.actions a,.panel a) { color: var(--workspace-gold); }
+
+
+/* Business suite visual foundation — preserves customer branding and print statements. */
+@media screen {
+  .hero { padding-bottom:20px; border-bottom:1px solid #b29b4938; }
+  .metrics { gap:clamp(10px,1.4vw,16px); }
+  .metric { min-width:0; border-radius:19px; gap:12px; transition:border-color .18s ease,box-shadow .18s ease; }
+  .metric strong { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; line-height:1.15; }
+  .metric span { font-weight:650; line-height:1.4; }
+  .panel,.form { border-radius:19px; }
+  .metric:focus-visible,.row a:focus-visible,.form button:focus-visible,.actions button:focus-visible,.controls button:focus-visible { outline:2px solid #c79b15; outline-offset:3px; }
+  :global(html:not([data-scp-theme='light'])) .page { background:#090909; }
+  :global(html:not([data-scp-theme='light'])) :is(.hero h1,.panel h2,.form h2,.metric strong,.kicker) { color:#ffdc22; }
+  :global(html:not([data-scp-theme='light'])) :is(.metric,.panel,.form) { border-color:#66542a; }
+  :global(html:not([data-scp-theme='light'])) .metric { background:linear-gradient(145deg,#242018 0%,#171717 56%); }
+  :global(html[data-scp-theme='light']) :is(.metric,.panel,.form) { border-color:#d5c69a; }
+  :global(html[data-scp-theme='light']) .metric { background:linear-gradient(145deg,#fff9e4,#fff 58%); }
+  :global(html[data-scp-theme='light']) .metric strong { color:#594500; }
+}
+@media screen and (hover:hover) { .metric:hover { border-color:#bca03c; box-shadow:0 6px 20px #bca03c14; } }
+@media screen and (max-width:600px) { .hero { padding-bottom:15px; } .metric { padding:15px 12px; min-height:108px; } .metric strong { font-size:clamp(1.05rem,4.8vw,1.4rem); } }
+@media(prefers-reduced-motion:reduce) { .metric { transition:none; } }
