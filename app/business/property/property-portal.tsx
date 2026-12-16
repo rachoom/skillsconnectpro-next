@@ -4,7 +4,7 @@ import {WorkspaceWelcome} from '@/components/WorkspaceWelcome';
 import {businessSectionVisuals} from '@/services/businessVisuals';
 import {useRef,useState,type CSSProperties,type FormEvent} from 'react';
 import Link from 'next/link';
-import {Building2,ShieldCheck} from 'lucide-react';
+import {PropertyWorkspaceHeader} from './property-workspace-header';
 import {useRouter} from 'next/navigation';
 import {csvCell,ledgerSummary,parsePropertyCsv,toCents,type LedgerEntry} from '@/services/propertyFinance';
 import type {PropertyData,Row} from '@/services/propertyWorkspace';
@@ -47,20 +47,7 @@ export function PropertyPortal({data:d,initialTab='overview',initialFilter=''}:{
  const editor=(action:string,title:string,fields:Field[],financial=false,values?:Row|null,children?:React.ReactNode)=><Editor key={action+(values?.id||'new')} org={org} action={action} title={title} fields={fields} financial={financial} values={values} onSaved={()=>setEditing(null)}>{children}</Editor>;
  const matches=(r:Row)=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase());
  return <main className={s.page} data-workspace-shell data-workspace-content tabIndex={-1} style={{'--brand':accent,'--brand-text':foreground} as CSSProperties}><header className={s.header}><Link href={`/business/workspace?org=${org}`}>← SCP Business</Link><Link href={`/business/tenant?org=${org}`}>Tenant portal</Link><Link href="/">Home</Link></header><div className={s.shell}>
-  <section className={s.hero} aria-label="Your property management workspace">
-    <div className={s.heroContent}>
-      <div className={s.heroEyebrow}><span className={s.heroEmblem} aria-hidden="true"><Building2 size={19} strokeWidth={1.7}/></span><span className={s.kicker}>SCP Property Management</span></div>
-      {w.logo_id&&<img className={s.logo} src={`/api/business/property/documents?org=${org}&id=${w.logo_id}&inline=1`} alt={w.display_name+' logo'}/>}
-      <h1>{w.display_name}</h1>
-      <p className={s.heroSubtitle}>Your personalised property management workspace</p>
-      <div className={s.heroMeta}>
-        <span className={s.roleBadge}><ShieldCheck size={15} aria-hidden="true"/>{d.role} access</span>
-        <span className={s.heroPowered}>Powered by <strong>Skills Connect Pro</strong></span>
-        {w.contact_email&&<span className={s.heroContact}>{w.contact_email}</span>}
-        {w.contact_phone&&<span className={s.heroContact}>{w.contact_phone}</span>}
-      </div>
-    </div>
-  </section>
+  <PropertyWorkspaceHeader displayName={w.display_name} role={d.role} logoUrl={w.logo_id?`/api/business/property/documents?org=${org}&id=${w.logo_id}&inline=1`:undefined} contactEmail={w.contact_email} contactPhone={w.contact_phone}/>
   <WorkspaceMenu visualIcons title="Property Management" activeId={tab} items={Object.entries(tabNames).filter(([t])=>enabled(t)).map(([t,n])=>({id:t,label:n,onSelect:()=>go(t)}))} workspaces={[{id:'business',label:'Business workspace',href:`/business/workspace?org=${org}`},{id:'home',label:'Home',href:'/'}]}/>{message&&<p className={s.notice} role="status">{message}</p>}
   {!enabled(tab)?<p>This module is not active.</p>:<>
   {tab!=='overview' && ({sites:'sites',units:'sites',tenants:'people',rent:'reports',expenses:'reports',maintenance:'requests',reports:'reports'} as Record<string,string>)[tab] && <WorkspaceWelcome {...businessSectionVisuals[({sites:'sites',units:'sites',tenants:'people',rent:'reports',expenses:'reports',maintenance:'requests',reports:'reports'} as Record<string,string>)[tab]]} compact/>}
