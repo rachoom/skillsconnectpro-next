@@ -69,3 +69,8 @@
 :global(html[data-scp-theme='light']) .formPanel input,:global(html[data-scp-theme='light']) .formPanel textarea { background:#fff; color:#151a16; border-color:#aeb4a4; }
 :global(html[data-scp-theme='light']) .typeChoice button { background:#f7f7f1; color:#1d231d; border-color:#b8bcad; }
 :global(html[data-scp-theme='light']) .typeChoice button[aria-pressed='true'] { background:#ffdc22; color:#171500; border-color:#c4aa23; }
+
+
+/* Approved 3D module artwork, decorative; the adjacent headings provide accessible names. */
+.featureArtwork{display:block;width:clamp(105px,14vw,160px);max-width:100%;height:auto;aspect-ratio:5/4;object-fit:contain;border-radius:16px;filter:drop-shadow(0 3px 9px #0004)}
+@media(max-width:580px){.featureArtwork{width:clamp(92px,25vw,142px)}}
