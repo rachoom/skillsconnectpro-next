@@ -198,8 +198,8 @@ begin
   elsif p_action='maintenance' then
    select * into v_t from public.pm_tenancies where id=nullif(p->>'tenancyId','')::uuid and organisation_id=p_org;
    select * into v_unit from public.pm_units where id=(p->>'unitId')::uuid and organisation_id=p_org;
-   if v_unit.id is null or (v_t.id is not null and v_t.unit_id<>v_unit.id) then raise exception 'Unit/tenancy unavailable'; end if;
-   v_id:=public.business_create_request(p_org,v_unit.site_id,p->>'title',p->>'description',coalesce(p->>'category','General'),coalesce(p->>'priority','planned'),coalesce(p->>'coordination','self_managed'));
+   if v_unit.id is null or (nullif(p->>'tenancyId','') is not null and v_t.id is null) or (v_t.id is not null and v_t.unit_id<>v_unit.id) then raise exception 'Unit/tenancy unavailable'; end if;
+   v_id:=public.business_create_request(p_org,v_unit.site_id,p->>'title',p->>'description',coalesce(p->>'category','General'),coalesce(p->>'priority','planned'),coalesce(p->>'coordination','self_managed'),null::timestamptz,null::numeric);
    update public.business_requests set unit_id=v_unit.id,tenancy_id=v_t.id where id=v_id;
   end if;
  elsif p_action in ('monthly_rent','ledger','reverse','meter','reading','post_reading','expense','void_expense') then

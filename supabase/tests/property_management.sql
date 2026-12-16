@@ -26,6 +26,8 @@ do $$ begin if(select amount_cents from public.pm_readings where id=current_sett
  begin perform public.pm_mutate(current_setting('pm.org')::uuid,'reading',jsonb_build_object('meterId',current_setting('pm.meter'),'tenancyId',current_setting('pm.lease'),'current',100,'date','2026-12-16','confirm',true));raise exception 'TEST FAILED negative consumption';exception when others then if sqlerrm like 'TEST FAILED%'then raise;end if;end;
 end $$;
 select public.pm_mutate(current_setting('pm.org')::uuid,'post_reading',jsonb_build_object('id',current_setting('pm.reading'),'confirm',true));
+select public.pm_mutate(current_setting('pm.org')::uuid,'maintenance',jsonb_build_object('unitId',current_setting('pm.unit'),'tenancyId',current_setting('pm.lease'),'title','Test plumbing','description','Fictional leak for rollback test','priority','urgent','coordination','assisted'));
+
 select public.pm_import(current_setting('pm.org')::uuid,repeat('a',64),'[{"property":"Imported Court","unit":"Flat 1","rentCents":400000,"tenant":"Other Tenant","start":"2026-12-01"}]');
 select public.pm_import(current_setting('pm.org')::uuid,repeat('a',64),'[{"property":"Imported Court","unit":"Flat 1","rentCents":400000,"tenant":"Other Tenant","start":"2026-12-01"}]');
 do $$begin
@@ -59,6 +61,7 @@ end $$;
 select set_config('request.jwt.claim.sub',current_setting('pm.tenant'),true);
 do $$declare snapshot jsonb;begin
  snapshot:=public.pm_tenant_snapshot(current_setting('pm.org')::uuid);
+ if jsonb_array_length(snapshot->'requests')<>1 or (snapshot->'requests')::text like '%invoice_cost%' then raise exception 'Tenant maintenance snapshot boundary';end if;
  if jsonb_array_length(snapshot->'tenancies')<>1 or snapshot::text like '%Private landlord note%'then raise exception 'Tenant isolation';end if;
  if exists(select 1 from public.pm_tenants) or exists(select 1 from public.pm_workspaces)then raise exception 'Management records leaked to tenant';end if;
  begin perform public.pm_mutate(current_setting('pm.org')::uuid,'expense','{"confirm":true}');raise exception 'TEST FAILED tenant financial write';exception when others then if sqlerrm like 'TEST FAILED%'then raise;end if;end;
