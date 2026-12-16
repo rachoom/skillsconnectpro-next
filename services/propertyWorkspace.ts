@@ -1,0 +1,11 @@
+import {getAuthenticatedAccount} from './supabase/server';
+export type Row={id:string;[key:string]:any}; // eslint-disable-line @typescript-eslint/no-explicit-any
+export type PropertyData={workspace:Row;role:string;sites:Row[];units:Row[];tenants:Row[];tenancies:Row[];ledger:Row[];meters:Row[];readings:Row[];expenses:Row[];requests:Row[];quotes:Row[];documents:Row[];audit:Row[]};
+export async function loadPropertyWorkspace(org:string):Promise<{data?:PropertyData;error?:string;status:number}>{
+ const {supabase,user}=await getAuthenticatedAccount();if(!user)return {error:'Please sign in.',status:401};
+ const [m,w]=await Promise.all([supabase.from('business_memberships').select('role').eq('organisation_id',org).eq('user_id',user.id).maybeSingle(),supabase.from('pm_workspaces').select('*').eq('organisation_id',org).maybeSingle()]);
+ if(w.error)return {error:'Property Management is being prepared.',status:503};
+ if(!m.data||!['owner','manager','finance','viewer'].includes(m.data.role)||!w.data?.modules.includes('property'))return {error:'Property Management is not active for this account.',status:403};
+ async function read(table:string,module='property'){if(!w.data.modules.includes(module))return [];const rows:Row[]=[];for(let offset=0;offset<10000;offset+=1000){const r=await supabase.from(table).select('*').eq('organisation_id',org).order('id').range(offset,offset+999);if(r.error)throw Error('Records unavailable.');rows.push(...r.data);if(r.data.length<1000)return rows;}throw Error('Portfolio needs a paginated export.');}
+ try{const [sites,units,tenants,tenancies,ledger,meters,readings,expenses,requests,quotes,documents,audit]=await Promise.all([read('business_sites'),read('pm_units'),read('pm_tenants'),read('pm_tenancies'),read('pm_ledger','rent'),read('pm_meters','utilities'),read('pm_readings','utilities'),read('pm_expenses','expenses'),read('business_requests'),read('business_quotes'),read('pm_documents','documents'),read('pm_audit')]);return {data:{workspace:w.data as Row,role:m.data.role,sites,units,tenants,tenancies,ledger,meters,readings,expenses,requests,quotes,documents,audit},status:200};}catch{return {error:'Unable to load the complete portfolio. Please try again.',status:503};}
+}
