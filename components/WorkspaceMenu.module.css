@@ -5,3 +5,10 @@
 @keyframes enter{from{transform:translateX(28px);opacity:.5}to{transform:translateX(0);opacity:1}}@media(prefers-reduced-motion:reduce){.dialog[open]{animation:none}.item{transition:none}}@media print{.bar,.dialog{display:none!important}}
 
 :global(html[data-scp-theme=light]) .copy strong{color:#493b17}:global(html[data-scp-theme=light]) .item[aria-current=page] .copy strong{color:#171500}
+
+/* Opt-in photographic 3D artwork for Business Suite navigation only. */
+.visualIcon{display:block;flex:none;width:62px;height:50px;border-radius:12px;overflow:hidden}
+.visualIcon img{display:block;width:100%;height:100%;object-fit:contain}
+.item:has(.visualIcon){min-height:76px;gap:14px}
+.item[aria-current=page] .visualIcon{box-shadow:0 0 0 1px #60480070}
+@media(max-width:380px){.visualIcon{width:54px;height:44px}.item:has(.visualIcon){gap:10px;min-height:70px}}
