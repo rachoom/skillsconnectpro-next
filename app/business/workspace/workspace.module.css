@@ -80,3 +80,26 @@
 :global(html:not([data-scp-theme='light'])) :is(.eyebrow,.badge) { color: var(--workspace-gold); }
 :global(html:not([data-scp-theme='light'])) :is(.metric span,.panel p,.row small,.fine,.intro p) { color: var(--workspace-muted); }
 :global(html:not([data-scp-theme='light'])) .form label { color: var(--workspace-text); }
+
+
+/* Business suite visual foundation — keep operational controls and data unchanged. */
+@media screen {
+  .intro { border-bottom:1px solid #b29b4938; padding-bottom:20px; }
+  .grid { gap:clamp(10px,1.4vw,16px); }
+  .metric { border-radius:19px; min-width:0; gap:12px; transition:border-color .18s ease,box-shadow .18s ease; }
+  .metric strong { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; line-height:1.15; }
+  .metric span { line-height:1.4; font-weight:650; }
+  .panel,.form { border-radius:19px; }
+  .panel h2,.form h2 { font-weight:750; }
+  .metric:focus-visible,.row:focus-visible,.button:focus-visible,.form button:focus-visible,.actions button:focus-visible { outline:2px solid #c79b15; outline-offset:3px; }
+  :global(html:not([data-scp-theme='light'])) .page { background:#090909; }
+  :global(html:not([data-scp-theme='light'])) :is(.intro h1,.panel h2,.form h2,.metric strong,.eyebrow) { color:#ffdc22; }
+  :global(html:not([data-scp-theme='light'])) :is(.metric,.panel,.form) { border-color:#66542a; }
+  :global(html:not([data-scp-theme='light'])) .metric { background:linear-gradient(145deg,#242018 0%,#171717 56%); }
+  :global(html[data-scp-theme='light']) :is(.metric,.panel,.form) { border-color:#d5c69a; }
+  :global(html[data-scp-theme='light']) .metric { background:linear-gradient(145deg,#fff9e4,#fff 58%); }
+  :global(html[data-scp-theme='light']) .metric strong { color:#594500; }
+}
+@media (hover:hover) { .metric:hover { border-color:#bca03c; box-shadow:0 6px 20px #bca03c14; } }
+@media(max-width:600px) { .intro { padding-bottom:15px; margin-bottom:18px; } .metric { padding:15px 12px; min-height:105px; } .metric strong { font-size:clamp(1.15rem,5.4vw,1.45rem); } .actions button { min-height:44px; } }
+@media(prefers-reduced-motion:reduce) { .metric { transition:none; } }
