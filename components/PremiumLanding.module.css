@@ -1194,3 +1194,24 @@
 @media (min-width:540px) and (max-width:900px) and (max-height:500px) and (orientation:landscape) {
   .scrim { background:linear-gradient(90deg,#080808ed,#080808bd 60%,#08080880); }
 }
+
+/* Conversation-first hero: one clear starting point, without decorative cards or service strip. */
+.pitch .location { display:flex; width:fit-content; max-width:100%; }
+.pitch .heroChatIntro { margin:0 0 12px; color:#d5d1c8; font-size:13px; line-height:1.45; }
+.pitch .heroAssistantHub { max-width:510px; margin-top:22px; }
+@media (min-width:641px) {
+  .pitch { min-width:0; }
+  .pitch .languageCarousel { display:flex; }
+  .spotlightInner { justify-content:flex-start; }
+  .pitch h1 { margin-top:16px; }
+  .pitch > p { margin-top:16px; }
+}
+@media (min-width:641px) and (max-width:900px) and (min-height:501px) {
+  .pitch { width:min(590px,78%); padding-block:42px; }
+  .scrim { background:linear-gradient(90deg,#080808ed,#0808089c 64%,#08080825),linear-gradient(0deg,#080808,transparent 24%); }
+}
+@media (max-width:640px) and (orientation:portrait) {
+  .pitch .heroAssistantHub { margin-top:14px; }
+  .pitch .heroChatIntro { font-size:12px; }
+  .pitch .location { margin-inline:auto; }
+}
