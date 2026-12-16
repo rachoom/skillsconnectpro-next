@@ -418,3 +418,8 @@
 
 /* Header shortcuts need their own light surface, including the public preview. */
 :global(html[data-scp-theme='light']) .page .nav .navLink { background:#fffdf8; color:#29271e; border-color:#d2c8b5; }
+
+/* Signature yellow highlights with high contrast on black. */
+:global(html:not([data-scp-theme='light'])) .page :is(.stat span,.row strong,.label) { color:var(--workspace-heading); }
+:global(html:not([data-scp-theme='light'])) .page .statIcon { background:var(--scp-action-yellow); color:var(--scp-action-ink); border-color:var(--scp-action-border); }
+:global(html[data-scp-theme='light']) .page :is(.stat,.projectCard,.panel,.sidePanel,.row,.milestoneRow,.input,.select,.empty) { border-color:var(--workspace-line); }

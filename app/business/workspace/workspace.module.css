@@ -80,3 +80,9 @@
 :global(html:not([data-scp-theme='light'])) :is(.eyebrow,.badge) { color: var(--workspace-gold); }
 :global(html:not([data-scp-theme='light'])) :is(.metric span,.panel p,.row small,.fine,.intro p) { color: var(--workspace-muted); }
 :global(html:not([data-scp-theme='light'])) .form label { color: var(--workspace-text); }
+
+/* Bring the signature yellow into operational headings and record titles. */
+:global(html:not([data-scp-theme='light'])) :is(.metric span,.row strong,.form label,.assistantForm label) { color:var(--workspace-heading); }
+:global(html:not([data-scp-theme='light'])) :is(.empty,.assistantReply,.actions button) { border-color:var(--workspace-line); }
+:global(html[data-scp-theme='light']) :is(.metric,.panel,.form,.row,.form input,.form select,.form textarea,.switcher,.assistantPrompt,.assistantForm input,.empty) { border-color:var(--workspace-line); }
+:global(html[data-scp-theme='light']) :is(.metric span,.row strong) { color:var(--workspace-heading); }

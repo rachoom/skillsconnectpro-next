@@ -71,3 +71,7 @@
 :global(html:not([data-scp-theme='light'])) :is(.metrics > div,.panel,.stepRow,.recordButton) { background:var(--workspace-surface); border-color:var(--workspace-line); }
 :global(html:not([data-scp-theme='light'])) :is(.task,.task input,.task select,.task textarea) { background:var(--workspace-inset); border-color:var(--workspace-line); }
 :global(html:not([data-scp-theme='light'])) :is(.eyebrow,.recordButton span) { color:var(--workspace-gold); }
+
+:global(html:not([data-scp-theme='light'])) :is(.metrics small,.recordButton strong,.stepRow strong) { color:var(--workspace-heading); }
+:global(html:not([data-scp-theme='light'])) :is(.stepRow,.history,.history li,.facts > div,.empty,.navigation button,.quickActions button) { border-color:var(--workspace-line); }
+:global(html[data-scp-theme='light']) :is(.metrics > div,.panel,.stepRow,.recordButton,.task input,.task select,.task textarea) { border-color:var(--workspace-line); }
