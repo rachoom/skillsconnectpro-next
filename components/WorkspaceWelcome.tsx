@@ -1,9 +1,12 @@
 import Image from 'next/image';
+import {businessVisuals,type BusinessVisualKind} from '@/services/businessVisuals';
 import styles from './WorkspaceWelcome.module.css';
 
-export function WorkspaceWelcome({title='Good work starts here.',description='Bring your properties, people and projects together. One job at a time.'}:{title?:string;description?:string}) {
- return <aside className={styles.card} aria-label="Workspace welcome">
-  <div className={styles.copy}><span className={styles.kicker}>Let’s get things moving</span><h2>{title}</h2><p>{description}</p><span className={styles.steps}>Plan <span aria-hidden="true">·</span> Coordinate <span aria-hidden="true">·</span> Complete</span></div>
-  <Image className={styles.image} src="/plan-backgrounds/customer-project-scene.webp" alt="" width={1122} height={1402} sizes="(max-width:640px) 100px, 200px" loading="lazy"/>
+type Props={title?:string;description?:string;image?:BusinessVisualKind;compact?:boolean};
+export function WorkspaceWelcome({title='Make every workday count.',description='Stay on top of your properties, maintenance and contractor activity.',image='operations',compact=false}:Props) {
+ const asset=businessVisuals[image];
+ return <aside className={`${styles.card} ${compact?styles.compact:''}`} aria-label="Workspace welcome">
+  <div className={styles.copy}><span className={styles.kicker}>Your operations, simplified</span><h2>{title}</h2><p>{description}</p><span className={styles.steps}>Plan <span aria-hidden="true">·</span> Coordinate <span aria-hidden="true">·</span> Complete</span></div>
+  <div className={styles.media}><Image src={asset.src} alt="" fill sizes={compact?'(max-width:600px) 112px, 32vw':'(max-width:600px) 100vw, 42vw'} loading="lazy" style={{objectPosition:asset.position}}/></div>
  </aside>;
 }

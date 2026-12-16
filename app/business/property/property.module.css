@@ -15,3 +15,6 @@
 :global(html:not([data-scp-theme='light'])) :is(.form fieldset,.actions button,.controls button,.row button) { border-color:var(--workspace-line); }
 :global(html[data-scp-theme='light']) :is(.panel,.form,.row,.metric,.form input,.form select,.form textarea,.search input,.search select,.controls input,.controls select) { border-color:var(--workspace-line); }
 :global(html[data-scp-theme='light']) :is(.metric span,.row strong) { color:var(--workspace-heading); }
+
+@media screen{.hero{padding-bottom:20px;border-bottom:1px solid #9b7f2544}.metric{min-width:0;gap:12px}.metric strong{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.15}.metric span{font-weight:650;line-height:1.4}.panel,.form{border-radius:19px}}
+@media(max-width:600px){.form input,.form select,.form textarea,.search input,.search select,.controls input,.controls select{font-size:16px}.metric{padding:15px 12px}.metric strong{font-size:clamp(1.05rem,4.8vw,1.4rem)}}

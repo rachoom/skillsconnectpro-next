@@ -86,3 +86,7 @@
 :global(html:not([data-scp-theme='light'])) :is(.empty,.assistantReply,.actions button) { border-color:var(--workspace-line); }
 :global(html[data-scp-theme='light']) :is(.metric,.panel,.form,.row,.form input,.form select,.form textarea,.switcher,.assistantPrompt,.assistantForm input,.empty) { border-color:var(--workspace-line); }
 :global(html[data-scp-theme='light']) :is(.metric span,.row strong) { color:var(--workspace-heading); }
+
+/* Visual foundation: compact mobile controls and clear operational cards. */
+@media screen{.intro{padding-bottom:20px;border-bottom:1px solid #9b7f2544}.grid{gap:clamp(10px,1.4vw,16px)}.metric{min-width:0;border-radius:19px;gap:12px}.metric strong{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.15}.metric span{line-height:1.4;font-weight:650}.panel,.form{border-radius:19px}.metric:focus-visible,.row:focus-visible,.button:focus-visible,.form button:focus-visible{outline:2px solid #c79b15;outline-offset:3px}}
+@media(max-width:600px){.intro{padding-bottom:15px;margin-bottom:18px}.metric{padding:15px 12px;min-height:105px}.metric strong{font-size:clamp(1.15rem,5.4vw,1.45rem)}.form input,.form select,.form textarea,.switcher,.assistantForm input{font-size:16px}.actions button{min-height:44px}}

@@ -1,0 +1,37 @@
+'use client';
+import {useEffect,useState} from 'react';
+import Link from 'next/link';
+import {WorkspaceMenu} from '@/components/WorkspaceMenu';
+import {WorkspaceWelcome} from '@/components/WorkspaceWelcome';
+import {WorkspaceThemeToggle} from '@/app/my-projects/workspace-theme-toggle';
+import {businessSectionVisuals} from '@/services/businessVisuals';
+import s from '../workspace/workspace.module.css';
+import review from './visual-review.module.css';
+
+const sections=[['overview','Overview'],['sites','Properties & Sites'],['requests','Maintenance Requests'],['contractors','Contractors'],['quotes','Quotations & Approvals'],['reports','Reports'],['people','People & Teams']] as const;
+type Section=typeof sections[number][0];
+type Sample={title:string;detail:string;status:string};
+const samples:Record<Section,Sample[]>={
+ overview:[{title:'Unit 14 · leaking pipe',detail:'Riverview Court · plumbing · sample request',status:'Awaiting quotation'},{title:'Garden gate repair',detail:'Market Square · general maintenance · sample request',status:'Scheduled'}],
+ sites:[{title:'Riverview Court',detail:'24 residential units · fictional property',status:'Open sample record'},{title:'Market Square',detail:'Retail site · fictional property',status:'Open sample record'},{title:'Oakfield Offices',detail:'Office building · fictional property',status:'Open sample record'}],
+ requests:[{title:'Unit 14 · leaking pipe',detail:'Riverview Court · assisted coordination · fictional request',status:'Assessment required'},{title:'Garden gate repair',detail:'Market Square · self-managed · fictional request',status:'Scheduled'}],
+ contractors:[{title:'Mpho Plumbing',detail:'Plumbing · fictional preferred contractor',status:'Sample record'},{title:'Lebo Maintenance',detail:'General maintenance · fictional contractor',status:'Sample record'}],
+ quotes:[{title:'Unit 14 plumbing quotation · R2,450',detail:'Fictional quotation for visual review. No expenditure is authorised.',status:'Submitted'}],
+ reports:[{title:'Sample maintenance activity',detail:'Recorded work, quotations and approvals stay separate.',status:'View sample'},{title:'Payment recording',detail:'No payment has been recorded in this fictional example.',status:'No payment'}],
+ people:[{title:'Property manager',detail:'Example workspace role · no real user account',status:'Sample role'},{title:'Maintenance coordinator',detail:'Example workspace role · no real user account',status:'Sample role'}],
+};
+
+/** An isolated design review: no API calls, account data, messages or financial actions. */
+export function BusinessVisualReview({framed=false}:{framed?:boolean}){
+ const [width,setWidth]=useState('full');
+ useEffect(()=>{const sync=(e:StorageEvent)=>{if(e.key==='scp-theme'&&(e.newValue==='light'||e.newValue==='dark')){document.documentElement.dataset.scpTheme=e.newValue;document.documentElement.style.colorScheme=e.newValue;window.dispatchEvent(new CustomEvent('scp-theme-change',{detail:e.newValue}));}};window.addEventListener('storage',sync);return()=>window.removeEventListener('storage',sync);},[]);
+ if(framed)return <ReviewCanvas showTheme/>;
+ return <div className={review.reviewShell}><div className={review.toolbar}><div><strong>Business Suite · Visual review</strong><small>Preview only · fictional records</small></div><label>Preview width<select value={width} onChange={e=>setWidth(e.target.value)}><option value="full">Full width</option><option value="360">360px mobile</option><option value="390">390px mobile</option><option value="768">768px tablet</option><option value="1200">1200px desktop</option></select></label><WorkspaceThemeToggle/><Link href="/business">Business landing page →</Link></div>{width==='full'?<ReviewCanvas/>:<div className={review.frameContainer}><iframe key={width} className={review.frame} style={{width:Number(width)}} src="/business/visual-preview?frame=1" title={`Business Suite preview at ${width}px`}/></div>}</div>;
+}
+function ReviewCanvas({showTheme=false}:{showTheme?:boolean}){
+ const [tab,setTab]=useState<Section>('overview'),[detail,setDetail]=useState<Sample|null>(null);
+ function go(next:Section){setTab(next);setDetail(null);}
+ function open(record:Sample){setDetail(record);requestAnimationFrame(()=>{const panel=document.getElementById('review-record-detail');panel?.focus({preventScroll:true});panel?.scrollIntoView({block:'start'});});}
+ const visual=businessSectionVisuals[tab];
+ return <main className={s.page} data-workspace-shell data-workspace-content tabIndex={-1}><header className={s.header}><div className={s.headerInner}><Link className={s.brand} href="/business"><span className={s.mark}>S</span>SCP Business</Link><div className={s.headerLinks}><Link href="/business/demo">Interactive demo</Link>{showTheme&&<WorkspaceThemeToggle/>}</div></div></header><div className={s.shell}><div className={s.intro}><div><span className={s.eyebrow}>Design preview · fictional organisation</span><h1>Riverview Property Co.</h1><p>Explore the approved imagery, layouts and colours with sample records.</p></div></div><p className={review.notice}>This visual preview does not access or modify customer data, send messages, invite contractors or process payments.</p><WorkspaceMenu title="Business Suite preview" activeId={tab} items={sections.map(([id,label])=>({id,label,onSelect:()=>go(id)}))} workspaces={[{id:'landing',label:'Business landing page',href:'/business'},{id:'demo',label:'Interactive maintenance demo',href:'/business/demo'}]}/><WorkspaceWelcome {...visual} compact={tab!=='overview'}/><div className={s.grid}>{([['Properties & sites','3','sites'],['Outstanding requests','2','requests'],['Quotations awaiting approval','1','quotes']] as const).map(([label,value,target])=><button type="button" key={label} className={s.metric} onClick={()=>go(target)}><span>{label} ↗</span><strong>{value}</strong></button>)}</div><section className={s.panel}><h2>{sections.find(x=>x[0]===tab)?.[1]}</h2><p className={s.fine}>Fictional sample records · select a card to explore.</p><div className={s.list}>{samples[tab].map(record=><button type="button" className={`${s.row} ${review.record}`} key={record.title} onClick={()=>open(record)}><span><strong>{record.title}</strong><small>{record.detail}</small></span><span className={s.badge}>{record.status} →</span></button>)}</div></section>{detail&&<section className={s.panel} id="review-record-detail" tabIndex={-1} aria-live="polite"><span className={s.eyebrow}>Fictional record</span><h2>{detail.title}</h2><p>{detail.detail}</p><p className={s.fine}>The operational forms, approval controls and business access rules are unchanged. Use the isolated interactive demo to try the sample maintenance workflow.</p><div className={s.actions}><Link className={s.button} href="/business/demo">Try the sample workflow →</Link><button type="button" onClick={()=>setDetail(null)}>Close sample record</button></div></section>}<div className={review.formExample}><section className={s.form}><h2>Form styling reference</h2><label>Property or site<select defaultValue="riverview"><option value="riverview">Riverview Court · fictional</option><option value="market">Market Square · fictional</option></select></label><label>Short title<input placeholder="Describe the sample repair" maxLength={120}/></label><label>Work description<textarea placeholder="This reference form does not save or submit data." maxLength={1000}/></label><Link className={s.button} href="/business/demo">Open the working sample workflow →</Link></section></div></div></main>;
+}
