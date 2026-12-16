@@ -335,3 +335,8 @@
 :global(html:not([data-scp-theme='light'])) .businessPage .heroChip { color: #ecdbba; background: #242424; border-color: #6c654b; }
 :global(html:not([data-scp-theme='light'])) .businessPage .performanceEyebrow { color: var(--workspace-gold); }
 @media(max-width:760px) { .businessMode { display:none; } }
+
+/* Keep earned states distinct while brightening workspace structure. */
+:global(html:not([data-scp-theme='light'])) .businessPage :is(.performanceGrid span,.heroChip) { color:var(--workspace-heading); }
+:global(html:not([data-scp-theme='light'])) .businessPage .businessHero.businessHero { border-color:var(--workspace-line); }
+:global(html[data-scp-theme='light']) .businessPage :is(.performance,.performanceGrid > div,.performanceGoal,.achievementCard,.heroChip) { border-color:var(--workspace-line); }

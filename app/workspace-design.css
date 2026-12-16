@@ -1,14 +1,15 @@
-/* Shared black workspace palette. Light content keeps its existing design. */
+/* Black workspaces with signature yellow; light mode uses deeper gold for contrast. */
 html:not([data-scp-theme='light']) body:has([data-workspace-shell]) { background:#000; }
 html:not([data-scp-theme='light']) [data-workspace-shell] {
   --workspace-page: #000000;
   --workspace-surface: #111111;
   --workspace-inset: #080808;
-  --workspace-line: #3a3a3a;
+  --workspace-line: #9b7f25;
+  --workspace-heading: var(--scp-action-yellow);
   --workspace-text: #f4efe2;
   --workspace-muted: #bdc5ba;
-  --workspace-gold: #dfbd82;
-  --scp-accent-text: #dfbd82;
+  --workspace-gold: var(--scp-action-yellow);
+  --scp-accent-text: var(--scp-action-yellow);
   --provider-business-surface: var(--workspace-surface) !important;
   --provider-business-inset: var(--workspace-inset) !important;
   --provider-business-line: var(--workspace-line) !important;
@@ -21,8 +22,14 @@ html:not([data-scp-theme='light']) [data-workspace-shell] :is(h1,h2) {
   font-weight: 400 !important;
   letter-spacing: -.025em;
   line-height: 1.18;
-  color: var(--workspace-text);
+  color: var(--workspace-heading) !important;
 }
+/* Yellow headings and gold structure across the shared workspace surfaces. */
+html:not([data-scp-theme='light']) [data-workspace-shell] :is(h3,h4,h5,h6,legend,dt) { color:var(--workspace-heading) !important; }
+html:not([data-scp-theme='light']) [data-workspace-shell] label { color:var(--workspace-heading); }
+html[data-scp-theme='light'] [data-workspace-shell] { --workspace-heading:#705300; --workspace-gold:#705300; --workspace-line:#ad8b2e; }
+html[data-scp-theme='light'] [data-workspace-shell] :is(h1,h2,h3,h4,h5,h6) { color:var(--workspace-heading) !important; }
+html:not([data-scp-theme='light']) [data-workspace-admin] :is(section,article,header,[class~='border']) { border-color:var(--workspace-line); }
 [data-workspace-content]:focus { outline: none; }
 [data-workspace-shell] [id] { scroll-margin-top: 90px; }
 html:not([data-scp-theme='light']) [data-workspace-admin] :is([class~='bg-zinc-900'],[class~='bg-zinc-950'],[class~='bg-zinc-900/60']) { background: var(--workspace-surface); border-color: var(--workspace-line); }
@@ -32,8 +39,8 @@ html:not([data-scp-theme='light']) [data-workspace-admin] :is(input,select,texta
  body:has([data-workspace-shell]) { background:#fff !important; }
  [data-workspace-shell] {
   --workspace-page:#fff !important; --workspace-surface:#fff !important; --workspace-inset:#fff !important;
-  --workspace-text:#111 !important; --workspace-muted:#444 !important; --workspace-line:#ccc !important; --workspace-gold:#665125 !important;
+  --workspace-heading:#111 !important; --workspace-text:#111 !important; --workspace-muted:#444 !important; --workspace-line:#ccc !important; --workspace-gold:#665125 !important;
   background:#fff !important; color:#111 !important;
  }
- [data-workspace-shell] :is(h1,h2) { color:#111 !important; }
+ [data-workspace-shell] :is(h1,h2,h3,h4,h5,h6,legend,dt,label) { color:#111 !important; }
 }

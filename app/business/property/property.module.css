@@ -9,3 +9,9 @@
 :global(html:not([data-scp-theme='light'])) :is(.form input,.form select,.form textarea,.search input,.search select,.controls input,.controls select) { background: var(--workspace-inset); color: var(--workspace-text); border-color: var(--workspace-line); }
 :global(html:not([data-scp-theme='light'])) :is(.hero p,.hero small,.panel p,.metric span,.row small,.fine) { color: var(--workspace-muted); }
 :global(html:not([data-scp-theme='light'])) :is(.kicker,.actions a,.panel a) { color: var(--workspace-gold); }
+
+/* Gold outlines and yellow labels keep the portfolio bright and scannable. */
+:global(html:not([data-scp-theme='light'])) :is(.metric span,.row strong,.form label,.search,.controls label) { color:var(--workspace-heading); }
+:global(html:not([data-scp-theme='light'])) :is(.form fieldset,.actions button,.controls button,.row button) { border-color:var(--workspace-line); }
+:global(html[data-scp-theme='light']) :is(.panel,.form,.row,.metric,.form input,.form select,.form textarea,.search input,.search select,.controls input,.controls select) { border-color:var(--workspace-line); }
+:global(html[data-scp-theme='light']) :is(.metric span,.row strong) { color:var(--workspace-heading); }
