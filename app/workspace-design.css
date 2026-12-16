@@ -1,16 +1,17 @@
-/* Shared workspace design tokens. Light content keeps its existing design. */
+/* Shared black workspace palette. Light content keeps its existing design. */
+html:not([data-scp-theme='light']) body:has([data-workspace-shell]) { background:#000; }
 html:not([data-scp-theme='light']) [data-workspace-shell] {
-  --workspace-page: #141b19;
-  --workspace-surface: #1d2522;
-  --workspace-inset: #171f1c;
-  --workspace-line: #465047;
+  --workspace-page: #000000;
+  --workspace-surface: #111111;
+  --workspace-inset: #080808;
+  --workspace-line: #3a3a3a;
   --workspace-text: #f4efe2;
   --workspace-muted: #bdc5ba;
   --workspace-gold: #dfbd82;
   --scp-accent-text: #dfbd82;
-  --provider-business-surface: #1d2522 !important;
-  --provider-business-inset: #171f1c !important;
-  --provider-business-line: #465047 !important;
+  --provider-business-surface: var(--workspace-surface) !important;
+  --provider-business-inset: var(--workspace-inset) !important;
+  --provider-business-line: var(--workspace-line) !important;
   background: var(--workspace-page) !important;
   color: var(--workspace-text);
   color-scheme: dark;
@@ -28,6 +29,7 @@ html:not([data-scp-theme='light']) [data-workspace-admin] :is([class~='bg-zinc-9
 html:not([data-scp-theme='light']) [data-workspace-admin] :is([class~='text-zinc-400'],[class~='text-zinc-300']) { color: var(--workspace-muted); }
 html:not([data-scp-theme='light']) [data-workspace-admin] :is(input,select,textarea) { background: var(--workspace-inset); color: var(--workspace-text); border-color: var(--workspace-line); }
 @media print {
+ body:has([data-workspace-shell]) { background:#fff !important; }
  [data-workspace-shell] {
   --workspace-page:#fff !important; --workspace-surface:#fff !important; --workspace-inset:#fff !important;
   --workspace-text:#111 !important; --workspace-muted:#444 !important; --workspace-line:#ccc !important; --workspace-gold:#665125 !important;

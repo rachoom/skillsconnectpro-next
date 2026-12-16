@@ -327,11 +327,11 @@
 :global(html:not([data-scp-theme='light'])) .businessPage :is(.opportunityPanel,.jobsPanel,.profilePanel,.activityPanel,.performance,.growthStrip,.billing) { background: var(--workspace-surface) !important; border-color: var(--workspace-line) !important; color: var(--workspace-text); }
 :global(html:not([data-scp-theme='light'])) .businessPage .businessStats > div { background: var(--workspace-surface) !important; border-color: var(--workspace-line) !important; }
 :global(html:not([data-scp-theme='light'])) .businessPage :is(.performanceGrid > div,.performanceGoal,.achievementCard,.guestPlanGrid article,.consoleHint) { background: var(--workspace-inset); border-color: var(--workspace-line); }
-:global(html:not([data-scp-theme='light'])) .businessPage .achievementCard[data-earned='true'] { background: linear-gradient(145deg,#3a3020,#1d2522); border-color: #b7975d; }
-:global(html:not([data-scp-theme='light'])) .businessPage .businessHero.businessHero { background: linear-gradient(115deg,#1d2522,#28322d); border-color: #665e46; --provider-hero-text: var(--workspace-muted); }
+:global(html:not([data-scp-theme='light'])) .businessPage .achievementCard[data-earned='true'] { background: linear-gradient(145deg,#3a3020,#111111); border-color: #b7975d; }
+:global(html:not([data-scp-theme='light'])) .businessPage .businessHero.businessHero { background: linear-gradient(115deg,#151515,#080808); border-color: #665e46; --provider-hero-text: var(--workspace-muted); }
 :global(html:not([data-scp-theme='light'])) .businessPage .businessHero.businessHero :is(h1,p) { color: var(--workspace-text); }
 :global(html:not([data-scp-theme='light'])) .businessPage .businessHero.businessHero p { color: var(--workspace-muted); }
 :global(html:not([data-scp-theme='light'])) .businessPage .businessHero.businessHero > div > span:first-child { color: var(--workspace-gold); }
-:global(html:not([data-scp-theme='light'])) .businessPage .heroChip { color: #ecdbba; background: #2b3128; border-color: #6c654b; }
+:global(html:not([data-scp-theme='light'])) .businessPage .heroChip { color: #ecdbba; background: #242424; border-color: #6c654b; }
 :global(html:not([data-scp-theme='light'])) .businessPage .performanceEyebrow { color: var(--workspace-gold); }
 @media(max-width:760px) { .businessMode { display:none; } }
