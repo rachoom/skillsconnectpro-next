@@ -398,7 +398,7 @@
 /* Restrained charcoal and warm gold in dark workspaces. */
 :global(html:not([data-scp-theme='light'])) .page .nav { background: var(--workspace-page); border-color: var(--workspace-line); }
 :global(html:not([data-scp-theme='light'])) .page :is(.stat,.projectCard,.panel,.sidePanel,.planCard,.empty) { background: var(--workspace-surface); border-color: var(--workspace-line); box-shadow: none; }
-:global(html:not([data-scp-theme='light'])) .page .hero { background: linear-gradient(115deg,#1d2522,#242e2a); border-color: var(--workspace-line); color: var(--workspace-text); }
+:global(html:not([data-scp-theme='light'])) .page .hero { background: linear-gradient(115deg,#151515,#080808); border-color: var(--workspace-line); color: var(--workspace-text); }
 :global(html:not([data-scp-theme='light'])) .page .hero h1 { color: var(--workspace-text); }
 :global(html:not([data-scp-theme='light'])) .page .hero p { color: var(--workspace-muted); }
 :global(html:not([data-scp-theme='light'])) .page .hero .eyebrow { color: var(--workspace-gold); }
