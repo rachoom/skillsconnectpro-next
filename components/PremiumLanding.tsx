@@ -16,10 +16,8 @@ import {
   MapPin,
   Menu,
   MessageCircle,
-  MessagesSquare,
   Mic,
   Paintbrush,
-  ShieldCheck,
   Sparkles,
   UserRoundCheck,
   Wrench,
@@ -203,16 +201,19 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
       </nav>
 
       <section className={styles.spotlight} aria-labelledby="home-heading">
-        <div className={styles.heroArt} aria-hidden="true">
+        <picture className={styles.heroArt} aria-hidden="true">
+          <source media="(max-width: 640px) and (orientation: portrait)" srcSet="/images/home-hero/property-sunset-mobile.webp" />
           <Image
-            src="/plan-backgrounds/plans-hero-homeowner-artisan.webp"
+            src="/images/home-hero/property-sunset-desktop.webp"
             alt=""
             className={styles.heroImage}
             fill
-            priority
+            unoptimized
+            loading="eager"
+            fetchPriority="high"
             sizes="100vw"
           />
-        </div>
+        </picture>
         <div className={styles.scrim} aria-hidden="true" />
         <div className={styles.spotlightInner}>
           <div className={heroAssistant ? `${styles.pitch} ${styles.pitchWithAssistant}` : styles.pitch}>
@@ -227,7 +228,7 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
               </span>
             </div>
             <h1 id="home-heading">The right skills.<br /><span>For the job at hand.</span></h1>
-            <p><span className={styles.serviceExamples}>Car trouble. A leaking tap. A home that needs care. </span>Connect with local service providers through one simple request.</p>
+            <p>Connect with local service providers through one simple request.</p>
             {!heroAssistant && <Link href="/assistant" className={styles.mobileAssistantCta}>
               <span className={styles.mobileAssistantIcon}><Sparkles size={20} aria-hidden="true" /></span>
               <span><strong>{assistantName}</strong><small>Plan · clarify · estimate</small></span>
@@ -241,6 +242,7 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
                     <h2>{assistantName}</h2>
                   </div>
                 </div>
+                <p className={styles.heroChatIntro}>Tell me what you need help with. Type, speak or attach a photo.</p>
                 {heroAssistant}
                 <Link href="/get-help" className={styles.guidedRequestLink}>Use the guided form <ArrowRight size={14} aria-hidden="true" /></Link>
               </div>
@@ -257,24 +259,7 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
               </div>
             </div>}
             <Link href="/browse-providers" className={styles.secondary}><span><span className={styles.browseIntro}>Prefer to explore? </span>Browse providers</span> <ArrowRight size={16} aria-hidden="true" /></Link>
-            <div className={styles.heroProof} aria-label="Marketplace benefits">
-              <span><span className={styles.proofIcon}><ShieldCheck size={15} aria-hidden="true" /></span> Private until you choose</span>
-              <span><span className={styles.proofIcon}><Check size={15} aria-hidden="true" /></span> You control the connection</span>
-            </div>
           </div>
-          <aside className={styles.connectionCard} aria-label="How your request works">
-            <span className={styles.cardEyebrow}><span className={styles.liveDot} aria-hidden="true" /> LOCAL SKILLS. ONE CONNECTION.</span>
-            <strong>A clear path to<br />getting it done.</strong>
-            <div className={styles.connectionSteps}>
-              <span><span className={styles.stepIcon}><ClipboardList size={17} aria-hidden="true" /></span> Describe the job</span>
-              <span><span className={styles.stepIcon}><MessagesSquare size={17} aria-hidden="true" /></span> Compare responses</span>
-              <span><span className={styles.stepIcon}><UserRoundCheck size={17} aria-hidden="true" /></span> Choose your provider</span>
-            </div>
-          </aside>
-        </div>
-        <div className={styles.journey} aria-label="Available service categories">
-          <span><Car size={18} aria-hidden="true" />MECHANICS</span><span><House size={18} aria-hidden="true" />HOME & PROPERTY</span><span><Sparkles size={18} aria-hidden="true" />CLEANING</span><span><Wrench size={18} aria-hidden="true" />EVERYDAY MAINTENANCE</span>
-          <a href="#services">Explore services <ArrowRight size={14} aria-hidden="true" /></a>
         </div>
       </section>
 
@@ -453,10 +438,14 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
           <UserRoundCheck size={18} aria-hidden="true" />
           <span>Providers</span>
         </Link>
+        <Link href="/business" className={`${styles.dockItem} ${styles.businessDockItem}`} aria-label="Business Suite">
+          <BriefcaseBusiness size={18} aria-hidden="true" />
+          <span>Business<br />Suite</span>
+        </Link>
         {homeContext?.providerAccess ? (
           <Link href="/artisan-business" className={styles.dockItem}>
             <BriefcaseBusiness size={18} aria-hidden="true" />
-            <span>Business</span>
+            <span>My work</span>
           </Link>
         ) : (
           <Link href="/sign-in" className={styles.dockItem}>
