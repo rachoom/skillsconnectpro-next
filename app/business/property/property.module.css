@@ -18,3 +18,155 @@
 
 @media screen{.hero{padding-bottom:20px;border-bottom:1px solid #9b7f2544}.metric{min-width:0;gap:12px}.metric strong{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.15}.metric span{font-weight:650;line-height:1.4}.panel,.form{border-radius:19px}}
 @media(max-width:600px){.form input,.form select,.form textarea,.search input,.search select,.controls input,.controls select{font-size:16px}.metric{padding:15px 12px}.metric strong{font-size:clamp(1.05rem,4.8vw,1.4rem)}}
+
+
+/* Property Management first impression: premium, branded and compact.
+   Scope strictly to the navigation/header area; do not restyle any operational panels. */
+@media screen {
+  .header {
+    align-items:center;
+    flex-wrap:wrap;
+    row-gap:7px;
+    background:#10100f;
+    border-color:#6b572c65;
+  }
+  .header a {
+    display:inline-flex;
+    min-height:40px;
+    align-items:center;
+    padding:7px 11px;
+    border:1px solid transparent;
+    border-radius:10px;
+    font-weight:650;
+    text-decoration:none;
+    transition:background-color .18s ease,border-color .18s ease;
+  }
+  .header a:first-child {color:#ffdd65;}
+  .header a:hover {background:rgba(255,210,42,.09);border-color:#bca1535e;}
+  .hero {
+    position:relative;
+    isolation:isolate;
+    display:flex;
+    align-items:center;
+    min-height:240px;
+    margin:10px 0 26px;
+    padding:clamp(25px,3.9vw,48px);
+    border:1px solid #a589446e;
+    border-radius:24px;
+    overflow:hidden;
+    background:#11100d;
+    box-shadow:0 18px 46px #0003, inset 0 1px #f1d77b1c;
+  }
+  .hero::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:-2;
+    background-image:
+      linear-gradient(90deg,#10100e 0%,#10100ef5 39%,#10100ecc 62%,#10100e44 100%),
+      url('/images/business/property-portfolio.webp');
+    background-position:center,right 40%;
+    background-size:cover,cover;
+    background-repeat:no-repeat;
+  }
+  .hero::after {
+    content:"";
+    position:absolute;
+    z-index:-1;
+    inset:0;
+    pointer-events:none;
+    background:radial-gradient(ellipse at 81% 11%,#e0b34824,transparent 56%);
+    border-radius:inherit;
+  }
+  .heroContent{position:relative;z-index:1;max-width:680px;min-width:0;}
+  .heroEyebrow{display:flex;align-items:center;gap:12px;margin-bottom:13px;}
+  .heroEmblem{
+    width:42px;height:42px;flex:none;
+    display:grid;place-items:center;
+    border:1px solid #e1b94285;border-radius:12px;
+    background:linear-gradient(145deg,#3d321e,#1a1a17);
+    color:#ffdf5d;
+    box-shadow:0 6px 16px #0004;
+  }
+  .hero .kicker{font-size:.7rem;letter-spacing:.16em;color:#ffdf71;font-weight:850;}
+  .hero h1 {
+    margin:0 0 12px;
+    font-family:Georgia,'Times New Roman',serif;
+    font-size:clamp(2.1rem,4.7vw,3.5rem);
+    font-weight:500;
+    line-height:1.11;
+    letter-spacing:-.025em;
+    color:#fff3c5;
+    overflow-wrap:anywhere;
+    text-shadow:0 1px 16px #0004;
+  }
+  @supports ((-webkit-background-clip:text) or (background-clip:text)) {
+    .hero h1{
+      background-image:linear-gradient(110deg,#fffaf1 6%,#ffe2a0 52%,#ffd943 100%);
+      -webkit-background-clip:text;
+      background-clip:text;
+      -webkit-text-fill-color:transparent;
+    }
+  }
+  .hero .heroSubtitle{
+    max-width:55ch;
+    margin:0;
+    font-size:clamp(.9rem,1.75vw,1.07rem);
+    line-height:1.5;
+    font-weight:500;
+    color:#e4dfd3;
+  }
+  .heroMeta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 17px;margin-top:19px;}
+  .roleBadge{
+    display:inline-flex;align-items:center;gap:7px;
+    max-width:100%;
+    border:1px solid #efc9546b;
+    border-radius:999px;
+    background:#ffde3817;
+    color:#ffe383;
+    padding:8px 12px;
+    font-size:.75rem;
+    font-weight:750;
+    text-transform:capitalize;
+  }
+  .heroPowered{font-size:.75rem;color:#c3c1b8;}
+  .heroPowered strong{color:#f6d15e;font-weight:700;}
+  .heroContact{font-size:.73rem;color:#d2c9b6;overflow-wrap:anywhere;}
+  .hero .logo{margin:0 0 14px;max-height:56px;max-width:132px;}
+}
+@media (hover:hover) {
+  .header a:hover {transform:none;}
+}
+@media (max-width:600px){
+  .header{gap:4px;padding:8px 10px;}
+  .header a{font-size:.77rem;padding:8px 7px;min-height:40px;}
+  .hero{min-height:0;margin:5px 0 21px;padding:24px 21px 25px;border-radius:20px;}
+  .hero::before{
+    background-image:linear-gradient(90deg,#10100efa 0%,#10100ef0 43%,#10100ed9 76%,#10100eab 100%),url('/images/business/property-portfolio.webp');
+    background-position:center,right center;
+  }
+  .heroEyebrow{gap:9px;margin-bottom:15px;}
+  .heroEmblem{width:37px;height:37px;border-radius:10px;}
+  .hero h1{font-size:clamp(2rem,8.6vw,2.8rem);line-height:1.12;}
+  .hero .heroSubtitle{font-size:.9rem;}
+  .heroMeta{gap:10px;margin-top:17px;}
+  .heroPowered{font-size:.72rem;}
+}
+:global(html[data-scp-theme='light']) .hero{
+  background:#15130e;
+  border-color:#b69e54;
+  box-shadow:0 15px 35px #4d350a19;
+}
+:global(html[data-scp-theme='light']) .hero .kicker {color:#ffe68d;}
+:global(html[data-scp-theme='light']) .hero .heroSubtitle {color:#e9e1ce;}
+:global(html[data-scp-theme='light']) .hero .heroPowered {color:#d5d0c4;}
+:global(html[data-scp-theme='light']) .hero .heroContact {color:#e1d3bd;}
+:global(html[data-scp-theme='light']) .hero .heroPowered strong {color:#ffe17d;}
+:global(html[data-scp-theme='light']) .header a:first-child{color:#745800;}
+@media(prefers-reduced-motion:reduce){.header a{transition:none}}
+@media print{
+  .hero{padding:12px 0;border:0;box-shadow:none;min-height:0;background:#fff!important;color:#111!important;}
+  .hero::before,.hero::after,.heroEmblem{display:none!important;}
+  .hero h1{-webkit-text-fill-color:#111!important;color:#111!important;background:none!important;text-shadow:none;}
+  .hero .heroSubtitle,.heroPowered,.heroPowered strong,.roleBadge{color:#111!important;}
+}
