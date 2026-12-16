@@ -17,6 +17,18 @@ const stages = [
   { name:'Maintenance history', body:'Review the completed job on Riverview Court’s fictional property record.', action:'Add to sample history' },
 ] as const;
 
+/** Match all eight workflow stages with their approved premium gold icon assets. */
+const workflowIcons = [
+  'maintenance', // Request received
+  'inspections', // Assessment
+  'contractors', // Contractor identified
+  'quotations', // Quotation received
+  'documents', // Approval
+  'scheduling', // Scheduled
+  'performance', // Completion
+  'reports', // Maintenance history
+] as const;
+
 const sampleSites = [
   { name:'Riverview Court', detail:'24 residential units · Unit 14 leak', active:true },
   { name:'Market Square', detail:'Retail site · no open work', active:false },
@@ -70,7 +82,7 @@ export function BusinessDemo() {
     <header className={styles.header}><div className={styles.headerInner}><Link className={styles.brand} href="/business"><span className={styles.mark}>S</span> SCP Business</Link><nav aria-label="Demo links"><Link href="/business#enquire">Book a demo</Link><Link href="/business/workspace">Workspace</Link></nav></div></header>
     {!ready&&<p className={styles.loading} role="status">Preparing interactive demo…</p>}
     <div className={styles.shell} inert={!ready} aria-busy={!ready}>
-      <WorkspaceMenu visualIcons contentId="stage-panel" title="Business demonstration" activeId={String(step)} items={[...stages.map((stage,i)=>({id:String(i),label:stage.name,onSelect:()=>move(i)})),{id:"records",label:"Sample properties & contractors",href:"#demo-records"},{id:"assistant",label:"Operations Assistant preview",href:"#demo-assistant"}]} workspaces={[{id:"business",label:"Business workspace",href:"/business/workspace"},{id:"home",label:"Home",href:"/"}]}/><div className={styles.intro}><span className={styles.eyebrow}>Interactive demonstration · fictional data</span><h1>Run a maintenance job from request to completion.</h1><p>Tap each step and perform the sample action. This demo stays in your browser: it does not change business records, contact contractors, or process payments.</p></div>
+      <WorkspaceMenu visualIcons contentId="stage-panel" title="Business demonstration" activeId={String(step)} items={[...stages.map((stage,i)=>({id:String(i),label:stage.name,visualIcon:workflowIcons[i],onSelect:()=>move(i)})),{id:"records",label:"Sample properties & contractors",href:"#demo-records"},{id:"assistant",label:"Operations Assistant preview",href:"#demo-assistant"}]} workspaces={[{id:"business",label:"Business workspace",href:"/business/workspace"},{id:"home",label:"Home",href:"/"}]}/><div className={styles.intro}><span className={styles.eyebrow}>Interactive demonstration · fictional data</span><h1>Run a maintenance job from request to completion.</h1><p>Tap each step and perform the sample action. This demo stays in your browser: it does not change business records, contact contractors, or process payments.</p></div>
       <WorkspaceWelcome image="contractors" title="Good work brings people together." description="Explore how a maintenance request moves from the first report to completion."/><div className={styles.metrics}><div><small>Fictional company</small><strong>Riverview Property Co.</strong></div><div><small>Properties</small><strong>3 sample sites</strong></div><div><small>Unit 14 request</small><strong>{!completed?'Draft':progress>=6?'Completed':stages[progress].name}</strong></div><div><small>Quotation</small><strong>{progress>=3?rand(quote):'Not recorded'}</strong></div></div>
       <div className={styles.layout}><section id="stage-panel" className={styles.panel} aria-labelledby="stage-title"><span className={styles.eyebrow}>Step {step+1} of {stages.length}</span><h2 id="stage-title">{stages[step].name}</h2><p>{stages[step].body}</p>
         <div className={styles.navigation}><button type="button" disabled={step===0} onClick={()=>move(step-1)}>← Previous</button><button type="button" disabled={step===stages.length-1} onClick={()=>move(step+1)}>Continue →</button><button type="button" onClick={restart}>Restart</button></div>
