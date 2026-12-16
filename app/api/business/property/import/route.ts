@@ -1,0 +1,6 @@
+import {createHash} from 'node:crypto';
+import {NextResponse} from 'next/server';
+import {getAuthenticatedAccount} from '@/services/supabase/server';
+import {parsePropertyCsv,toCents} from '@/services/propertyFinance';
+import {readBoundedJson,publicRequestError} from '@/services/publicRequestGuard';
+export async function POST(request:Request){if(request.headers.get('origin')!==new URL(request.url).origin)return NextResponse.json({error:'Cross-origin request.'},{status:403});const {supabase,user}=await getAuthenticatedAccount();if(!user)return NextResponse.json({error:'Sign in required.'},{status:401});try{const b=await readBoundedJson(request,120000);if(typeof b.csv!=='string'||typeof b.organisationId!=='string'||b.confirm!==true)throw Error('Review and confirm the import.');const rows=parsePropertyCsv(b.csv).map(r=>({...r,rentCents:toCents(r.rent)}));const key=createHash('sha256').update(JSON.stringify(rows)).digest('hex');const r=await supabase.rpc('pm_import',{p_org:b.organisationId,p_key:key,p_rows:rows});if(r.error)throw Error(r.error.message);return NextResponse.json({ok:true,data:r.data});}catch(e){return publicRequestError(e)??NextResponse.json({error:e instanceof Error?e.message:'Import failed.'},{status:400});}}

@@ -413,3 +413,4 @@ end $$;
 create trigger pm_tenancy_check before insert or update on public.pm_tenancies for each row execute function public.pm_check_tenancy();
 revoke all on function public.pm_check_tenancy() from public,anon,authenticated;
 ;
+
