@@ -453,10 +453,14 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
           <UserRoundCheck size={18} aria-hidden="true" />
           <span>Providers</span>
         </Link>
+        <Link href="/business" className={`${styles.dockItem} ${styles.businessDockItem}`} aria-label="Business Suite">
+          <BriefcaseBusiness size={18} aria-hidden="true" />
+          <span>Business<br />Suite</span>
+        </Link>
         {homeContext?.providerAccess ? (
           <Link href="/artisan-business" className={styles.dockItem}>
             <BriefcaseBusiness size={18} aria-hidden="true" />
-            <span>Business</span>
+            <span>My work</span>
           </Link>
         ) : (
           <Link href="/sign-in" className={styles.dockItem}>
