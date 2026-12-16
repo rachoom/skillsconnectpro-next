@@ -71,3 +71,24 @@
 :global(html:not([data-scp-theme='light'])) :is(.metrics > div,.panel,.stepRow,.recordButton) { background:var(--workspace-surface); border-color:var(--workspace-line); }
 :global(html:not([data-scp-theme='light'])) :is(.task,.task input,.task select,.task textarea) { background:var(--workspace-inset); border-color:var(--workspace-line); }
 :global(html:not([data-scp-theme='light'])) :is(.eyebrow,.recordButton span) { color:var(--workspace-gold); }
+
+
+/* Business suite visual foundation — match the customer-facing sales demo. */
+@media screen {
+  .intro { padding-bottom:20px; border-bottom:1px solid #b29b4938; }
+  .metrics { gap:clamp(10px,1.4vw,16px); }
+  .metrics > div,.panel { border-radius:19px; min-width:0; }
+  .metrics > div { gap:12px; }
+  .metrics strong { font-size:clamp(1.05rem,2vw,1.35rem); line-height:1.25; }
+  .panel h2,.panel h3 { font-weight:750; }
+  .primary:focus-visible { outline:2px solid #c79b15; outline-offset:3px; }
+  :global(html:not([data-scp-theme='light'])) .page { background:#090909; }
+  :global(html:not([data-scp-theme='light'])) :is(.intro h1,.panel h2,.panel h3,.metrics strong,.eyebrow) { color:#ffdc22; }
+  :global(html:not([data-scp-theme='light'])) :is(.metrics > div,.panel,.stepRow,.recordButton) { border-color:#66542a; }
+  :global(html:not([data-scp-theme='light'])) .metrics > div { background:linear-gradient(145deg,#242018,#171717 56%); }
+  :global(html:not([data-scp-theme='light'])) .stepRow[aria-current='step'] { background:#292318; border-color:#d5af35; }
+  :global(html[data-scp-theme='light']) :is(.metrics > div,.panel) { border-color:#d5c69a; }
+  :global(html[data-scp-theme='light']) .metrics > div { background:linear-gradient(145deg,#fff9e4,#fff 58%); }
+  :global(html[data-scp-theme='light']) .metrics strong { color:#594500; }
+}
+@media(max-width:600px) { .intro { padding-bottom:15px; margin-bottom:18px; } .metrics > div { padding:13px; } .metrics strong { font-size:1.05rem; } }

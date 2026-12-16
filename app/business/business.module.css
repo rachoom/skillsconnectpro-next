@@ -69,3 +69,32 @@
 :global(html[data-scp-theme='light']) .formPanel input,:global(html[data-scp-theme='light']) .formPanel textarea { background:#fff; color:#151a16; border-color:#aeb4a4; }
 :global(html[data-scp-theme='light']) .typeChoice button { background:#f7f7f1; color:#1d231d; border-color:#b8bcad; }
 :global(html[data-scp-theme='light']) .typeChoice button[aria-pressed='true'] { background:#ffdc22; color:#171500; border-color:#c4aa23; }
+
+
+/* Business suite visual foundation — approved imagery added in a separate asset pass. */
+@media screen {
+  .hero { padding-block:clamp(48px,7vw,95px) clamp(55px,7vw,95px); gap:clamp(28px,4vw,60px); }
+  .section,.partner { padding-block:clamp(44px,6vw,76px); }
+  .features { gap:16px; }
+  .features article { min-width:0; border-radius:20px; padding:clamp(18px,2.1vw,26px); transition:border-color .18s ease,box-shadow .18s ease; }
+  .features article > svg { box-sizing:content-box; padding:11px; background:#ffdc2210; border:1px solid #a58b373d; border-radius:13px; }
+  .features h3 { font-weight:750; margin:18px 0 8px; line-height:1.3; }
+  .features p { margin:0; font-size:.94rem; }
+  .preview { transform:none; }
+  .primary,.submit { box-shadow:0 5px 18px #ffdc221a; }
+  .actions a:focus-visible,.top a:focus-visible,.submit:focus-visible,.typeChoice button:focus-visible { outline:2px solid #c79b15; outline-offset:4px; }
+  :global(html:not([data-scp-theme='light'])) .page { background:#090909; }
+  :global(html:not([data-scp-theme='light'])) :is(.section,.partner) h2,
+  :global(html:not([data-scp-theme='light'])) .features h3 { color:#ffdc22; }
+  :global(html:not([data-scp-theme='light'])) .features article { background:#171717; border-color:#77602b; }
+  :global(html:not([data-scp-theme='light'])) .formPanel { background:#171717; border-color:#77602b; }
+  :global(html:not([data-scp-theme='light'])) .secondary { background:#191919; border-color:#77602b; }
+  :global(html[data-scp-theme='light']) .eyebrow,
+  :global(html[data-scp-theme='light']) .hero h1 em { color:#725900; }
+  :global(html[data-scp-theme='light']) .features article { border-color:#d3c28d; box-shadow:0 6px 22px #3d301009; }
+  :global(html[data-scp-theme='light']) .features article > svg { color:#7a5e00; background:#fff5cb; border-color:#d9c479; }
+  :global(html[data-scp-theme='light']) .features h3 { color:#493900; }
+}
+@media (hover:hover) { .features article:hover { border-color:#bca03c; box-shadow:0 8px 22px #bca03c12; } }
+@media(max-width:580px) { .hero h1 { font-size:clamp(2.15rem,9vw,3.4rem); } .features article { padding:20px; } .actions a { min-height:48px; } }
+@media(prefers-reduced-motion:reduce) { .features article { transition:none; } }
