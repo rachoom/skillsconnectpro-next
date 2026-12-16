@@ -394,3 +394,24 @@
   .page :is(.panel,.sidePanel) { min-width: 0; padding: 17px; }
   .page .row { grid-template-columns: minmax(0, 1fr) auto; }
 }
+
+/* Restrained charcoal and warm gold in dark workspaces. */
+:global(html:not([data-scp-theme='light'])) .page .nav { background: var(--workspace-page); border-color: var(--workspace-line); }
+:global(html:not([data-scp-theme='light'])) .page :is(.stat,.projectCard,.panel,.sidePanel,.planCard,.empty) { background: var(--workspace-surface); border-color: var(--workspace-line); box-shadow: none; }
+:global(html:not([data-scp-theme='light'])) .page .hero { background: linear-gradient(115deg,#1d2522,#242e2a); border-color: var(--workspace-line); color: var(--workspace-text); }
+:global(html:not([data-scp-theme='light'])) .page .hero h1 { color: var(--workspace-text); }
+:global(html:not([data-scp-theme='light'])) .page .hero p { color: var(--workspace-muted); }
+:global(html:not([data-scp-theme='light'])) .page .hero .eyebrow { color: var(--workspace-gold); }
+:global(html:not([data-scp-theme='light'])) .page .hero .primaryLink { background: var(--scp-action-yellow); color: var(--scp-action-ink); border-color: var(--scp-action-border); }
+:global(html:not([data-scp-theme='light'])) .page :is(.row,.milestoneRow,.input,.select,.navLink,.signOut,.themeToggle,.secondaryAction,.secondaryProjectAction,.planSecondaryAction,.iconButton) { background: var(--workspace-inset); border-color: var(--workspace-line); color: var(--workspace-text); }
+:global(html:not([data-scp-theme='light'])) .page :is(.description,.subtle,.empty p,.hero p,.projectHeader p,.row small,.stat span,.stat small,.back,.meta) { color: var(--workspace-muted); }
+:global(html:not([data-scp-theme='light'])) .page :is(.projectHeader,.lifecycleBox,.open) { border-color: var(--workspace-line); }
+:global(html:not([data-scp-theme='light'])) .page .statIcon { background: #302f23; color: var(--workspace-gold); border-color: #746345; }
+@media(max-width:760px) {
+ .nav .navActions > a { display:none; }
+ .accountNav .navActions { display:none; }
+ .nav .navInner { flex-wrap:nowrap; min-height:68px; }
+ .nav .navInner img { width:145px; height:auto; object-fit:contain; }
+ .nav .navActions { flex-wrap:nowrap; }
+ .nav .signOut span { display:none; }
+}

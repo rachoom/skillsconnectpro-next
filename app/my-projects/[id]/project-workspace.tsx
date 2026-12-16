@@ -1,4 +1,5 @@
 'use client';
+import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -305,9 +306,7 @@ export function ProjectWorkspace({ project, initialMaterials, initialDocuments, 
 
   return (
     <>
-      <div className={styles.tabs} role="tablist" aria-label="Project workspace sections">
-        {(['overview', 'materials', 'milestones', 'expenses', 'documents'] as Tab[]).map((item) => { const Icon = tabIcons[item]; return <button key={item} role="tab" aria-selected={tab === item} data-active={tab === item} onClick={() => setTab(item)}><Icon size={17} aria-hidden="true" />{item[0].toUpperCase() + item.slice(1)}</button>; })}
-      </div>
+      <WorkspaceMenu title="Project workspace" activeId={tab} items={(['overview','materials','milestones','expenses','documents'] as Tab[]).map(item=>({id:item,label:item[0].toUpperCase()+item.slice(1),onSelect:()=>setTab(item)}))} workspaces={[{id:'projects',label:'All my projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/>
       {message && <div className={styles.notice} role="status"><span>{message}</span>{upgradeHref && <Link href={upgradeHref} className={styles.noticeLink}>Compare project plans →</Link>}</div>}
 
       {tab === 'overview' && <div className={styles.panelGrid}>

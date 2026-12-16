@@ -72,3 +72,11 @@
 :global(html[data-scp-theme='light']) .assistantForm input { background:#fff; border-color:#a6ad9e; color:#1b211a; }
 :global(html[data-scp-theme='light']) .assistantReply { background:#fff9dc; color:#29250c !important; border-color:#bb9d37; }
 :global(html[data-scp-theme='light']) .assistantPrompt { background:#f1f2ea; color:#1b211a; border-color:#c4cabc; }
+
+/* Shared commercial dark palette; light rules above remain intact. */
+:global(html:not([data-scp-theme='light'])) .header { background: var(--workspace-page); border-color: var(--workspace-line); }
+:global(html:not([data-scp-theme='light'])) :is(.metric,.panel,.form,.row) { background: var(--workspace-surface); border-color: var(--workspace-line); }
+:global(html:not([data-scp-theme='light'])) :is(.switcher,.form input,.form select,.form textarea,.assistantForm input,.assistantPrompt) { background: var(--workspace-inset); color: var(--workspace-text); border-color: var(--workspace-line); }
+:global(html:not([data-scp-theme='light'])) :is(.eyebrow,.badge) { color: var(--workspace-gold); }
+:global(html:not([data-scp-theme='light'])) :is(.metric span,.panel p,.row small,.fine,.intro p) { color: var(--workspace-muted); }
+:global(html:not([data-scp-theme='light'])) .form label { color: var(--workspace-text); }

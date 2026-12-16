@@ -1,3 +1,4 @@
+import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { CustomerOutcomesPanel } from './CustomerOutcomesPanel';
@@ -401,7 +402,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 p-6 text-white md:p-12">
+    <div className="min-h-screen bg-zinc-950 p-6 text-white md:p-12" data-workspace-shell data-workspace-admin data-workspace-content tabIndex={-1}>
       <div className="mx-auto max-w-7xl">
         <header className="mb-10 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div>
@@ -413,12 +414,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
           <button onClick={() => void fetchData()} className="rounded-xl bg-zinc-800 px-6 py-3 text-xs font-black uppercase tracking-wider hover:bg-zinc-700">Refresh data</button>
         </header>
 
-        <nav aria-label="Admin dashboard sections" className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <button type="button" aria-pressed={section === 'command'} onClick={() => setSection('command')} className={`min-h-14 rounded-xl border p-3 text-sm font-bold ${section === 'command' ? 'border-amber-400 bg-amber-400 text-black' : 'border-white/15 bg-zinc-900 text-white'}`}>Command Centre</button>
-          <button type="button" aria-pressed={section === 'providers'} onClick={() => setSection('providers')} className={`min-h-14 rounded-xl border p-3 text-sm font-bold ${section === 'providers' ? 'border-amber-400 bg-amber-400 text-black' : 'border-white/15 bg-zinc-900 text-white'}`}>Provider Management</button>
-          <button type="button" aria-pressed={section === 'outcomes'} onClick={() => setSection('outcomes')} className={`min-h-14 rounded-xl border p-3 text-sm font-bold ${section === 'outcomes' ? 'border-amber-400 bg-amber-400 text-black' : 'border-white/15 bg-zinc-900 text-white'}`}>Customer Outcomes</button>
-          <button type="button" aria-pressed={section === 'whatsapp'} onClick={() => setSection('whatsapp')} className={`min-h-14 rounded-xl border p-3 text-sm font-bold ${section === 'whatsapp' ? 'border-amber-400 bg-amber-400 text-black' : 'border-white/15 bg-zinc-900 text-white'}`}>WhatsApp Health</button>
-        </nav>
+        <WorkspaceMenu title="Command Centre" activeId={section} items={[{id:'command',label:'Marketplace Command Centre',onSelect:()=>setSection('command')},{id:'providers',label:'Provider Management',onSelect:()=>setSection('providers')},{id:'outcomes',label:'Customer Outcomes',onSelect:()=>setSection('outcomes')},{id:'whatsapp',label:'WhatsApp Health',onSelect:()=>setSection('whatsapp')}]} workspaces={[{id:'commercial',label:'Commercial Command Centre',href:'/business/admin'},{id:'onboarding',label:'Property customer onboarding',href:'/business/property/onboarding'},{id:'home',label:'Home',href:'/'}]}/>
         {section === 'command' ? <MarketplaceCommandPanel /> : section === 'whatsapp' ? <WhatsAppHealthPanel /> : section === 'outcomes' ? (
           <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-4 md:p-6">
             <CustomerOutcomesPanel />

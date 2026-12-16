@@ -1,4 +1,5 @@
 'use client';
+import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -33,7 +34,7 @@ export function RecordForm({ action, organisationId, children, label, onSaved }:
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Please try again.'); }
     finally { setBusy(false); }
   }
-  return <form className={styles.form} onSubmit={submit}>{children}{error && <p role="alert" className={styles.alert}>{error}</p>}{success && <p role="status" className={styles.success}>{success}</p>}<button disabled={busy}>{busy?'Saving…':label}</button></form>;
+  return <form id={`business-form-${action}`} className={styles.form} onSubmit={submit}>{children}{error && <p role="alert" className={styles.alert}>{error}</p>}{success && <p role="status" className={styles.success}>{success}</p>}<button disabled={busy}>{busy?'Saving…':label}</button></form>;
 }
 
 export function BusinessWorkspace({ userId, memberships, organisations, sites, contractors, documents, requests, quotes, initialTab, initialOrgId, initialSiteId }: Props) {
@@ -93,7 +94,7 @@ export function BusinessWorkspace({ userId, memberships, organisations, sites, c
     const a=document.createElement('a');a.href=url;a.download='business-maintenance-report.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
 
-  return <main className={styles.page}>
+  return <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1}>
     <header className={styles.header}><div className={styles.headerInner}><Link className={styles.brand} href="/business"><span className={styles.mark}>S</span> SCP Business</Link><div className={styles.headerLinks}><Link href="/business/demo">Explore demo</Link><Link href="/">Home</Link><Link href="/my-projects">My Projects</Link></div></div></header>
     <div className={styles.shell}>
       {!org ? <>
@@ -104,7 +105,7 @@ export function BusinessWorkspace({ userId, memberships, organisations, sites, c
         </RecordForm>
       </> : <>
         <div className={styles.intro}><div><span className={styles.eyebrow}>Commercial Command Centre · {role}</span><h1>{org.name}</h1><p>One clear view of your maintenance operations.</p></div>{organisations.length>1 && <select className={styles.switcher} aria-label="Business account" value={orgId} onChange={e=>router.push(`/business/workspace?org=${e.target.value}`)}>{organisations.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select>}</div>
-        {['owner','manager','finance','viewer'].includes(role)&&<Link className={styles.button} href={`/business/property?org=${orgId}`}>Open Property Management →</Link>}<nav className={styles.tabs} aria-label="Business sections">{tabs.map(t=><button key={t.key} aria-current={tab===t.key?'page':undefined} onClick={()=>switchTab(t.key)}>{t.label}</button>)}</nav>
+        <WorkspaceMenu title="Business workspace" activeId={tab} items={tabs.map(t=>({id:t.key,label:t.label,onSelect:()=>switchTab(t.key)}))} workspaces={[...(['owner','manager','finance','viewer'].includes(role)?[{id:'property',label:'Property Management',href:`/business/property?org=${orgId}`}]:[]),{id:'projects',label:'My Projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/>
         {tab==='overview' && <>
           <div className={styles.grid}>
             {([['Properties & sites',sites.length,'sites'],['Active requests',active.length,'requests'],['Urgent requests',urgent.length,'requests'],['Quotes awaiting approval',pending.length,'quotes'],['Scheduled',active.filter(r=>r.status==='scheduled').length,'requests'],['Work in progress',active.filter(r=>r.status==='in_progress').length,'requests'],['Overdue',overdue.length,'requests'],['Completed jobs',requests.filter(r=>['completed','closed'].includes(r.status)).length,'requests'],['Private contractors',contractors.length,'contractors'],['Document records needing attention',documentsNeedingAttention,'contractors'],['Recorded payments',money(recorded),'reports']] as [string,number|string,Tab][]).map(([label,value,destination])=><a href={`#${destination}`} onClick={e=>{e.preventDefault();switchTab(destination);}} className={styles.metric} key={label}><span>{label} ↗</span><strong>{value}</strong></a>)}

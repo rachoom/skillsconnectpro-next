@@ -124,3 +124,9 @@
 
 .heroActions { display: grid; gap: 8px; justify-items: start; }
 @media (max-width: 600px) { .heroActions { width: 100%; } }
+
+:global(html:not([data-scp-theme='light'])) .page { --page:var(--workspace-page); --surface:var(--workspace-surface); --field:var(--workspace-inset); --line:var(--workspace-line); --muted:var(--workspace-muted); --text:var(--workspace-text); }
+:global(html:not([data-scp-theme='light'])) .page :is(.hero,.connectedHero,.brief,.panel,.locked,.declineOnly,.loadingCard,.errorCard) { background:var(--workspace-surface); border-color:var(--workspace-line); }
+:global(html:not([data-scp-theme='light'])) .page :is(.facts div,.assessment,.factRow span) { background:var(--workspace-inset); border-color:var(--workspace-line); }
+:global(html:not([data-scp-theme='light'])) .page :is(.facts span,.description,.panel > p,.connectedHero p,.small,.assessment) { color:var(--workspace-muted); }
+:global(html:not([data-scp-theme='light'])) .page .kicker { color:var(--workspace-gold); }

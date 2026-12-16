@@ -54,7 +54,7 @@ export default async function ProjectWorkspacePage({ params }: Props) {
   };
 
   return (
-    <main className={styles.page} data-workspace-shell>
+    <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1}>
       <nav className={styles.nav}><div className={styles.navInner}>
         <Link href="/"><Image src="/logo-new.svg" alt="Skills Connect Pro" width={210} height={56} priority /></Link>
         <div className={styles.navActions}><Link href="/my-projects" className={styles.navLink}>My Projects</Link><WorkspaceThemeToggle /><form action="/auth/sign-out" method="post"><button className={styles.signOut}><LogOut size={16} aria-hidden="true" /><span>Sign out</span></button></form></div>

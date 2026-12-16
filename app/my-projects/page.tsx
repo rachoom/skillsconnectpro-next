@@ -1,3 +1,4 @@
+import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -50,9 +51,11 @@ export default async function MyProjectsPage({ searchParams }: Props) {
   const dashboardState = Array.isArray(params.dashboard) ? params.dashboard[0] : params.dashboard;
 
   return (
-    <main className={styles.page} data-workspace-shell>
+    <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1}>
       <AccountNav hasArtisanAccess={Boolean(linkedArtisanRole)} />
       <div className={styles.shell}>
+        <WorkspaceMenu title="My Projects" items={[{id:'projects',label:'Saved projects',href:'#saved-projects-heading'},{id:'assistant',label:'Intelligent AI Assistant',href:'/assistant'},{id:'estimate',label:'Estimate my project',href:'/estimator'},{id:'materials',label:'Materials & Procurement',href:'/materials'},...(showHardwareQuotes?[{id:'hardware',label:'Hardware quotations',href:'/hardware-quotations'}]:[]),{id:'plans',label:'Customer plans',href:'/plans#homeowners'}]} workspaces={[...(linkedArtisanRole?[{id:'provider',label:'Artisan Business',href:'/artisan-business'}]:[]),{id:'business',label:'SCP Business',href:'/business/workspace'},{id:'property',label:'Property Management',href:'/business/property'},{id:'home',label:'Home',href:'/'}]}/>
+
         {claimState === 'saved' && <div className={styles.notice}>Project saved. You can now reopen it from any device.</div>}
         {claimState === 'failed' && <div className={styles.error}>We could not attach that guest project. Its original secure project link still works.</div>}
         {dashboardState === 'not-authorised' && <div className={styles.error} role="alert">This dashboard could not be opened with your current account. Please check that you are signed in to the account that owns the project, or use your original secure project link.</div>}
