@@ -1152,3 +1152,13 @@
   .spotlight[data-intro-reveal='true']::after { animation:none; display:none; }
   .mobileAssistantCta, .languageCarousel, .networkCard { backdrop-filter:none; -webkit-backdrop-filter:none; }
 }
+
+
+/* Permanent Business Suite shortcut in the mobile dock. */
+@media (max-width: 640px) {
+  .mobileDock { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .dockItem { min-height:52px; gap:4px; text-align:center; line-height:1.15; font-size:clamp(9px,2.5vw,11px); }
+  .businessDockItem { color:#ffe57d; background:rgba(245,197,24,.10); border:1px solid rgba(245,197,24,.25); }
+  :global(html[data-scp-theme='light']) .dockItem { font-size:clamp(9px,2.5vw,11px); }
+  :global(html[data-scp-theme='light']) .businessDockItem { color:#594500; background:#fff5ca; border-color:#d6bd63; }
+}
