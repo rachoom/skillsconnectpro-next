@@ -414,3 +414,28 @@ create trigger pm_tenancy_check before insert or update on public.pm_tenancies f
 revoke all on function public.pm_check_tenancy() from public,anon,authenticated;
 ;
 
+alter table public.pm_units add check(asking_rent_cents<=99999999999);
+alter table public.pm_tenancies add check(rent_cents<=99999999999);
+alter table public.pm_ledger add check(abs(amount_cents)<=99999999999);
+alter table public.pm_readings add check(amount_cents<=99999999999);
+alter table public.pm_expenses add check(amount_cents<=99999999999);
+create table public.pm_notices(id uuid primary key default gen_random_uuid(),organisation_id uuid not null references public.pm_workspaces(organisation_id),tenancy_id uuid not null,body text not null check(length(trim(body)) between 5 and 2000),actor_id uuid not null references auth.users(id),created_at timestamptz not null default now(),foreign key(tenancy_id,organisation_id) references public.pm_tenancies(id,organisation_id));
+alter table public.pm_notices enable row level security;
+revoke all on public.pm_notices from anon,authenticated;
+grant select on public.pm_notices to authenticated;
+create policy pm_notice_read on public.pm_notices for select to authenticated using(public.pm_enabled(organisation_id,'tenant_portal') and (public.pm_staff(organisation_id) or public.pm_owns_tenancy(organisation_id,tenancy_id)));
+create function public.pm_publish_notice(p_org uuid,p_tenancy uuid,p_body text)returns void language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if coalesce(public.business_role(p_org),'') not in ('owner','manager') or not public.pm_enabled(p_org,'tenant_portal')then raise exception 'Tenant portal manager permission required';end if;
+ insert into public.pm_notices(organisation_id,tenancy_id,body,actor_id)values(p_org,p_tenancy,left(p_body,2000),auth.uid());
+ insert into public.pm_audit(organisation_id,actor_id,action,record_id,detail)values(p_org,auth.uid(),'tenant_notice',p_tenancy,'Portal notice published');
+end $$;
+create function public.pm_update_contact(p_org uuid,p_phone text,p_email text)returns void language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if not public.pm_tenant_member(p_org)then raise exception 'Tenant portal access required';end if;
+ update public.pm_tenants set phone=left(p_phone,40),email=left(p_email,254) where organisation_id=p_org and user_id=auth.uid();
+ insert into public.pm_audit(organisation_id,actor_id,action,detail)values(p_org,auth.uid(),'tenant_contact_updated','Tenant updated their contact information');
+end $$;
+revoke all on function public.pm_publish_notice(uuid,uuid,text),public.pm_update_contact(uuid,text,text) from public,anon;
+grant execute on function public.pm_publish_notice(uuid,uuid,text),public.pm_update_contact(uuid,text,text) to authenticated;
+create index pm_notices_tenancy_idx on public.pm_notices(tenancy_id,organisation_id);
