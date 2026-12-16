@@ -415,3 +415,6 @@
  .nav .navActions { flex-wrap:nowrap; }
  .nav .signOut span { display:none; }
 }
+
+/* Header shortcuts need their own light surface, including the public preview. */
+:global(html[data-scp-theme='light']) .page .nav .navLink { background:#fffdf8; color:#29271e; border-color:#d2c8b5; }

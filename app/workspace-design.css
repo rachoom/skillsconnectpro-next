@@ -27,4 +27,11 @@ html:not([data-scp-theme='light']) [data-workspace-shell] :is(h1,h2) {
 html:not([data-scp-theme='light']) [data-workspace-admin] :is([class~='bg-zinc-900'],[class~='bg-zinc-950'],[class~='bg-zinc-900/60']) { background: var(--workspace-surface); border-color: var(--workspace-line); }
 html:not([data-scp-theme='light']) [data-workspace-admin] :is([class~='text-zinc-400'],[class~='text-zinc-300']) { color: var(--workspace-muted); }
 html:not([data-scp-theme='light']) [data-workspace-admin] :is(input,select,textarea) { background: var(--workspace-inset); color: var(--workspace-text); border-color: var(--workspace-line); }
-@media print { [data-workspace-shell] { background: #fff !important; color: #111 !important; } }
+@media print {
+ [data-workspace-shell] {
+  --workspace-page:#fff !important; --workspace-surface:#fff !important; --workspace-inset:#fff !important;
+  --workspace-text:#111 !important; --workspace-muted:#444 !important; --workspace-line:#ccc !important; --workspace-gold:#665125 !important;
+  background:#fff !important; color:#111 !important;
+ }
+ [data-workspace-shell] :is(h1,h2) { color:#111 !important; }
+}
