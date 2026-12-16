@@ -203,16 +203,19 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
       </nav>
 
       <section className={styles.spotlight} aria-labelledby="home-heading">
-        <div className={styles.heroArt} aria-hidden="true">
+        <picture className={styles.heroArt} aria-hidden="true">
+          <source media="(max-width: 640px) and (orientation: portrait)" srcSet="/images/home-hero/property-sunset-mobile.webp" />
           <Image
-            src="/plan-backgrounds/plans-hero-homeowner-artisan.webp"
+            src="/images/home-hero/property-sunset-desktop.webp"
             alt=""
             className={styles.heroImage}
             fill
-            priority
+            unoptimized
+            loading="eager"
+            fetchPriority="high"
             sizes="100vw"
           />
-        </div>
+        </picture>
         <div className={styles.scrim} aria-hidden="true" />
         <div className={styles.spotlightInner}>
           <div className={heroAssistant ? `${styles.pitch} ${styles.pitchWithAssistant}` : styles.pitch}>
