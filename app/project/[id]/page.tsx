@@ -1,4 +1,5 @@
 'use client';
+import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -376,8 +377,8 @@ export default function CustomerProjectPage() {
     : null;
 
   return (
-    <main className={styles.page} data-project-closed={presentation.closed}>
-      <div className={styles.shell}>
+    <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1} data-project-closed={presentation.closed}>
+      <div className={styles.shell}><WorkspaceMenu title="Project dashboard" items={[{id:'overview',label:'Project overview',href:'#project-overview'},{id:'responses',label:'Provider responses',href:'#provider-responses'},{id:'workspace',label:'Project workspace',href:`/my-projects/${project.id}`}]} workspaces={[{id:'projects',label:'My Projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/><div id="project-overview"/>
         <div className={styles.overviewBar}>
           <div>
             <span>Customer workspace</span>

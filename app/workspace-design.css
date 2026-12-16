@@ -1,0 +1,30 @@
+/* Shared workspace design tokens. Light content keeps its existing design. */
+html:not([data-scp-theme='light']) [data-workspace-shell] {
+  --workspace-page: #141b19;
+  --workspace-surface: #1d2522;
+  --workspace-inset: #171f1c;
+  --workspace-line: #465047;
+  --workspace-text: #f4efe2;
+  --workspace-muted: #bdc5ba;
+  --workspace-gold: #dfbd82;
+  --scp-accent-text: #dfbd82;
+  --provider-business-surface: #1d2522 !important;
+  --provider-business-inset: #171f1c !important;
+  --provider-business-line: #465047 !important;
+  background: var(--workspace-page) !important;
+  color: var(--workspace-text);
+  color-scheme: dark;
+}
+html:not([data-scp-theme='light']) [data-workspace-shell] :is(h1,h2) {
+  font-family: Georgia, 'Times New Roman', serif !important;
+  font-weight: 400 !important;
+  letter-spacing: -.025em;
+  line-height: 1.18;
+  color: var(--workspace-text);
+}
+[data-workspace-content]:focus { outline: none; }
+[data-workspace-shell] [id] { scroll-margin-top: 90px; }
+html:not([data-scp-theme='light']) [data-workspace-admin] :is([class~='bg-zinc-900'],[class~='bg-zinc-950'],[class~='bg-zinc-900/60']) { background: var(--workspace-surface); border-color: var(--workspace-line); }
+html:not([data-scp-theme='light']) [data-workspace-admin] :is([class~='text-zinc-400'],[class~='text-zinc-300']) { color: var(--workspace-muted); }
+html:not([data-scp-theme='light']) [data-workspace-admin] :is(input,select,textarea) { background: var(--workspace-inset); color: var(--workspace-text); border-color: var(--workspace-line); }
+@media print { [data-workspace-shell] { background: #fff !important; color: #111 !important; } }

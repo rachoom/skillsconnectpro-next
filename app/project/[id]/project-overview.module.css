@@ -1612,3 +1612,7 @@
   .page .overviewBar { backdrop-filter: none; -webkit-backdrop-filter: none; }
   .page .sectionHeading { flex-wrap: wrap; }
 }
+
+/* Shared dark workspace finish; preserve the existing light palette. */
+:global(html:not([data-scp-theme='light'])) .page { --scp-bg:var(--workspace-page); --scp-panel:var(--workspace-surface); --scp-panel-2:var(--workspace-inset); --scp-card:var(--workspace-surface); --scp-field:var(--workspace-inset); --scp-text:var(--workspace-text); --scp-muted:var(--workspace-muted); --scp-faint:#b0baad; --scp-line:var(--workspace-line); }
+:global(html:not([data-scp-theme='light'])) .page :is(.projectHero,.metricCard,.providerCard,.overviewBar) { background:var(--workspace-surface); border-color:var(--workspace-line); box-shadow:none; }

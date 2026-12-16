@@ -1,3 +1,4 @@
+import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 import {ProviderReferralCard} from '@/components/ProviderReferralCard';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -90,7 +91,7 @@ export default async function ArtisanBusinessPage() {
     const pending = latestApplication?.status === 'pending';
 
     return (
-      <main className={`${styles.page} ${businessStyles.businessPage}`} data-workspace-shell>
+      <main className={`${styles.page} ${businessStyles.businessPage}`} data-workspace-shell data-workspace-content tabIndex={-1}>
         <nav className={`${styles.nav} ${businessStyles.businessNav}`}>
           <div className={styles.navInner}>
             <div className={businessStyles.brandCluster}>
@@ -105,8 +106,8 @@ export default async function ArtisanBusinessPage() {
           </div>
         </nav>
 
-        <div className={styles.shell}>
-          <section className={`${styles.hero} ${businessStyles.businessHero}`}>
+        <div className={styles.shell}><WorkspaceMenu title="Provider workspace" items={[{id:'access',label:'Provider access',href:'#provider-access'},{id:'join',label:'Provider application',href:'/join'}]} workspaces={[{id:'projects',label:'My Projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/>
+          <section id="provider-access" className={`${styles.hero} ${businessStyles.businessHero}`}>
             <div>
               <span className={styles.eyebrow}>Provider access</span>
               <h1>Artisan tools stay separate until you join the provider network.</h1>
@@ -247,7 +248,7 @@ export default async function ArtisanBusinessPage() {
   const referralCounts=referral.error?null:referral.data?.providers?.[0]??{submitted:0,invited:0,responded:0,selected:0,fulfilled:0};
 
   return (
-    <main className={`${styles.page} ${businessStyles.businessPage}`} data-workspace-shell>
+    <main className={`${styles.page} ${businessStyles.businessPage}`} data-workspace-shell data-workspace-content tabIndex={-1}>
       <nav className={`${styles.nav} ${businessStyles.businessNav}`}>
         <div className={styles.navInner}>
           <div className={businessStyles.brandCluster}>
@@ -263,8 +264,8 @@ export default async function ArtisanBusinessPage() {
         </div>
       </nav>
 
-      <div className={styles.shell}>
-        <section className={`${styles.hero} ${businessStyles.businessHero}`}>
+      <div className={styles.shell}><WorkspaceMenu title="Artisan Business" items={[{id:'overview',label:'Business overview',href:'#provider-overview'},{id:'availability',label:'Availability & job preferences',href:'#provider-availability'},{id:'opportunities',label:'Incoming opportunities & responses',href:'#provider-opportunities'},{id:'jobs',label:'Selected & current jobs',href:'#provider-jobs'},{id:'profile',label:'Provider profile',href:'#provider-profile'},{id:'activity',label:'Business activity',href:'#provider-activity'},{id:'performance',label:'Performance dashboard',href:'#provider-performance-heading'},{id:'achievements',label:'Your achievements',href:'#provider-achievements-heading'},...(profile.status==='active'&&profile.approval_status==='approved'?[{id:'share',label:'Share your business link',href:'#provider-referrals'}]:[]),{id:'plans',label:'Provider plans & billing',href:providerPlansHref},...(assistantConversationEnabled()?[{id:'assistant',label:'Provider AI Assistant',href:'/assistant?intent=provider'}]:[])]} workspaces={[{id:'projects',label:'My Projects',href:'/my-projects'},{id:'business',label:'SCP Business',href:'/business/workspace'},{id:'home',label:'Home',href:'/'}]}/>
+        <section id="provider-overview" className={`${styles.hero} ${businessStyles.businessHero}`}>
           <div>
             <span className={styles.eyebrow}>Artisan Business Workspace</span>
             <h1>{displayName(profile)}</h1>
@@ -305,7 +306,7 @@ export default async function ArtisanBusinessPage() {
         )}
 
         <section className={styles.panelGrid}>
-          <div className={`${styles.panel} ${businessStyles.opportunityPanel}`}>
+          <div id="provider-opportunities" className={`${styles.panel} ${businessStyles.opportunityPanel}`}>
             <span className={`${styles.eyebrow} ${businessStyles.panelLabel}`}><BriefcaseBusiness size={14} aria-hidden="true" /> Incoming work</span>
             <h2>Opportunities</h2>
             <p className={styles.subtle}>New jobs and your recent responses. Customer contact remains protected until you are selected.</p>
@@ -336,7 +337,7 @@ export default async function ArtisanBusinessPage() {
             </div>
           </div>
 
-          <aside className={`${styles.sidePanel} ${businessStyles.profilePanel}`}>
+          <aside id="provider-profile" className={`${styles.sidePanel} ${businessStyles.profilePanel}`}>
             <UserRoundCheck />
             <h2>Provider profile</h2>
             <p className={styles.subtle}>{profile.category || 'Service provider'} · {profile.location || 'Service area not set'}</p>
@@ -349,7 +350,7 @@ export default async function ArtisanBusinessPage() {
         </section>
 
         <section className={styles.panelGrid} style={{ marginTop: 22 }}>
-          <div className={`${styles.panel} ${businessStyles.jobsPanel}`}>
+          <div id="provider-jobs" className={`${styles.panel} ${businessStyles.jobsPanel}`}>
             <span className={`${styles.eyebrow} ${businessStyles.panelLabel}`}><CheckCircle2 size={14} aria-hidden="true" /> Won work</span>
             <h2>Selected & current jobs</h2>
             <div className={styles.list}>
@@ -377,7 +378,7 @@ export default async function ArtisanBusinessPage() {
             </div>
           </div>
 
-          <aside className={`${styles.sidePanel} ${businessStyles.activityPanel}`}>
+          <aside id="provider-activity" className={`${styles.sidePanel} ${businessStyles.activityPanel}`}>
             <MessageSquareText />
             <h2>Business activity</h2>
             <div className={styles.list}>

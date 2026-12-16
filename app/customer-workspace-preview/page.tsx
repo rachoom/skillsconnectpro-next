@@ -6,7 +6,7 @@ import styles from '../my-projects/workspace.module.css';
 
 export const metadata = { title: 'Customer Workspace Preview | Skills Connect Pro', robots: { index: false, follow: false } };
 export default function CustomerWorkspacePreview() {
-  return <main className={styles.page} data-workspace-shell>
+  return <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1}>
     <nav className={styles.nav}><div className={styles.navInner}><Link href="/" className={styles.navLink}>Skills Connect Pro · Home</Link><div className={styles.navActions}><Link href="/project-overview-preview" className={styles.navLink}><LayoutDashboard size={17} />Dashboard preview</Link><WorkspaceThemeToggle /></div></div></nav>
     <div className={styles.shell}>
       <div className={styles.notice}>Sample workspace · explore the tabs. Changes and uploads are not saved.</div>

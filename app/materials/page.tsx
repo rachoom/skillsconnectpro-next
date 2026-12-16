@@ -1,3 +1,4 @@
+import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -36,7 +37,7 @@ export default async function MaterialsPage() {
   }
 
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1}>
       <nav className={styles.nav}><div className={styles.navInner}>
         <Link href="/"><Image src="/logo-new.svg" alt="Skills Connect Pro" width={210} height={56} priority /></Link>
         <div className={styles.navActions}>
@@ -47,7 +48,7 @@ export default async function MaterialsPage() {
         </div>
       </div></nav>
 
-      <div className={styles.shell}>
+      <div className={styles.shell}><WorkspaceMenu title="Materials & Procurement" items={[{id:'materials',label:'Project material lists',href:'#material-lists'},{id:'assistant',label:'Plan a new project',href:'/assistant'},...(showHardwareQuotes?[{id:'quotes',label:'Hardware quotations',href:'/hardware-quotations'}]:[])]} workspaces={[{id:'projects',label:'My Projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/>
         <section className={styles.hero}>
           <div>
             <span className={styles.eyebrow}>Project materials</span>
@@ -57,7 +58,7 @@ export default async function MaterialsPage() {
           {showHardwareQuotes && <Link href="/hardware-quotations" className={styles.primaryLink}><PackageSearch size={17} /> Hardware quotations</Link>}
         </section>
 
-        <section className={styles.grid}>
+        <section id="material-lists" className={styles.grid}>
           {(projects ?? []).map((project) => {
             const rows = grouped.get(project.id) ?? [];
             const total = rows.reduce((sum, item) => sum + Number(item.actual_total ?? item.estimated_total ?? 0), 0);

@@ -1,4 +1,5 @@
 'use client';
+import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CustomerOutcomesPanel } from '../../components/CustomerOutcomesPanel';
@@ -557,7 +558,7 @@ export default function MarketplaceAdminPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#080d0b] px-4 py-5 text-white md:px-8">
+    <main data-workspace-shell data-workspace-admin data-workspace-content tabIndex={-1} className="min-h-screen bg-[#080d0b] px-4 py-5 text-white md:px-8">
       <div className="mx-auto max-w-7xl">
         <header className="mb-4 flex flex-col gap-4 border-b border-white/10 pb-5 md:flex-row md:items-center md:justify-between">
           <div>
@@ -604,29 +605,7 @@ export default function MarketplaceAdminPage() {
           </div>
         </section>
 
-        <nav role="tablist" aria-label="Marketplace admin sections" className="mb-4 grid grid-cols-2 gap-2 xl:grid-cols-5">
-          {ADMIN_SCREENS.map((screen) => {
-            const active = screen.id === activeScreen;
-            return (
-              <button
-                key={screen.id}
-                id={`admin-tab-${screen.id}`}
-                role="tab"
-                aria-selected={active}
-                aria-controls={`admin-panel-${screen.id}`}
-                onClick={() => setActiveScreen(screen.id)}
-                className={`rounded-2xl border p-3 text-left transition ${
-                  active
-                    ? 'border-amber-400 bg-amber-400 text-black'
-                    : 'border-white/10 bg-white/[0.035] text-white hover:border-amber-400/60'
-                }`}
-              >
-                <p className="text-sm font-black uppercase tracking-wider">{screen.label}</p>
-                <p className={`mt-1 text-xs ${active ? 'text-black/70' : 'text-zinc-500'}`}>{screen.description}</p>
-              </button>
-            );
-          })}
-        </nav>
+        <WorkspaceMenu title="Marketplace Routing Console" activeId={activeScreen} items={ADMIN_SCREENS.map(screen=>({id:screen.id,label:screen.label,description:screen.description,onSelect:()=>setActiveScreen(screen.id)}))} workspaces={[{id:'command',label:'Command Centre',href:'/admin-dashboard'},{id:'commercial',label:'Commercial Command Centre',href:'/business/admin'},{id:'home',label:'Home',href:'/'}]}/>
 
         {error && (
           <div className="mb-4 flex items-start gap-3 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-100">
@@ -641,8 +620,8 @@ export default function MarketplaceAdminPage() {
 
         <section
           id={`admin-panel-${activeScreen}`}
-          role="tabpanel"
-          aria-labelledby={`admin-tab-${activeScreen}`}
+          role="region"
+          aria-label={ADMIN_SCREENS.find(screen=>screen.id===activeScreen)?.label}
           className="min-h-[560px] rounded-3xl border border-white/10 bg-white/[0.035] p-4 shadow-2xl md:p-6"
         >
           {activeScreen === 'outcomes' && <CustomerOutcomesPanel adminKey={adminKey} />}

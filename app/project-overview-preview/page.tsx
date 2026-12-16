@@ -20,7 +20,7 @@ export default async function ProjectOverviewPreviewPage({ searchParams }: { sea
   const { state = 'matching' } = await searchParams;
   const sample = scenarios[state as keyof typeof scenarios] ?? scenarios.matching;
   const view = customerProjectPresentation(sample);
-  return <main className={styles.page} data-project-closed={view.closed}><div className={styles.shell}>
+  return <main className={styles.page} data-workspace-shell data-project-closed={view.closed}><div className={styles.shell}>
     <div className={styles.overviewBar}><div><span>Design preview · sample data</span><strong>Customer dashboard</strong></div><Link href="/" className={styles.overviewHome}>Home</Link></div>
     <nav aria-label="Sample project states" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>{Object.keys(scenarios).map(key => <Link key={key} href={`?state=${key}`} aria-current={key === state ? 'page' : undefined} className={styles.overviewHome}>{key[0].toUpperCase() + key.slice(1)}</Link>)}</nav>
     <header className={styles.projectHero}><div className={styles.heroGrid}><div className={styles.heroCopy}>

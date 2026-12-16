@@ -9,6 +9,7 @@ import { ThemeModeToggle } from '../components/ThemeModeToggle';
 import { ThemeSurfacePolish } from '../components/ThemeSurfacePolish';
 import { SiteDesignAuditPolish } from '../components/SiteDesignAuditPolish';
 import './globals.css';
+import './workspace-design.css';
 
 const themeInitialiser = `
   (function () {

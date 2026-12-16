@@ -1,4 +1,6 @@
 'use client';
+import {WorkspaceMenu} from '@/components/WorkspaceMenu';
+
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -159,7 +161,7 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
 
   if (loading) {
     return (
-      <main className={styles.page}>
+      <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1}>
         <div className={styles.loadingCard}>
           <Loader2 className={styles.spin} size={30} />
           <strong>Opening opportunity…</strong>
@@ -170,7 +172,7 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
 
   if (!opportunity) {
     return (
-      <main className={styles.page}>
+      <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1}>
         <section className={styles.errorCard}>
           <BriefcaseBusiness size={28} />
           <h1>Opportunity unavailable</h1>
@@ -191,8 +193,8 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
     const whatsapp = digits.startsWith('0') ? `27${digits.slice(1)}` : digits;
 
     return (
-      <main className={styles.page}>
-        <div className={styles.shell}>
+      <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1}>
+        <div className={styles.shell}><WorkspaceMenu title="Provider opportunity" items={[{id:'business',label:'Business dashboard',href:'/artisan-business'},{id:'availability',label:'Availability & preferences',href:'/artisan-business#provider-availability'},{id:'assistant',label:'Provider AI Assistant',href:'/assistant?intent=provider'}]} workspaces={[{id:'projects',label:'My Projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/>
           <header className={styles.topbar}>
             <Link href="/artisan-business"><ArrowLeft size={17} /> Business Workspace</Link>
             <span><ShieldCheck size={15} /> Connected project</span>
@@ -234,8 +236,8 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
   }
 
   return (
-    <main className={styles.page}>
-      <div className={styles.shell}>
+    <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1}>
+      <div className={styles.shell}><WorkspaceMenu title="Provider opportunity" items={[{id:'business',label:'Business dashboard',href:'/artisan-business'},{id:'availability',label:'Availability & preferences',href:'/artisan-business#provider-availability'},{id:'assistant',label:'Provider AI Assistant',href:'/assistant?intent=provider'}]} workspaces={[{id:'projects',label:'My Projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/>
         <header className={styles.topbar}>
           <Link href="/artisan-business"><ArrowLeft size={17} /> Business Workspace</Link>
           <span><BriefcaseBusiness size={15} /> Business mode</span>
