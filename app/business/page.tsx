@@ -14,7 +14,7 @@ export default function BusinessLanding() {
   return <main className={styles.page}>
     <nav className={styles.top} aria-label="Business navigation">
       <Link href="/" className={styles.brand}><span className={styles.brandMark}>S</span> Skills Connect Pro <span>Business</span></Link>
-      <div><Link href="/business/demo">Explore demo</Link><Link href="/business/workspace">Open workspace</Link></div>
+      <div><Link href="/business/demo">Explore demo</Link><Link href="/property-management" className={styles.propertyNav}>Property Management</Link><Link href="/business/workspace">Open workspace</Link></div>
     </nav>
     <section className={styles.hero}>
       <div className={styles.heroCopy}>
@@ -35,6 +35,15 @@ export default function BusinessLanding() {
         <div className={styles.previewRows}><div><span className={styles.dot} /> Request received <b>Assess</b></div><div><span className={styles.dot} /> Contractor identified <b>Coordinate</b></div><div><span className={styles.dot} /> Quote ready <b>Approve</b></div></div>
         <div className={styles.previewBottom}>Your team decides. Every decision stays recorded.</div>
       </div></div>
+    </section>
+    <section className={styles.propertyAppSpotlight} aria-labelledby="property-app-title">
+      <div className={styles.propertyAppIcon}><Image src="/images/business/icons/properties.webp" alt="" width={240} height={192} unoptimized /></div>
+      <div className={styles.propertyAppCopy}>
+        <span className={styles.eyebrow}>A dedicated app inside Skills Connect Pro</span>
+        <h2 id="property-app-title">SCP Property Management</h2>
+        <p>Give your property team its own workspace for properties, tenants, rent records and maintenance. Your organisation's data stays private.</p>
+      </div>
+      <Link href="/property-management" className={styles.propertyAppButton}>Explore Property Management <ArrowRight size={17} aria-hidden="true"/></Link>
     </section>
     <section className={styles.section}>
       <p className={styles.eyebrow}>Built for teams managing real places</p>
