@@ -1215,3 +1215,52 @@
   .pitch .heroChatIntro { font-size:12px; }
   .pitch .location { margin-inline:auto; }
 }
+
+
+/* SCP app switcher: each product has an identifiable entrance from the primary menu. */
+.desktopNav .desktopProperty {color:#f0d578;font-weight:750;gap:6px;white-space:nowrap;}
+.desktopNav .desktopProperty svg{color:#f5c518;flex:none;}
+.mobileMenu .menuGroupTitle{
+  margin:14px 2px 7px;padding:0 4px;
+  color:#d6b35a;font-size:.66rem;letter-spacing:.17em;font-weight:900;
+}
+.mobileMenu .menuApp{
+  display:flex;align-items:center;gap:12px;
+  min-height:65px;padding:10px 12px;margin:0 0 5px;
+  border:1px solid #49402d;border-radius:15px;
+  background:linear-gradient(120deg,#191814,#111111);
+  color:#f4efe4;text-decoration:none;
+}
+.mobileMenu .menuApp > svg:last-child{margin-left:auto;flex:none;color:#e3ca85;}
+.mobileMenu .menuProperty{
+  min-height:79px;
+  border:1px solid #b49142;
+  background:linear-gradient(125deg,#342b18,#16140f 80%);
+  box-shadow:inset 0 1px #ffeb951f;
+}
+.mobileMenu .menuAppImage{
+  display:grid;place-items:center;flex:none;
+  width:60px;height:58px;overflow:hidden;
+  border:1px solid #a58b4c;border-radius:12px;background:#1d190f;
+}
+.mobileMenu .menuAppImage img{width:100%;height:100%;object-fit:contain;}
+.mobileMenu .menuAppGlyph{
+  display:grid;place-items:center;flex:none;
+  width:45px;height:45px;border-radius:11px;
+  border:1px solid #8b7440;background:#282216;color:#ffdc61;
+}
+.mobileMenu .menuAppCopy{min-width:0;display:grid;gap:4px;line-height:1.2;}
+.mobileMenu .menuAppCopy strong{color:#f7edda;font-size:.88rem;font-weight:780;}
+.mobileMenu .menuProperty .menuAppCopy strong{color:#ffe18c;font-size:.96rem;}
+.mobileMenu .menuAppCopy small{color:#bcb5a6;font-size:.7rem;line-height:1.4;}
+.mobileMenu .menuProperty .menuAppCopy small{color:#e2d0a8;}
+@media(hover:hover){
+  .mobileMenu .menuApp:hover{background:#242015;border-color:#c5a353;}
+  .desktopNav .desktopProperty:hover{color:#ffe5a2;}
+}
+@media(max-width:365px){
+  .mobileMenu .menuApp{gap:9px;padding:9px;}
+  .mobileMenu .menuAppImage{width:49px;height:51px;}
+  .mobileMenu .menuAppGlyph{width:41px;height:41px;}
+  .mobileMenu .menuAppCopy small{font-size:.66rem;}
+}
