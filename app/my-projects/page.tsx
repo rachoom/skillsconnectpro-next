@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowRight, BriefcaseBusiness, CalendarDays, FolderKanban, LayoutDashboard, LogOut, MapPin, PackageOpen, PackageSearch, Plus, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarDays, FolderKanban, LayoutDashboard, LogOut, MapPin, Plus, Sparkles } from 'lucide-react';
 import { customerProjectStatusLabel } from '@/services/marketplace/customerProjectPresentation';
 import { getAuthenticatedAccount } from '@/services/supabase/server';
 import styles from './workspace.module.css';
