@@ -340,3 +340,156 @@
 :global(html:not([data-scp-theme='light'])) .businessPage :is(.performanceGrid span,.heroChip) { color:var(--workspace-heading); }
 :global(html:not([data-scp-theme='light'])) .businessPage .businessHero.businessHero { border-color:var(--workspace-line); }
 :global(html[data-scp-theme='light']) .businessPage :is(.performance,.performanceGrid > div,.performanceGoal,.achievementCard,.heroChip) { border-color:var(--workspace-line); }
+
+
+/* Artisan Business visual harmonisation | cream + charcoal + refined gold.
+   Scoped to this provider workspace. Decorative photos never replace working controls. */
+@media screen {
+  .businessPage .businessHero.businessHero {
+    position:relative;
+    overflow:hidden;
+    isolation:isolate;
+    min-height:270px;
+    border-radius:24px;
+    padding:clamp(22px,3vw,32px);
+    border:1px solid #927b49 !important;
+    background:
+      linear-gradient(90deg,#10100ffb 0%,#10100ff0 46%,#10100fb0 70%,#10100f44 100%),
+      url('/images/artisan-business/artisan-hero-wide.webp') center right/cover no-repeat !important;
+    box-shadow:0 12px 30px #0003;
+  }
+  .businessPage .businessHero.businessHero > div {position:relative;z-index:1;max-width:min(65%,640px);}
+  .businessPage .businessHero.businessHero > a {position:relative;z-index:1;}
+  .businessPage .businessHero.businessHero h1 {color:#f4eee1 !important;}
+  .businessPage .businessHero.businessHero :is(p,.eyebrow) {color:#f0e7d2 !important;}
+  .businessPage .businessHero.businessHero .eyebrow {color:#f2d06f !important;}
+  .businessPage .businessHero.businessHero .primaryLink {
+    background:#ffda20 !important;
+    color:#231c06 !important;
+    border:1px solid #d4a82c !important;
+    box-shadow:none;
+  }
+  .businessPage .businessHero.businessHero .primaryLink:hover,
+  .businessPage .workspaceAction:hover {filter:brightness(1.035);}
+  .businessPage .businessStats .providerStatIcon {
+    display:grid;place-items:center;
+    flex:none;
+    width:56px !important;height:54px !important;
+    margin:0 0 11px;padding:0 !important;
+    background:#211b13 !important;
+    border:1px solid #9a7d42 !important;
+    border-radius:14px;
+    overflow:hidden;
+  }
+  .businessPage .businessStats .providerStatIcon img {width:100%;height:100%;display:block;object-fit:contain;}
+  .businessPage .growthStrip {
+    background:
+      linear-gradient(90deg,#17130efc 0%,#17130ef8 68%,#17130ed0 100%),
+      url('/images/artisan-business/artisan-team.webp') right center/cover no-repeat !important;
+    border-color:#a48b50 !important;
+  }
+  .businessPage .growthStrip h2 {color:#f4e8cf !important;}
+}
+/* Light mode is intentionally warm ivory, NOT the legacy emerald hero or black cards. */
+:global(html[data-scp-theme='light']) .businessPage {
+  --provider-business-surface:#fffdf8;
+  --provider-business-inset:#fffbf3;
+  --provider-business-line:#cdbb93;
+  --workspace-heading:#6e4f14;
+  --workspace-text:#2d2922;
+  --workspace-muted:#5e584f;
+  background:#f5efe5 !important;
+  color:#29251f;
+  color-scheme:light;
+}
+:global(html[data-scp-theme='light']) .businessPage .businessHero.businessHero {
+  background:
+    linear-gradient(90deg,#fffaf2 0%,#fffaf2fa 43%,#fffaf2df 61%,#fffaf281 83%,#fffaf236 100%),
+    url('/images/artisan-business/artisan-hero-wide.webp') center right/cover no-repeat !important;
+  border-color:#bd9f63 !important;
+  color:#29241b !important;
+  box-shadow:0 9px 23px #6e542015;
+}
+:global(html[data-scp-theme='light']) .businessPage .businessHero.businessHero h1 {color:#28231c !important;}
+:global(html[data-scp-theme='light']) .businessPage .businessHero.businessHero p {color:#443a2c !important;}
+:global(html[data-scp-theme='light']) .businessPage .businessHero.businessHero .eyebrow {color:#7c5919 !important;}
+:global(html[data-scp-theme='light']) .businessPage .businessHero.businessHero .heroChip {
+  color:#34270c !important;
+  background:#fff8e5f5 !important;
+  border:1px solid #b69a5b !important;
+}
+:global(html[data-scp-theme='light']) .businessPage :is(.opportunityPanel,.jobsPanel,.profilePanel,.activityPanel,.performance,.billing) {
+  background:#fffdf8 !important;
+  color:#29241e !important;
+  border-color:#c9b78f !important;
+  box-shadow:0 7px 21px #5e42100a;
+}
+:global(html[data-scp-theme='light']) .businessPage .businessStats > div,
+:global(html[data-scp-theme='light']) .businessPage .businessStats > div:first-child {
+  background:#fffdf8 !important;
+  color:#28241c !important;
+  border:1px solid #c9b78f !important;
+  box-shadow:0 6px 18px #5e42100a;
+}
+:global(html[data-scp-theme='light']) .businessPage .businessStats .providerStatIcon {background:#211a12 !important;border-color:#a78b52 !important;}
+:global(html[data-scp-theme='light']) .businessPage .businessStats :is(strong,span) {color:#2c271e;}
+:global(html[data-scp-theme='light']) .businessPage .businessStats span {color:#79581f;}
+:global(html[data-scp-theme='light']) .businessPage .growthStrip {
+  background:
+    linear-gradient(90deg,#fffaf2 0%,#fffaf2f7 68%,#fffaf2dc 100%),
+    url('/images/artisan-business/artisan-team.webp') right center/cover no-repeat !important;
+  color:#272119 !important;
+  border:1px solid #c6ae7b !important;
+  box-shadow:0 6px 20px #5e42100a;
+}
+:global(html[data-scp-theme='light']) .businessPage .growthStrip h2 {color:#2c261d !important;}
+:global(html[data-scp-theme='light']) .businessPage .growthStrip :is(span,p) {color:#6c5329 !important;}
+:global(html[data-scp-theme='light']) .businessPage :is(.performanceHeader h2,.performanceGoal h3,.achievementCard h3) {color:#30271d !important;}
+:global(html[data-scp-theme='light']) .businessPage :is(.performanceGrid > div,.performanceGoal,.achievementCard,.guestPlanGrid article,.consoleHint) {
+  background:#fff8ec !important;
+  border-color:#d2bd94 !important;
+  color:#30281d;
+}
+:global(html[data-scp-theme='light']) .businessPage .performanceGrid strong {color:#30281d;}
+:global(html[data-scp-theme='light']) .businessPage .achievementCard[data-earned='true'] {
+  background:#fff1c9 !important;border-color:#b99242 !important;
+}
+:global(html[data-scp-theme='light']) .businessPage .businessNav {
+  background:#fffaf2 !important;border-bottom:1px solid #d6c39e;
+}
+:global(html[data-scp-theme='light']) .businessPage .businessNav :is(a,button) {
+  color:#29241d;
+  background:#fff8eb;
+  border-color:#cdbb93;
+}
+:global(html[data-scp-theme='light']) .businessPage .businessNav .brandCluster>a {border:0;background:transparent;}
+:global(html[data-scp-theme='light']) .businessPage .workspaceAction {
+  background:#ffdb22;color:#211a04;border-color:#caa229;
+}
+:global(html[data-scp-theme='light']) .businessPage :is(.performanceGrid small,.performanceGoal p,.performanceHeader p,.performanceNote,.achievementCard p) {
+  color:#61574a;
+}
+@media(max-width:900px) {
+  .businessPage .businessHero.businessHero,
+  :global(html[data-scp-theme='light']) .businessPage .businessHero.businessHero {min-height:0;}
+  .businessPage .businessHero.businessHero > div {max-width:100%;}
+}
+@media(max-width:600px) {
+  .businessPage .businessHero.businessHero {
+    background:
+      linear-gradient(90deg,#10100ffa 0%,#10100ff4 53%,#10100fd8 100%),
+      url('/images/artisan-business/artisan-hero-mobile.webp') center right/cover no-repeat !important;
+    border-radius:20px;padding:21px;
+  }
+  :global(html[data-scp-theme='light']) .businessPage .businessHero.businessHero {
+    background:
+      linear-gradient(90deg,#fffaf2fb 0%,#fffaf2f4 59%,#fffaf2c7 100%),
+      url('/images/artisan-business/artisan-hero-mobile.webp') center right/cover no-repeat !important;
+  }
+  .businessPage .businessStats .providerStatIcon {width:40px !important;height:40px !important;margin:0 !important;border-radius:10px;}
+  .businessPage .growthStrip,
+  :global(html[data-scp-theme='light']) .businessPage .growthStrip {background-image:none !important;}
+}
+@media(prefers-reduced-motion:reduce){
+ .businessPage .businessHero.businessHero .primaryLink:hover,.businessPage .workspaceAction:hover {filter:none;}
+}
