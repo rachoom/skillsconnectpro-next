@@ -81,3 +81,5 @@
 :global(html[data-scp-theme='light']) :is(.formPanel input,.formPanel textarea,.secondary){border-color:#ad8b2e}
 :global(html[data-scp-theme='light']) .error{color:#8b2b20!important}
 :global(html[data-scp-theme='light']) :is(.top a,.actions a,.submit,.typeChoice button):focus-visible{outline-color:#705300}
+
+.previewRows a{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:32px;color:inherit;text-decoration:none}.previewRows a:focus-visible{outline:2px solid #c79b15;outline-offset:3px}.previewRows a:hover b{text-decoration:underline}

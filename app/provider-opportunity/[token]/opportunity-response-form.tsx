@@ -189,7 +189,7 @@ export function OpportunityResponseForm({ urgency, existingReply, workspaceHref,
               <div className={styles.pricing}>
                 <label className={styles.field}>
                   <span className={styles.fieldLabel}>Site visit fee (R)<span className={styles.translation} lang="zu">Imali yokuhlola indawo</span></span>
-                  <input inputMode="decimal" value={siteVisitFee} onChange={(event) => setSiteVisitFee(event.target.value)} placeholder="e.g. 250" />
+                  <input inputMode="decimal" value={siteVisitFee} onChange={(event) => setSiteVisitFee(event.target.value)} placeholder="Amount (R)" />
                 </label>
                 <div className={styles.priceGrid}>
                   <label className={styles.field}>

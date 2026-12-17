@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation';
+export const dynamic='force-dynamic';
 import Link from 'next/link';
 import { FolderKanban, LayoutDashboard, Sparkles } from 'lucide-react';
 import { ProjectWorkspace } from '../my-projects/[id]/project-workspace';
@@ -6,6 +8,7 @@ import styles from '../my-projects/workspace.module.css';
 
 export const metadata = { title: 'Customer Workspace Preview | Skills Connect Pro', robots: { index: false, follow: false } };
 export default function CustomerWorkspacePreview() {
+  if(process.env.VERCEL_ENV!=='preview'&&process.env.NODE_ENV!=='development')notFound();
   return <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1}>
     <nav className={styles.nav}><div className={styles.navInner}><Link href="/" className={styles.navLink}>Skills Connect Pro · Home</Link><div className={styles.navActions}><Link href="/project-overview-preview" className={styles.navLink}><LayoutDashboard size={17} />Dashboard preview</Link><WorkspaceThemeToggle /></div></div></nav>
     <div className={styles.shell}>
