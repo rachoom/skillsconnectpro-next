@@ -1,7 +1,7 @@
 import type {Metadata} from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
-import {ArrowLeft,ArrowRight,Building2,CheckCircle2,ChevronRight,LockKeyhole,Network,ShieldCheck,Sparkles} from 'lucide-react';
+import {ArrowLeft,ArrowRight,Building2,CheckCircle2,ChevronRight,LockKeyhole,Network,ShieldCheck} from 'lucide-react';
 import s from './property-management.module.css';
 
 export const metadata:Metadata={
@@ -58,7 +58,7 @@ export default function PropertyManagementHome(){
         <div className={s.appLinks}>
           <a href="#features">Explore features</a>
           <a href="#getting-started">How to begin</a>
-          <Link href="/business/demo">Maintenance demo <ChevronRight size={15} aria-hidden="true"/></Link>
+          <Link href="/business/property">Open workspace <ChevronRight size={15} aria-hidden="true"/></Link>
         </div>
       </section>
 
@@ -91,9 +91,9 @@ export default function PropertyManagementHome(){
           </div>
           <div className={s.ownershipActions}>
             <Link href="/business/property?new=1" className={s.primary}>Create a workspace <ArrowRight size={17} aria-hidden="true"/></Link>
-            <Link href="/business/demo" className={s.textLink}>Explore a sample maintenance workflow <ChevronRight size={16} aria-hidden="true"/></Link>
+            <Link href="/business/property" className={s.textLink}>Enter an existing workspace <ChevronRight size={16} aria-hidden="true"/></Link>
           </div>
-          <p className={s.disclaimer}><Sparkles size={15} aria-hidden="true"/> The maintenance demo uses fictional data. Real property records are available only after signing in with the appropriate access.</p>
+          <p className={s.disclaimer}><LockKeyhole size={15} aria-hidden="true"/> Property records are only available to authorised members of your organisation.</p>
         </div>
       </section>
       <footer className={s.footer}>
