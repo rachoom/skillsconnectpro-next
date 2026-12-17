@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowRight, BriefcaseBusiness, CalendarDays, FolderKanban, LayoutDashboard, LogOut, MapPin, PackageOpen, PackageSearch, Plus, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarDays, FolderKanban, LayoutDashboard, LogOut, MapPin, Plus, Sparkles } from 'lucide-react';
 import { customerProjectStatusLabel } from '@/services/marketplace/customerProjectPresentation';
 import { getAuthenticatedAccount } from '@/services/supabase/server';
 import styles from './workspace.module.css';
@@ -24,6 +24,15 @@ function money(min: number | null, max: number | null) {
   const format = (value: number) => new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR', maximumFractionDigits: 0 }).format(value);
   if (min !== null && max !== null) return `${format(min)} – ${format(max)}`;
   return format((min ?? max) as number);
+}
+
+/** Decorative photography matched to a saved job's trade. Unknown trades use general maintenance. */
+function projectVisual(category:string|null):string {
+  const trade=(category??'').toLowerCase();
+  if(/electric|wiring|solar|lighting|power/.test(trade))return 'electrical';
+  if(/plumb|water|geyser|drain|pipe|leak/.test(trade))return 'plumbing';
+  if(/renovat|build|construct|paint|roof|til|floor|carpent|kitchen|bathroom/.test(trade))return 'renovation';
+  return 'maintenance';
 }
 
 export default async function MyProjectsPage({ searchParams }: Props) {
@@ -54,7 +63,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
     <main className={styles.page} data-workspace-shell data-workspace-content tabIndex={-1}>
       <AccountNav hasArtisanAccess={Boolean(linkedArtisanRole)} />
       <div className={styles.shell}>
-        <WorkspaceMenu title="My Projects" items={[{id:'projects',label:'Saved projects',href:'#saved-projects-heading'},{id:'assistant',label:'Intelligent AI Assistant',href:'/assistant'},{id:'estimate',label:'Estimate my project',href:'/estimator'},{id:'materials',label:'Materials & Procurement',href:'/materials'},...(showHardwareQuotes?[{id:'hardware',label:'Hardware quotations',href:'/hardware-quotations'}]:[]),{id:'plans',label:'Customer plans',href:'/plans#homeowners'}]} workspaces={[...(linkedArtisanRole?[{id:'provider',label:'Artisan Business',href:'/artisan-business'}]:[]),{id:'business',label:'SCP Business',href:'/business/workspace'},{id:'property',label:'Property Management',href:'/business/property'},{id:'home',label:'Home',href:'/'}]}/>
+        <WorkspaceMenu visualIcons title="My Projects" items={[{id:'projects',label:'Saved projects',href:'#saved-projects-heading',visualIcon:'workspace'},{id:'assistant',label:'Intelligent AI Assistant',href:'/assistant',visualIcon:'assistant'},{id:'estimate',label:'Estimate my project',href:'/estimator',visualIcon:'quotations'},{id:'materials',label:'Materials & Procurement',href:'/materials',visualIcon:'expenses'},...(showHardwareQuotes?[{id:'hardware',label:'Hardware quotations',href:'/hardware-quotations',visualIcon:'quotations'}]:[]),{id:'plans',label:'Customer plans',href:'/plans#homeowners',visualIcon:'performance'}]} workspaces={[...(linkedArtisanRole?[{id:'provider',label:'Artisan Business',href:'/artisan-business',visualIcon:'contractors'}]:[]),{id:'business',label:'SCP Business',href:'/business/workspace'},{id:'property',label:'Property Management',href:'/business/property'},{id:'home',label:'Home',href:'/'}]}/>
 
         {claimState === 'saved' && <div className={styles.notice}>Project saved. You can now reopen it from any device.</div>}
         {claimState === 'failed' && <div className={styles.error}>We could not attach that guest project. Its original secure project link still works.</div>}
@@ -63,19 +72,22 @@ export default async function MyProjectsPage({ searchParams }: Props) {
         {error && <div className={styles.error}>Your workspace could not be loaded: {error.message}</div>}
 
         <section className={styles.hero}>
-          <div>
+          <div className={styles.heroCopy}>
             <span className={styles.eyebrow}>Private project workspace</span>
             <h1>My Projects</h1>
             <p>Manage your project briefs, estimates, materials and documents in one place.</p>
+            <Link href="/assistant" className={styles.primaryLink}><Sparkles size={17} /> Start with the AI Assistant</Link>
           </div>
-          <Link href="/assistant" className={styles.primaryLink}><Sparkles size={17} /> Start with the AI Assistant</Link>
+          <div className={styles.heroArtwork} aria-hidden="true">
+            <Image src="/images/my-projects/hero-workbench.webp" alt="" fill priority unoptimized sizes="(max-width:900px) 100vw, 42vw" />
+          </div>
         </section>
 
         <section className={styles.stats} aria-label="Account summary">
-          <div className={styles.stat}><i className={styles.statIcon}><FolderKanban aria-hidden="true" /></i><span>Total projects</span><strong>{projects?.length ?? 0}</strong></div>
-          <div className={styles.stat}><i className={styles.statIcon}><LayoutDashboard aria-hidden="true" /></i><span>Active projects</span><strong>{activeProjects}</strong></div>
-          <div className={styles.stat}><i className={styles.statIcon}><Sparkles aria-hidden="true" /></i><span>Current plan</span><strong style={{ fontSize: '1.05rem' }}>{activePlanLabel}</strong>{activePlan?.ends_at && <small>Until {new Date(activePlan.ends_at).toLocaleDateString('en-ZA', { dateStyle: 'medium' })}</small>}</div>
-          <div className={styles.stat}><i className={styles.statIcon}><ShieldCheck aria-hidden="true" /></i><span>Account access</span><strong style={{ fontSize: '1.05rem', textTransform: 'capitalize' }}>{roleLabels.join(' · ') || 'Customer'}</strong></div>
+          <div className={styles.stat}><span className={styles.statIcon}><Image src="/images/my-projects/total-projects.webp" width={173} height={163} alt="" unoptimized /></span><span>Total projects</span><strong>{projects?.length ?? 0}</strong></div>
+          <div className={styles.stat}><span className={styles.statIcon}><Image src="/images/my-projects/active-projects.webp" width={162} height={163} alt="" unoptimized /></span><span>Active projects</span><strong>{activeProjects}</strong></div>
+          <div className={styles.stat}><span className={styles.statIcon}><Image src="/images/my-projects/current-plan.webp" width={162} height={146} alt="" unoptimized /></span><span>Current plan</span><strong style={{ fontSize: '1.05rem' }}>{activePlanLabel}</strong>{activePlan?.ends_at && <small>Until {new Date(activePlan.ends_at).toLocaleDateString('en-ZA', { dateStyle: 'medium' })}</small>}</div>
+          <div className={styles.stat}><span className={styles.statIcon}><Image src="/images/my-projects/account-access.webp" width={166} height={163} alt="" unoptimized /></span><span>Account access</span><strong style={{ fontSize: '1.05rem', textTransform: 'capitalize' }}>{roleLabels.join(' · ') || 'Customer'}</strong></div>
         </section>
 
         <h2 id="saved-projects-heading" style={{ margin: '28px 0 16px' }}>Your projects</h2>
@@ -85,6 +97,9 @@ export default async function MyProjectsPage({ searchParams }: Props) {
               <div className={styles.cardTop}>
                 <span className={styles.category}>{project.category}</span>
                 <span className={styles.status}>{customerProjectStatusLabel(project.status)}</span>
+              </div>
+              <div className={styles.projectVisual} aria-hidden="true">
+                <Image src={`/images/my-projects/${projectVisual(project.category)}.webp`} alt="" fill unoptimized sizes="(max-width:900px) 100vw, 48vw" />
               </div>
               <h2>{project.title}</h2>
               <p className={styles.description}>{project.customer_description}</p>
@@ -120,7 +135,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
               <div className={styles.cardTop}>
                 <span className={styles.category}>Provider business</span>
               </div>
-              <BriefcaseBusiness size={28} />
+              <div className={styles.shortcutVisual} aria-hidden="true"><Image src="/images/my-projects/planning.webp" alt="" fill unoptimized sizes="(max-width:900px) 100vw, 48vw" /></div>
               <h2>Artisan Business Workspace</h2>
               <p className={styles.description}>Track Skills Connect Pro opportunities, responses, selected jobs and provider-plan access from your business dashboard.</p>
               <div className={styles.open}><span>Open artisan workspace</span><ArrowRight size={19} /></div>
@@ -130,7 +145,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
               <div className={styles.cardTop}>
                 <span className={styles.category}>Provider network</span>
               </div>
-              <BriefcaseBusiness size={28} />
+              <div className={styles.shortcutVisual} aria-hidden="true"><Image src="/images/my-projects/planning.webp" alt="" fill unoptimized sizes="(max-width:900px) 100vw, 48vw" /></div>
               <h2>Join as a provider</h2>
               <p className={styles.description}>Customer and provider access can share one login, but provider tools are activated only after your service-provider application is reviewed and linked.</p>
               <div className={styles.open}><span>Apply to join</span><ArrowRight size={19} /></div>
@@ -141,7 +156,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
             <div className={styles.cardTop}>
               <span className={styles.category}>Project materials</span>
             </div>
-            <PackageOpen size={28} />
+            <div className={styles.shortcutVisual} aria-hidden="true"><Image src="/images/my-projects/materials.webp" alt="" fill unoptimized sizes="(max-width:900px) 100vw, 48vw" /></div>
             <h2>Materials & Procurement</h2>
             <p className={styles.description}>See material lists across your projects. Materials are created and edited inside each project, then collected here for quick access.</p>
             <div className={styles.open}><span>Open materials workspace</span><ArrowRight size={19} /></div>
@@ -151,7 +166,7 @@ export default async function MyProjectsPage({ searchParams }: Props) {
             <div className={styles.cardTop}>
               <span className={styles.category}>Procurement</span>
             </div>
-            <PackageSearch size={28} />
+            <div className={styles.shortcutVisual} aria-hidden="true"><Image src="/images/my-projects/documents-board.webp" alt="" fill unoptimized sizes="(max-width:900px) 100vw, 48vw" /></div>
             <h2>Hardware Quotations</h2>
             <p className={styles.description}>See material-price requests and compare quotations sent back by participating hardware suppliers.</p>
             <div className={styles.open}><span>Open hardware quotations</span><ArrowRight size={19} /></div>
