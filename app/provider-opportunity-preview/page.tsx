@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation';
+export const dynamic='force-dynamic';
 import { CalendarClock, Clock3, MapPin, ShieldCheck, Wrench } from 'lucide-react';
 import { ProviderReplyShortcut } from '@/components/ProviderReply';
 import { OpportunityResponseForm } from '../provider-opportunity/[token]/opportunity-response-form';
@@ -10,6 +12,7 @@ export const metadata = {
 };
 
 export default function ProviderOpportunityPreviewPage() {
+  if(process.env.VERCEL_ENV!=='preview'&&process.env.NODE_ENV!=='development')notFound();
   return <ThemeShell><OpportunityExample /></ThemeShell>;
 }
 

@@ -17,7 +17,7 @@ export const metadata:Metadata={
 };
 
 export default function PropertyHeaderPreview(){
-  if(process.env.VERCEL_ENV==='production')notFound();
+  if(process.env.VERCEL_ENV!=='preview'&&process.env.NODE_ENV!=='development')notFound();
 
   return <main className={s.page} data-workspace-shell data-workspace-content>
     <header className={s.header}>

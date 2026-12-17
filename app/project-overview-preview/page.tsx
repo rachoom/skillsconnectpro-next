@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation';
+export const dynamic='force-dynamic';
 import Link from 'next/link';
 import { CheckCircle2, Clock3, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { CustomerProjectJourney } from '@/components/CustomerProjectJourney';
@@ -17,6 +19,7 @@ const scenarios = {
   unfulfilled: { status: 'unfulfilled', invited: 3, reviewing: 0, responses: 0, selected: false, connected: false },
 };
 export default async function ProjectOverviewPreviewPage({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
+  if(process.env.VERCEL_ENV!=='preview'&&process.env.NODE_ENV!=='development')notFound();
   const { state = 'matching' } = await searchParams;
   const sample = scenarios[state as keyof typeof scenarios] ?? scenarios.matching;
   const view = customerProjectPresentation(sample);

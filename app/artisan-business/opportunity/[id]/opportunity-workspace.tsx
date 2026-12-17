@@ -364,7 +364,7 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
                   {showSiteVisit && (
                     <label className={replyStyles.field}>
                       <span className={replyStyles.fieldLabel}>Site visit fee (optional)</span>
-                      <input inputMode="decimal" value={form.siteVisitFee} onChange={(event) => updateReply({ siteVisitFee: event.target.value })} placeholder="e.g. 250" />
+                      <input inputMode="decimal" value={form.siteVisitFee} onChange={(event) => updateReply({ siteVisitFee: event.target.value })} placeholder="Amount (R)" />
                     </label>
                   )}
 
@@ -372,11 +372,11 @@ export function ProviderOpportunityWorkspace({ invitationId }: { invitationId: s
                     <div className={replyStyles.priceGrid}>
                       <label className={replyStyles.field}>
                         <span className={replyStyles.fieldLabel}>Estimate from (R)</span>
-                        <input inputMode="decimal" value={form.estimateMin} onChange={(event) => updateReply({ estimateMin: event.target.value })} placeholder="e.g. 800" />
+                        <input inputMode="decimal" value={form.estimateMin} onChange={(event) => updateReply({ estimateMin: event.target.value })} placeholder="Minimum (R)" />
                       </label>
                       <label className={replyStyles.field}>
                         <span className={replyStyles.fieldLabel}>Estimate to (R)</span>
-                        <input inputMode="decimal" value={form.estimateMax} onChange={(event) => updateReply({ estimateMax: event.target.value })} placeholder="e.g. 1500" />
+                        <input inputMode="decimal" value={form.estimateMax} onChange={(event) => updateReply({ estimateMax: event.target.value })} placeholder="Maximum (R)" />
                       </label>
                     </div>
                   )}
