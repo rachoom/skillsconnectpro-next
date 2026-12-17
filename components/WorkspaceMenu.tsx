@@ -6,7 +6,7 @@ import styles from './WorkspaceMenu.module.css';
 import Image from 'next/image';
 
 export type WorkspaceMenuItem={id:string;label:string;href?:string;description?:string;onSelect?:()=>void;visualIcon?:string};
-type Props={title:string;items:WorkspaceMenuItem[];activeId?:string;currentLabel?:string;contentId?:string;workspaces?:WorkspaceMenuItem[];visualIcons?:boolean};
+type Props={title:string;items:WorkspaceMenuItem[];activeId?:string;currentLabel?:string;contentId?:string;workspaces?:WorkspaceMenuItem[];visualIcons?:boolean;autoOpenMobile?:boolean};
 function iconFor(item:WorkspaceMenuItem){const text=(item.id+' '+item.label).toLowerCase();return /assistant|\bai\b/.test(text)?Sparkles:/setting|contact/.test(text)?Settings:/tenant|team|provider|contractor/.test(text)?Users:/rent|payment|expense|billing|plan|quotation|quote/.test(text)?Wallet:/propert|site|unit|occupan|lease/.test(text)?Building2:/maintenance|availability|job|opportun|reply/.test(text)?Wrench:/document|report|notice|statement/.test(text)?FileText:/material|procure/.test(text)?Package:/project/.test(text)?FolderKanban:/home/.test(text)?Home:/business/.test(text)?BriefcaseBusiness:LayoutDashboard;}
 
 
@@ -27,13 +27,19 @@ function VisualMenuIcon({asset,item}:{asset:string;item:WorkspaceMenuItem}){
 }
 
 /** The same navigation is used for local tabs and real routes; it never performs a data mutation. */
-export function WorkspaceMenu({title,items,activeId,currentLabel,contentId,workspaces=[],visualIcons=false}:Props){
+export function WorkspaceMenu({title,items,activeId,currentLabel,contentId,workspaces=[],visualIcons=false,autoOpenMobile=false}:Props){
  const dialog=useRef<HTMLDialogElement>(null),bar=useRef<HTMLDivElement>(null),headingId=useId();
  const oldOverflow=useRef<string|null>(null);
  function releaseScroll(){if(oldOverflow.current!==null){document.body.style.overflow=oldOverflow.current;oldOverflow.current=null;}}
  function close(){dialog.current?.close();releaseScroll();}
  function open(){if(!dialog.current||dialog.current.open)return;oldOverflow.current=document.body.style.overflow;document.body.style.overflow='hidden';dialog.current.showModal();}
  useEffect(()=>()=>releaseScroll(),[]);
+ useEffect(()=>{
+  if(!autoOpenMobile||!window.matchMedia('(max-width: 1024px), (pointer: coarse) and (max-width: 1366px)').matches)return;
+  const node=dialog.current;if(!node||node.open)return;
+  oldOverflow.current=document.body.style.overflow;document.body.style.overflow='hidden';node.showModal();
+  return ()=>{if(node.open)node.close();if(oldOverflow.current!==null){document.body.style.overflow=oldOverflow.current;oldOverflow.current=null;}};
+ },[autoOpenMobile]);
  function select(item:WorkspaceMenuItem){close();item.onSelect?.();if(item.onSelect)requestAnimationFrame(()=>{document.querySelector<HTMLElement>('[data-workspace-content]')?.focus({preventScroll:true});(contentId?document.getElementById(contentId):bar.current)?.scrollIntoView({block:'start',behavior:'instant'});});}
  function renderItem(item:WorkspaceMenuItem,external=false){const Icon=iconFor(item);const iconAsset=item.visualIcon??visualIconById[item.id];const contents=<>{visualIcons && iconAsset?<VisualMenuIcon key={iconAsset} asset={iconAsset} item={item}/>:<span className={styles.icon}><Icon size={21} strokeWidth={1.5}/></span>}<span className={styles.copy}><strong>{item.label}</strong>{item.description&&<small>{item.description}</small>}</span>{external?<ArrowUpRight size={17}/>:<ChevronRight size={18}/>}</>;return item.href?<a key={item.id} className={styles.item} href={item.href} aria-current={activeId===item.id?'page':undefined} onClick={()=>select(item)}>{contents}</a>:<button key={item.id} type="button" className={styles.item} aria-current={activeId===item.id?'page':undefined} onClick={()=>select(item)}>{contents}</button>;}
  return <div className={styles.bar} ref={bar} data-workspace-menu><div className={styles.location}><span>{title}</span><strong>{currentLabel||items.find(i=>i.id===activeId)?.label||'Workspace overview'}</strong></div><button type="button" className={styles.trigger} onClick={open} aria-haspopup="dialog"><Menu size={21}/><span>Menu</span></button>

@@ -170,3 +170,11 @@
   .hero h1{-webkit-text-fill-color:#111!important;color:#111!important;background:none!important;text-shadow:none;}
   .hero .heroSubtitle,.heroPowered,.heroPowered strong,.roleBadge{color:#111!important;}
 }
+
+/* First-time property setup and owner workspace controls. */
+.setupHero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);min-height:245px;border:1px solid #9b7f25;border-radius:22px;overflow:hidden;background:#111;margin:0 0 20px}
+.setupCopy{display:flex;flex-direction:column;justify-content:center;padding:clamp(24px,4vw,48px)}.setupCopy h1{font-size:clamp(2.4rem,5vw,4rem);line-height:1.05;margin:12px 0;color:#ffdf00}.setupCopy p{margin:0;line-height:1.6;color:#dfdcd0}.setupPhoto{min-height:210px;background:url('/images/business/property-portfolio.webp') center/cover no-repeat}.setupForm{max-width:720px;margin-inline:auto}.setupForm input{font-size:16px}.workspaceEdit{display:block;min-height:44px;margin-top:10px;padding:7px 0;background:none;color:#ffdf00;border:0;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;text-align:left}.tenantPreviewNote{margin:16px 0;padding:16px;border:1px solid #9b7f25;border-radius:14px;background:#24200e;color:#fff0ad;line-height:1.5}.tenantPreviewNote a{display:block;margin-top:12px;text-decoration:underline}.previewDisabled{opacity:.78}
+:global(html[data-scp-theme=light]) .setupHero{background:#fff9e7}:global(html[data-scp-theme=light]) .setupCopy h1,:global(html[data-scp-theme=light]) .workspaceEdit{color:#705300}:global(html[data-scp-theme=light]) .setupCopy p{color:#4e493d}:global(html[data-scp-theme=light]) .tenantPreviewNote{background:#fff8df;color:#554300}
+@media(max-width:680px){.setupHero{grid-template-columns:1fr}.setupPhoto{min-height:0;aspect-ratio:16/6}.setupCopy{padding:22px}.setupCopy h1{font-size:2.6rem}.header{flex-wrap:wrap;gap:10px 15px}}
+
+.form[id='pm-form-settings']{scroll-margin-top:100px}
