@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import styles from './PremiumLanding.module.css';
 import { AppIntro } from './AppIntro';
+import {ModuleTiles} from './ModuleTiles';
 import { ThemeModeToggle } from './ThemeModeToggle';
 import { assistantName } from '@/services/marketplaceAssistant';
 
@@ -188,34 +189,22 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
         {menuOpen && (
           <div id="landing-navigation" className={styles.mobileMenu}>
             <span className={styles.menuGroupTitle}>SCP APPS & WORKSPACES</span>
-            <Link href="/property-management" onClick={closeMenu} className={`${styles.menuApp} ${styles.menuProperty}`}>
-              <span className={styles.menuAppImage}><Image src="/images/business/icons/properties.webp" alt="" width={66} height={55} unoptimized/></span>
-              <span className={styles.menuAppCopy}><strong>Property Management</strong><small>Properties · Tenants · Rentals · Maintenance</small></span>
-              <ArrowRight size={17} aria-hidden="true"/>
-            </Link>
-            <Link href="/my-projects" onClick={closeMenu} className={styles.menuApp}>
-              <span className={styles.menuAppGlyph}><FolderKanban size={20} aria-hidden="true"/></span>
-              <span className={styles.menuAppCopy}><strong>My Projects</strong><small>Manage your private jobs and estimates</small></span>
-              <ArrowRight size={16} aria-hidden="true"/>
-            </Link>
-            <Link href={homeContext?.providerAccess?"/artisan-business":"/join"} onClick={closeMenu} className={styles.menuApp}>
-              <span className={styles.menuAppGlyph}><BriefcaseBusiness size={20} aria-hidden="true"/></span>
-              <span className={styles.menuAppCopy}><strong>Artisan Business</strong><small>{homeContext?.providerAccess?'Manage opportunities and work':'Join our provider network'}</small></span>
-              <ArrowRight size={16} aria-hidden="true"/>
-            </Link>
-            <Link href="/business" onClick={closeMenu} className={styles.menuApp}>
-              <span className={styles.menuAppGlyph}><Building2 size={20} aria-hidden="true"/></span>
-              <span className={styles.menuAppCopy}><strong>Business Suite</strong><small>Coordinate maintenance and contractors</small></span>
-              <ArrowRight size={16} aria-hidden="true"/>
-            </Link>
+            <ModuleTiles compact label="SCP apps and workspaces" onChoose={closeMenu} items={[
+              {id:'property',label:'Property Management',visualIcon:'properties',description:'Properties · Tenants · Rentals · Maintenance',href:'/property-management'},
+              {id:'projects',label:'My Projects',visualIcon:'workspace',description:'Manage your jobs and estimates',href:'/my-projects'},
+              {id:'artisan',label:'Artisan Business',visualIcon:'contractors',description:homeContext?.providerAccess?'Manage opportunities and work':'Join our provider network',href:homeContext?.providerAccess?'/artisan-business':'/join'},
+              {id:'business',label:'Business Suite',visualIcon:'partners',description:'Coordinate maintenance and contractors',href:'/business'},
+            ]}/>
             <span className={styles.menuGroupTitle}>EXPLORE SKILLS CONNECT PRO</span>
-            <a href="#services" onClick={closeMenu}>Explore services</a>
-            <a href="#how-it-works" onClick={closeMenu}>How it works</a>
-            <Link href="/browse-providers" onClick={closeMenu}>Find a provider</Link>
-            <Link href="/assistant" onClick={closeMenu}>{assistantName}</Link>
-            <Link href="/estimator" onClick={closeMenu}>Project estimator</Link>
-            <Link href="/plans?audience=providers" onClick={closeMenu}>Provider plans</Link>
-            <a href="#support" onClick={closeMenu}>Help & support</a>
+            <ModuleTiles compact label="Explore Skills Connect Pro" onChoose={closeMenu} items={[
+              {id:'services',label:'Explore services',visualIcon:'maintenance',href:'#services'},
+              {id:'how-it-works',label:'How it works',visualIcon:'documents',href:'#how-it-works'},
+              {id:'providers',label:'Find a provider',visualIcon:'contractors',href:'/browse-providers'},
+              {id:'assistant',label:assistantName,visualIcon:'assistant',href:'/assistant'},
+              {id:'estimator',label:'Project estimator',visualIcon:'quotations',href:'/estimator'},
+              {id:'plans',label:'Provider plans',visualIcon:'rent',href:'/plans?audience=providers'},
+              {id:'support',label:'Help & support',visualIcon:'team',href:'#support'},
+            ]}/>
           </div>
         )}
       </nav>

@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, Building2, ClipboardCheck, Layers3, MessageCircleMore, ShieldCheck, Wrench } from 'lucide-react';
+import { ArrowRight, Building2, ShieldCheck } from 'lucide-react';
 import { BusinessEnquiryForm } from './business-enquiry-form';
+import {ModuleTiles} from '@/components/ModuleTiles';
 import styles from './business.module.css';
 
 export const metadata: Metadata = {
@@ -48,12 +49,14 @@ export default function BusinessLanding() {
     <section className={styles.section}>
       <p className={styles.eyebrow}>Built for teams managing real places</p>
       <h2>Make the work visible. Make the next step clear.</h2>
-      <div className={styles.features}>
-        <article><div className={styles.featurePhoto}><Image src="/images/business/property-portfolio.webp" alt="" width={1600} height={800} sizes="(max-width:580px) 100vw, (max-width:840px) 50vw, 25vw" loading="lazy"/></div><Layers3 /><h3>One maintenance register</h3><p>See requests across properties and sites, with a clear history from first report to completion.</p></article>
-        <article><div className={styles.featurePhoto}><Image src="/images/business/contractor-team.webp" alt="" width={1600} height={800} sizes="(max-width:580px) 100vw, (max-width:840px) 50vw, 25vw" loading="lazy"/></div><Wrench /><h3>Your contractor network</h3><p>Keep trusted contractors close. Record private contacts and bring in local providers when you need more capacity.</p></article>
-        <article><div className={styles.featurePhoto}><Image src="/images/business/financial-reports.webp" alt="" width={1600} height={800} sizes="(max-width:580px) 100vw, (max-width:840px) 50vw, 25vw" loading="lazy"/></div><ClipboardCheck /><h3>Controlled approvals</h3><p>Record quotes separately from estimates. Give an authorised manager a clear decision point before spend is approved.</p></article>
-        <article><div className={styles.featurePhoto}><Image src="/images/business/business-hero-team.webp" alt="" width={1600} height={819} sizes="(max-width:580px) 100vw, (max-width:840px) 50vw, 25vw" loading="lazy"/></div><MessageCircleMore /><h3>Human help when it counts</h3><p>Choose self-managed, assisted or managed coordination. During the pilot, our team handles assisted work with you.</p></article>
-      </div>
+      <ModuleTiles label="Business functions" items={[
+        {id:'requests',visualIcon:'maintenance',label:'Maintenance register',description:'Track requests across properties and sites.',href:'/business/workspace?tab=requests'},
+        {id:'contractors',visualIcon:'contractors',label:'Contractor network',description:'Manage trusted contractors and find additional skills.',href:'/business/workspace?tab=contractors'},
+        {id:'quotes',visualIcon:'quotations',label:'Quotations & approvals',description:'Record quotes and review spend before approval.',href:'/business/workspace?tab=quotes'},
+        {id:'reports',visualIcon:'reports',label:'Reports',description:'Review recorded activity and expenditure.',href:'/business/workspace?tab=reports'},
+        {id:'assistant',visualIcon:'assistant',label:'Operations Assistant',description:'Ask about your authorised business records.',href:'/business/workspace?tab=assistant'},
+        {id:'support',visualIcon:'team',label:'Talk to our team',description:'Discuss assisted or managed coordination.',href:'#enquire'},
+      ]}/>
     </section>
     <section className={styles.partner} id="enquire">
       <div><p className={styles.eyebrow}>Founding Business Partner Programme</p><h2>Help shape a better way to run maintenance.</h2><p>We are working with our first three to five business partners to learn their workflows, remove repetitive administration and build around real operating needs.</p><p>Property managers and managing agents are our first focus. Other organisations with recurring maintenance needs are welcome to enquire.</p><div className={styles.partnerPhoto}><Image src="/images/business/business-desk.webp" alt="" width={954} height={677} sizes="(max-width:840px) 100vw, 44vw" loading="lazy"/></div></div>
