@@ -77,15 +77,15 @@
 :global(html[data-scp-theme='light']) :is(.metrics > div,.panel,.stepRow,.recordButton,.task input,.task select,.task textarea) { border-color:var(--workspace-line); }
 
 
-/* Business demonstration: warm cream for headline and numbered workflow steps.
-   Keep gold on CTA buttons, small labels, selected-state outlines and status pills. */
-:global(html:not([data-scp-theme='light'])) .intro h1 {
-  color:#f4efe4;
+/* Intentional exception to app/workspace-design.css's global !important
+   yellow workspace heading rule. Limit scope to the Business Demo only. */
+:global(html:not([data-scp-theme='light'])) .page[data-workspace-shell] .intro h1 {
+  color:#f4efe4 !important;
 }
-:global(html:not([data-scp-theme='light'])) .stepRow strong {
-  color:#f0e9da;
+:global(html:not([data-scp-theme='light'])) .page[data-workspace-shell] .stepRow strong {
+  color:#f0e9da !important;
 }
-:global(html[data-scp-theme='light']) .intro h1,
-:global(html[data-scp-theme='light']) .stepRow strong {
-  color:#332e25;
+:global(html[data-scp-theme='light']) .page[data-workspace-shell] .intro h1,
+:global(html[data-scp-theme='light']) .page[data-workspace-shell] .stepRow strong {
+  color:#332e25 !important;
 }
