@@ -30,7 +30,11 @@ create index if not exists business_bookings_pending_idx on public.business_book
 alter table public.business_bookings enable row level security;
 revoke all on public.business_bookings from public, anon, authenticated;
 grant select on public.business_bookings to authenticated;
-create policy business_bookings_member_read on public.business_bookings
- for select to authenticated using (public.business_role(organisation_id) is not null);
+do $ begin
+ if not exists (select 1 from pg_policies where schemaname='public' and tablename='business_bookings' and policyname='business_bookings_member_read') then
+  create policy business_bookings_member_read on public.business_bookings
+   for select to authenticated using (public.business_role(organisation_id) is not null);
+ end if;
+end $;
 -- All mutations use protected server endpoints after membership verification.
 -- No anonymous or browser-side writes, including through public RPCs.
