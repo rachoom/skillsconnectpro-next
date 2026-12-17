@@ -25,7 +25,7 @@ export default async function BusinessRequestPage({ params, searchParams }: Prop
     supabase.from('business_quotes').select('id,request_id,contractor_name,amount,currency,status,created_at,decided_at').eq('organisation_id',org).eq('request_id',id).order('created_at',{ascending:false}),
     supabase.from('business_activity').select('id,request_id,event_type,detail,created_at').eq('organisation_id',org).eq('request_id',id).order('created_at',{ascending:false}),
     supabase.from('business_contractors').select('id,organisation_id,display_name,trade,contact_email,contact_phone,private_notes').eq('organisation_id',org),
-    supabase.from('business_bookings').select('id,starts_at,ends_at,notes,status,delivery_status,contractor_id,proposed_starts_at,proposed_notes,created_at').eq('organisation_id',org).eq('request_id',id).order('created_at',{ascending:false}),
+    supabase.from('business_bookings').select('id,starts_at,ends_at,notes,status,delivery_status,contractor_id,proposed_starts_at,proposed_notes,created_at,token_expires_at').eq('organisation_id',org).eq('request_id',id).order('created_at',{ascending:false}),
   ]);
   if (!membership.data || !requestResult.data || requestResult.error) notFound();
   const role = membership.data.role as string;

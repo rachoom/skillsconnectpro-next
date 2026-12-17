@@ -4,7 +4,7 @@ import {useRouter} from 'next/navigation';
 import type {BusinessContractor} from '../../types';
 import styles from '../../workspace.module.css';
 
-type Booking={id:string;starts_at:string;ends_at:string;notes:string;status:'diary'|'pending'|'confirmed'|'declined'|'proposed'|'cancelled';delivery_status:string;contractor_id:string|null;proposed_starts_at:string|null;proposed_notes:string|null;created_at:string};
+type Booking={id:string;starts_at:string;ends_at:string;notes:string;status:'diary'|'pending'|'confirmed'|'declined'|'proposed'|'cancelled';delivery_status:string;contractor_id:string|null;proposed_starts_at:string|null;proposed_notes:string|null;created_at:string;token_expires_at:string|null};
 const fmt=(value:string)=>new Intl.DateTimeFormat('en-ZA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Johannesburg'}).format(new Date(value));
 const toIso=(value:string)=>{const d=new Date(value);return Number.isNaN(d.getTime())?null:d.toISOString();};
 export function BookingPanel({organisationId,requestId,contractors,bookings,canManage}:{organisationId:string;requestId:string;contractors:BusinessContractor[];bookings:Booking[];canManage:boolean}){
@@ -17,7 +17,7 @@ export function BookingPanel({organisationId,requestId,contractors,bookings,canM
    const result=await response.json();if(!response.ok)throw Error(result.error||'Could not save the booking.');
    if(result.delivery==='manual_required'){
     setManualUrl(result.manualUrl);
-    setMessage('Booking created, but NO notification has been sent. Open WhatsApp below and press Send to deliver the request.');
+    setMessage(result.message|| (result.status==='confirmed'?'Appointment confirmed. Open WhatsApp below and press Send to tell the contractor.':'Booking request saved, but NOT sent. Open WhatsApp below and press Send to contact the contractor.'));
    }else if(result.delivery==='sent'){setMessage('WhatsApp booking request sent. Await the contractor’s reply.');}
    else {setMessage(result.status==='diary'?'Saved to your diary. Nobody was contacted.':'Confirmed appointment recorded. Nobody was contacted.');}
    router.refresh();
@@ -39,7 +39,7 @@ export function BookingPanel({organisationId,requestId,contractors,bookings,canM
  <h2>Contractor scheduling</h2><p className={styles.fine}>Make a plan without sending a message, request confirmation from a contractor, or record a visit you already arranged.</p>
  {bookings.length?<div className={styles.list}>{bookings.map(b=>{
   const name=contractors.find(c=>c.id===b.contractor_id)?.display_name||'Internal diary';
-  const expired=b.status==='pending'&&Date.now()-new Date(b.created_at).getTime()>30*86400000;
+  const expired=b.status==='pending'&&!!b.token_expires_at&&Date.parse(b.token_expires_at)<Date.now();
   return <article key={b.id} className={styles.row}><span><strong>{name} · {b.status==='pending'?(expired?'Link expired':'Awaiting contractor'):b.status==='diary'?'Diary only':b.status==='confirmed'?'Confirmed':b.status==='proposed'?'New time suggested':b.status==='declined'?'Declined':'Cancelled'}</strong><small>{fmt(b.starts_at)} – {fmt(b.ends_at)} · {b.delivery_status==='sent'?'WhatsApp sent':b.delivery_status==='manual_required'?'WhatsApp delivery not confirmed':'No message sent'}</small>{b.notes&&<small>{b.notes}</small>}{b.proposed_starts_at&&<small>Contractor suggests: {fmt(b.proposed_starts_at)}{b.proposed_notes?' · '+b.proposed_notes:''}</small>}</span>
   {canManage&&<span className={styles.actions}>{b.status==='proposed'&&<button disabled={busy} type="button" onClick={()=>{if(window.confirm('Confirm the contractor’s suggested time?'))void post({action:'confirm_proposal',bookingId:b.id});}}>Accept suggested time</button>}{b.status==='pending'&&b.delivery_status==='manual_required'&&<button disabled={busy} type="button" onClick={()=>{if(window.confirm('Create a new private booking link and open WhatsApp to send it? The old link will stop working.'))void post({action:'resend_manual',bookingId:b.id});}}>Send via WhatsApp</button>}{b.status!=='cancelled'&&<button disabled={busy} type="button" onClick={()=>{if(window.confirm('Cancel this booking record? This does NOT notify the contractor; contact them separately if needed.'))void post({action:'cancel_booking',bookingId:b.id});}}>Cancel record</button>}</span>}</article>;})}</div>:<div className={styles.empty}>No visits entered yet.</div>}
  {canManage&&<form className={styles.form} onSubmit={e=>submit(e,'diary')}><h2>Plan a visit</h2>
