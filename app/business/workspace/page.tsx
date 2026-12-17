@@ -11,7 +11,7 @@ type Props = { searchParams: Promise<{ org?: string; tab?: string; site?: string
 export default async function BusinessWorkspacePage({ searchParams }: Props) {
   const params = await searchParams;
   const { supabase, user } = await getAuthenticatedAccount();
-  if (!user) redirect('/sign-in?next=%2Fbusiness%2Fworkspace');
+  if (!user) {const query=new URLSearchParams();for(const k of ['org','tab','site'] as const){if(typeof params[k]==='string')query.set(k,params[k]);}redirect('/sign-in?next='+encodeURIComponent('/business/workspace'+(query.size?'?'+query.toString():'')));}
   const membershipResult = await supabase.from('business_memberships').select('organisation_id,user_id,role').eq('user_id', user.id);
   if (membershipResult.error) return <main style={{ padding: 32, minHeight: '100vh' }}><h1>Business workspace unavailable</h1><p>The commercial workspace is being set up. Please try again shortly.</p></main>;
   const memberships = (membershipResult.data ?? []) as BusinessMember[];

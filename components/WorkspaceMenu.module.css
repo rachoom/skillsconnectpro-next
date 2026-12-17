@@ -12,3 +12,5 @@
 .item:has(.visualIcon){min-height:76px;gap:14px}
 .item[aria-current=page] .visualIcon{box-shadow:0 0 0 1px #60480070}
 @media(max-width:380px){.visualIcon{width:54px;height:44px}.item:has(.visualIcon){gap:10px;min-height:70px}}
+
+.launcher{margin:0 0 24px;min-width:0}@media print{.launcher{display:none!important}}

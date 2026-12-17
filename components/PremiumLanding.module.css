@@ -38,7 +38,7 @@
 .joinIcon { width: 26px; height: 26px; flex-shrink: 0; display: grid; place-items: center; border: 1px solid rgba(255,216,112,.3); border-radius: 8px; color: #ffdb76; background: linear-gradient(145deg,#504020,#211b0f); box-shadow: inset 0 1px 0 rgba(255,242,201,.2); }
 .menuButton { display: none; width: 44px; height: 44px; align-items: center; justify-content: center; border: 1px solid #4a4a4a; border-radius: 10px; background: #141414; color: #fafafa; }
 .mobileMenu { padding: 8px 20px 20px; display: grid; border-top: 1px solid #303030; background: #080808; max-height: 75svh; overflow-y: auto; }
-.mobileMenu a { display: flex; align-items: center; min-height: 48px; padding: 12px; border-radius: 8px; color: #fafafa; font-size: 14px; }
+.mobileMenu a:not([data-module-tile]) { display: flex; align-items: center; min-height: 48px; padding: 12px; border-radius: 8px; color: #fafafa; font-size: 14px; }
 
 /* Static, full-width photo with a scrim only as strong as the text requires. */
 .spotlight { position: relative; isolation: isolate; overflow: hidden; background: #080808; color: #fafafa; padding: 0 32px; }
@@ -182,7 +182,7 @@
   .primary:hover { background: #ffda45; }
   .serviceTile:hover { transform: translateY(-3px); border-color: var(--gold); }
   .serviceTile:hover .serviceImage { transform: scale(1.035); }
-  .mobileMenu a:hover { background: #202020; }
+  .mobileMenu a:not([data-module-tile]):hover { background: #202020; }
   .secondary:hover > svg, .outlineButton:hover > svg { transform: translateX(3px); }
 }
 @media (max-width: 1100px) {

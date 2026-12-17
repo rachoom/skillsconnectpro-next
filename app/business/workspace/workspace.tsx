@@ -107,7 +107,7 @@ export function BusinessWorkspace({ userId, memberships, organisations, sites, c
         </RecordForm>
       </> : <>
         <div className={styles.intro}><div><span className={styles.eyebrow}>Commercial Command Centre · {role}</span><h1>{org.name}</h1><p>One clear view of your maintenance operations.</p></div>{organisations.length>1 && <select className={styles.switcher} aria-label="Business account" value={orgId} onChange={e=>router.push(`/business/workspace?org=${e.target.value}`)}>{organisations.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select>}</div>
-        <WorkspaceMenu visualIcons title="Business workspace" activeId={tab} items={tabs.map(t=>({id:t.key,label:t.label,onSelect:()=>switchTab(t.key)}))} workspaces={[...(['owner','manager','finance','viewer'].includes(role)?[{id:'property',label:'Property Management',href:`/business/property?org=${orgId}`}]:[]),{id:'projects',label:'My Projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/>
+        <WorkspaceMenu visualIcons showLauncher title="Business workspace" activeId={tab} items={tabs.map(t=>({id:t.key,label:t.label,onSelect:()=>switchTab(t.key)}))} workspaces={[...(['owner','manager','finance','viewer'].includes(role)?[{id:'property',label:'Property Management',href:`/business/property?org=${orgId}`}]:[]),{id:'projects',label:'My Projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/>
         {tab!=='overview' && businessSectionVisuals[tab] && <WorkspaceWelcome {...businessSectionVisuals[tab]} compact/>}
         {tab==='overview' && <>
           <WorkspaceWelcome/>

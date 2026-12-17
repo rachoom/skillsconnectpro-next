@@ -3,21 +3,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {ArrowLeft,ArrowRight,Building2,CheckCircle2,ChevronRight,LockKeyhole,Network,ShieldCheck} from 'lucide-react';
 import s from './property-management.module.css';
+import {ModuleTiles} from '@/components/ModuleTiles';
+import {propertyModules} from '@/services/propertyNavigation.mjs';
 
 export const metadata:Metadata={
   title:'Property Management App | Skills Connect Pro',
   description:'A private, personalised property management workspace for rental portfolios, tenancies, rent records, maintenance and contractors. Powered by Skills Connect Pro.',
   alternates:{canonical:'/property-management'},
 };
-
-const modules=[
-  {image:'properties',label:'Portfolio & units',description:'Keep buildings, units and occupancy records connected.'},
-  {image:'tenants',label:'Tenants & leases',description:'Manage tenancy details, lease dates and related records.'},
-  {image:'rent',label:'Rent & operating costs',description:'Record rent, expenses and utilities in one workspace.'},
-  {image:'maintenance',label:'Maintenance & contractors',description:'Track requests and work alongside your trusted contractors.'},
-  {image:'reports',label:'Reports & oversight',description:'Review portfolio activity and export recorded financial data.'},
-  {image:'assistant',label:'AI Property Manager',description:'Ask questions about records you are authorised to see.'},
-] as const;
 
 export default function PropertyManagementHome(){
   return <main className={s.page}>
@@ -68,12 +61,7 @@ export default function PropertyManagementHome(){
           <h2 id="modules-title">One focused app for your property portfolio.</h2>
           <p>Open a purpose-built workspace where each part of your property operation has its own clear place.</p>
         </div>
-        <div className={s.moduleGrid}>
-          {modules.map(m=><article className={s.module} key={m.label}>
-            <span className={s.moduleIcon}><Image src={`/images/business/icons/${m.image}.webp`} width={240} height={192} alt="" unoptimized/></span>
-            <h3>{m.label}</h3><p>{m.description}</p>
-          </article>)}
-        </div>
+        <ModuleTiles label="Property Management functions" className={s.moduleGrid} items={propertyModules}/>
       </section>
 
       <section id="getting-started" className={s.ownership} aria-labelledby="ownership-heading">
