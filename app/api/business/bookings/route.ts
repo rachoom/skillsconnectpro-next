@@ -32,6 +32,23 @@ export async function POST(request:Request){
   const job=await db.from('business_requests').select('id,title,status').eq('organisation_id',org).eq('id',req).maybeSingle();
   if(job.error||!job.data||['closed','cancelled'].includes(job.data.status))return reply('This maintenance request is not available for booking.',404);
   const action=str(body.action,40);
+  if(action==='resend_manual'){
+   const bookingId=str(body.bookingId,50);
+   if(!uuid.test(bookingId))return reply('Choose a booking.',400);
+   const existing=await db.from('business_bookings').select('id,status,delivery_status,contractor_id,starts_at').eq('id',bookingId).eq('organisation_id',org).eq('request_id',req).maybeSingle();
+   if(existing.error||!existing.data||existing.data.status!=='pending'||existing.data.delivery_status!=='manual_required')return reply('This booking is no longer awaiting manual delivery.',409);
+   const c=await db.from('business_contractors').select('display_name,contact_phone').eq('id',existing.data.contractor_id).eq('organisation_id',org).maybeSingle();
+   const phone=normaliseWhatsAppRecipient(c.data?.contact_phone);
+   if(!c.data||!isPlausibleWhatsAppRecipient(phone))return reply('A valid contractor WhatsApp number is required.',400);
+   const token=randomBytes(32).toString('base64url');
+   const hash=createHash('sha256').update(token).digest('hex');
+   const changed=await db.from('business_bookings').update({response_token_hash:hash,token_expires_at:new Date(Date.now()+30*86400000).toISOString(),updated_at:new Date().toISOString()}).eq('id',bookingId).eq('organisation_id',org).eq('status','pending').eq('delivery_status','manual_required').select('id').maybeSingle();
+   if(changed.error||!changed.data)return reply('Could not refresh the booking link.',409);
+   const bookingUrl=publicMarketplaceUrl()+'/business/booking/'+encodeURIComponent(token);
+   const label=new Intl.DateTimeFormat('en-ZA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Johannesburg'}).format(new Date(existing.data.starts_at));
+   const message='Hello '+c.data.display_name+', '+job.data.title+' has been requested for '+label+'. Please accept, decline or suggest another time: '+bookingUrl;
+   return NextResponse.json({ok:true,status:'pending',delivery:'manual_required',manualUrl:'https://wa.me/'+phone+'?text='+encodeURIComponent(message),message:'Open WhatsApp and press Send. The previous booking link is no longer valid.'});
+  }
   if(action==='confirm_proposal'||action==='cancel_booking'){
    const bookingId=str(body.bookingId,50);
    if(!uuid.test(bookingId))return reply('Choose a booking.',400);
@@ -80,6 +97,12 @@ export async function POST(request:Request){
   const token=mode==='request'?randomBytes(32).toString('base64url'):null;
   const tokenHash=token?createHash('sha256').update(token).digest('hex'):null;
   const notes=str(body.notes,1000);
+  if(mode!=='diary'){
+   const approvals=await db.from('business_quotes').select('id,status').eq('organisation_id',org).eq('request_id',req);
+   if(approvals.error)return reply('Unable to check quotation approval.',503);
+   if((approvals.data||[]).length&&!approvals.data?.some(q=>q.status==='approved'))
+      return reply('Approve a quotation before booking a contractor. You can still save an internal diary entry.',409);
+  }
   const status=mode==='diary'?'diary':mode==='confirmed'?'confirmed':'pending';
   const {data:row,error}=await db.from('business_bookings').insert({
    organisation_id:org,request_id:req,contractor_id:contractor?.id??null,
