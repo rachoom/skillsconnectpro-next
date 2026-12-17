@@ -1264,3 +1264,10 @@
   .mobileMenu .menuAppGlyph{width:41px;height:41px;}
   .mobileMenu .menuAppCopy small{font-size:.66rem;}
 }
+
+
+/* Use the app switcher when a long product menu cannot fit on smaller desktop screens. */
+@media(min-width:901px) and (max-width:1230px){
+  .desktopNav{display:none;}
+  .menuButton{display:flex;}
+}
