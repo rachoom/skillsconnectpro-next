@@ -35,7 +35,7 @@ export async function POST(request:Request){
   if(action==='confirm_proposal'||action==='cancel_booking'){
    const bookingId=str(body.bookingId,50);
    if(!uuid.test(bookingId))return reply('Choose a booking.',400);
-   const existing=await db.from('business_bookings').select('id,status,starts_at,ends_at,proposed_starts_at').eq('id',bookingId).eq('organisation_id',org).eq('request_id',req).maybeSingle();
+   const existing=await db.from('business_bookings').select('id,status,starts_at,ends_at,proposed_starts_at,contractor_id').eq('id',bookingId).eq('organisation_id',org).eq('request_id',req).maybeSingle();
    if(existing.error||!existing.data)return reply('Booking not found.',404);
    if(action==='confirm_proposal'){
     if(existing.data.status!=='proposed'||!existing.data.proposed_starts_at)return reply('No proposed time is waiting for confirmation.',409);
@@ -44,8 +44,15 @@ export async function POST(request:Request){
     if(!Number.isFinite(proposed)||proposed<Date.now()-300000)return reply('The suggested time has passed. Create a new booking request.',409);
     const updated=await db.from('business_bookings').update({status:'confirmed',starts_at:new Date(proposed).toISOString(),ends_at:new Date(proposed+duration).toISOString(),updated_at:new Date().toISOString()}).eq('id',bookingId).eq('organisation_id',org).eq('status','proposed').select('id').maybeSingle();
     if(updated.error||!updated.data)return reply('Booking changed. Refresh and try again.',409);
-    await audit(db,org,req,user.id,'booking_confirmed','Manager accepted the contractor’s proposed time.');
-    return NextResponse.json({ok:true,status:'confirmed'});
+    await audit(db,org,req,user.id,'booking_confirmed','Manager accepted the contractor’s proposed time. Contractor must be informed of acceptance.');
+    const contact=await db.from('business_contractors').select('display_name,contact_phone').eq('id',existing.data.contractor_id).eq('organisation_id',org).maybeSingle();
+    const recipient=normaliseWhatsAppRecipient(contact.data?.contact_phone);
+    if(contact.data&&isPlausibleWhatsAppRecipient(recipient)){
+     const label=new Intl.DateTimeFormat('en-ZA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Johannesburg'}).format(new Date(proposed));
+     const note='Hello '+contact.data.display_name+', the property manager accepted your suggested time for '+job.data.title+': '+label+'. Please confirm directly with the manager if details change.';
+     return NextResponse.json({ok:true,status:'confirmed',delivery:'manual_required',manualUrl:'https://wa.me/'+recipient+'?text='+encodeURIComponent(note)});
+    }
+    return NextResponse.json({ok:true,status:'confirmed',message:'Confirmed in the system. Please contact the contractor to communicate acceptance.'});
    }
    if(!['diary','pending','proposed','confirmed','declined'].includes(existing.data.status))return reply('Booking already closed.',409);
    const updated=await db.from('business_bookings').update({status:'cancelled',response_token_hash:null,updated_at:new Date().toISOString()}).eq('id',bookingId).eq('organisation_id',org).eq('status',existing.data.status).select('id').maybeSingle();

@@ -23,3 +23,5 @@ test('booking section is visible in the maintenance request and replaces fake sc
  const panel=read('app/business/workspace/requests/[id]/booking-panel.tsx');
  for(const name of ['Save to Diary','Send Booking Request','Already Confirmed'])assert.match(panel,new RegExp(name));
 });
+
+test('manual request can be opened again without keeping a live token in the database',()=>{const r=read('app/api/business/bookings/route.ts');assert.match(r,/action==='resend_manual'/);assert.match(r,/response_token_hash:hash/);assert.match(read('app/business/workspace/requests/[id]/booking-panel.tsx'),/Send via WhatsApp/);});

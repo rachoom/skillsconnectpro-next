@@ -17,7 +17,7 @@ const visualIconById: Record<string,string> = {
  expenses:'expenses', maintenance:'maintenance', requests:'maintenance', contractors:'contractors',
  quotes:'quotations', reports:'reports', documents:'documents', settings:'settings',people:'team',projects:'workspace',home:'workspace',
  team:'team', business:'workspace', records:'properties', inspections:'inspections',
- scheduling:'scheduling', partners:'partners',
+ scheduling:'scheduling', schedule:'scheduling', partners:'partners',
 };
 function VisualMenuIcon({asset,item}:{asset:string;item:WorkspaceMenuItem}){
  const [failed,setFailed]=useState(false);
