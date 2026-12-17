@@ -6,11 +6,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   BriefcaseBusiness,
+  Building2,
   Camera,
   Car,
   Check,
   ChevronDown,
   ClipboardList,
+  FolderKanban,
   Grid2X2,
   House,
   MapPin,
@@ -157,7 +159,7 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
           </Link>
           <div className={styles.desktopNav}>
             <a href="#services">Services</a>
-            <a href="#how-it-works">How it works</a>
+            <Link href="/property-management" className={styles.desktopProperty}><Building2 size={15} aria-hidden="true"/> Property Management</Link>
             <Link href="/my-projects">My Projects</Link>
             <Link href="/business">For Business</Link>
             <Link href="/assistant">{assistantName}</Link>
@@ -185,16 +187,34 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
         </div>
         {menuOpen && (
           <div id="landing-navigation" className={styles.mobileMenu}>
+            <span className={styles.menuGroupTitle}>SCP APPS & WORKSPACES</span>
+            <Link href="/property-management" onClick={closeMenu} className={`${styles.menuApp} ${styles.menuProperty}`}>
+              <span className={styles.menuAppImage}><Image src="/images/business/icons/properties.webp" alt="" width={66} height={55} unoptimized/></span>
+              <span className={styles.menuAppCopy}><strong>Property Management</strong><small>Properties · Tenants · Rentals · Maintenance</small></span>
+              <ArrowRight size={17} aria-hidden="true"/>
+            </Link>
+            <Link href="/my-projects" onClick={closeMenu} className={styles.menuApp}>
+              <span className={styles.menuAppGlyph}><FolderKanban size={20} aria-hidden="true"/></span>
+              <span className={styles.menuAppCopy}><strong>My Projects</strong><small>Manage your private jobs and estimates</small></span>
+              <ArrowRight size={16} aria-hidden="true"/>
+            </Link>
+            <Link href={homeContext?.providerAccess?"/artisan-business":"/join"} onClick={closeMenu} className={styles.menuApp}>
+              <span className={styles.menuAppGlyph}><BriefcaseBusiness size={20} aria-hidden="true"/></span>
+              <span className={styles.menuAppCopy}><strong>Artisan Business</strong><small>{homeContext?.providerAccess?'Manage opportunities and work':'Join our provider network'}</small></span>
+              <ArrowRight size={16} aria-hidden="true"/>
+            </Link>
+            <Link href="/business" onClick={closeMenu} className={styles.menuApp}>
+              <span className={styles.menuAppGlyph}><Building2 size={20} aria-hidden="true"/></span>
+              <span className={styles.menuAppCopy}><strong>Business Suite</strong><small>Coordinate maintenance and contractors</small></span>
+              <ArrowRight size={16} aria-hidden="true"/>
+            </Link>
+            <span className={styles.menuGroupTitle}>EXPLORE SKILLS CONNECT PRO</span>
             <a href="#services" onClick={closeMenu}>Explore services</a>
             <a href="#how-it-works" onClick={closeMenu}>How it works</a>
-            <Link href="/my-projects" onClick={closeMenu}>My Projects</Link>
-            <Link href="/business" onClick={closeMenu}>For Business</Link>
             <Link href="/browse-providers" onClick={closeMenu}>Find a provider</Link>
             <Link href="/assistant" onClick={closeMenu}>{assistantName}</Link>
             <Link href="/estimator" onClick={closeMenu}>Project estimator</Link>
-            {homeContext?.providerAccess
-              ? <Link href="/artisan-business" onClick={closeMenu}>Provider workspace</Link>
-              : <Link href="/plans?audience=providers" onClick={closeMenu}>Provider plans</Link>}
+            <Link href="/plans?audience=providers" onClick={closeMenu}>Provider plans</Link>
             <a href="#support" onClick={closeMenu}>Help & support</a>
           </div>
         )}
