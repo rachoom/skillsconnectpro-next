@@ -14,6 +14,7 @@ import {
   Sparkles,
   Award,
   LockKeyhole,
+  LogOut,
   UserRoundCheck,
   WalletCards,
   Wrench,
@@ -101,7 +102,7 @@ export default async function ArtisanBusinessPage() {
             <div className={styles.navActions}>
               <Link href="/my-projects" className={styles.navLink}>My Projects</Link>
               <WorkspaceThemeToggle />
-              <form action="/auth/sign-out" method="post"><button className={styles.signOut}><span>Sign out</span></button></form>
+              <form action="/auth/sign-out" method="post"><button className={styles.signOut} aria-label="Sign out"><LogOut size={17} aria-hidden="true"/><span>Sign out</span></button></form>
             </div>
           </div>
         </nav>
@@ -259,7 +260,7 @@ export default async function ArtisanBusinessPage() {
             <Link href="/my-projects" className={styles.navLink}>My Projects</Link>
             <Link href={providerPlansHref} className={styles.navLink}>Provider plans</Link>
             <WorkspaceThemeToggle />
-            <form action="/auth/sign-out" method="post"><button className={styles.signOut}><span>Sign out</span></button></form>
+            <form action="/auth/sign-out" method="post"><button className={styles.signOut} aria-label="Sign out"><LogOut size={17} aria-hidden="true"/><span>Sign out</span></button></form>
           </div>
         </div>
       </nav>
