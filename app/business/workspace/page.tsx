@@ -27,7 +27,7 @@ export default async function BusinessWorkspacePage({ searchParams }: Props) {
     supabase.from('business_quotes').select('id,request_id,contractor_name,amount,currency,status,created_at,decided_at').eq('organisation_id', selected.organisation_id).order('created_at', { ascending: false }),
     supabase.from('business_bookings').select('id,organisation_id,request_id,contractor_id,starts_at,ends_at,status,delivery_status,created_at').eq('organisation_id', selected.organisation_id).order('starts_at',{ascending:true}),
   ]);
-  const problem = [orgResult, siteResult, contractorResult, documentResult, requestResult, quoteResult].find(r => r.error)?.error;
+  const problem = [orgResult, siteResult, contractorResult, documentResult, requestResult, quoteResult, bookingResult].find(r => r.error)?.error;
   if (problem) return <main style={{ padding: 32, minHeight: '100vh' }}><h1>Unable to load this workspace</h1><p>Please try again shortly. Your records have not changed.</p></main>;
   return <BusinessWorkspace userId={user.id} memberships={memberships} organisations={(orgResult.data ?? []) as BusinessOrg[]} sites={(siteResult.data ?? []) as BusinessSite[]} contractors={(contractorResult.data ?? []) as BusinessContractor[]} documents={(documentResult.data ?? []) as BusinessDocument[]} requests={(requestResult.data ?? []) as BusinessRequest[]} quotes={(quoteResult.data ?? []) as BusinessQuote[]} bookings={(bookingResult.data ?? []) as BusinessBooking[]} initialTab={params.tab || 'overview'} initialOrgId={selected.organisation_id} initialSiteId={params.site} />;
 }
