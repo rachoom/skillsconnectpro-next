@@ -2,6 +2,8 @@
 import {useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import s from './property.module.css';
+import {PropertyAutoScroll} from './property-auto-scroll';
+import {ModuleTiles} from '@/components/ModuleTiles';
 import {propertyWorkspaceHref} from '@/services/propertyNavigation.mjs';
 
 export function PropertyWorkspaceSetup({existing,requestedTab='',requestedFilter=''}:{existing:boolean;requestedTab?:string;requestedFilter?:string}){
@@ -24,6 +26,6 @@ export function PropertyWorkspaceSetup({existing,requestedTab='',requestedFilter
  }
  return <main className={s.page} data-workspace-shell><header className={s.header}><Link href="/business/workspace">← SCP Business</Link><Link href="/">Home</Link></header><div className={s.shell}>
   <div className={s.setupHero}><div className={s.setupCopy}><span className={s.kicker}>SCP Property Management</span><h1>Make it yours.</h1><p>Start with your own business name. Your private workspace begins empty, ready for your properties, tenants and team.</p></div><div className={s.setupPhoto} aria-hidden="true"/></div>
-  <form className={s.form+' '+s.setupForm} onSubmit={create}><h2>Set up your property business</h2><label>Business or portfolio name<input name="name" placeholder="e.g. Sunrise Property Management" value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={140} autoComplete="organization"/></label><p className={s.fine}>Your name will appear on your property workspace. You can personalise its logo, colours and contact information in Settings. Existing business records are not copied.</p><button className={s.primary} disabled={busy}>{busy?'Creating your private workspace…':'Create my property workspace'}</button>{message&&<p className={s.notice} role="alert">{message}</p>}{existing&&<Link href={propertyWorkspaceHref({tab:requestedTab,filter:requestedFilter})}>Return to my existing workspaces →</Link>}</form>
+  <PropertyAutoScroll target="pm-form-setup"/><form id="pm-form-setup" tabIndex={-1} data-property-scroll-target className={s.form+' '+s.setupForm} onSubmit={create}><h2>Set up your property business</h2><label>Business or portfolio name<input name="name" placeholder="e.g. Sunrise Property Management" value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={140} autoComplete="organization"/></label><p className={s.fine}>Your name will appear on your property workspace. You can personalise its logo, colours and contact information in Settings. Existing business records are not copied.</p><button className={s.primary} disabled={busy}>{busy?'Creating your private workspace…':'Create my property workspace'}</button>{message&&<p className={s.notice} role="alert">{message}</p>}{existing&&<ModuleTiles compact label="Existing workspaces" items={[{id:'sites',label:'Return to my existing workspaces',href:propertyWorkspaceHref({tab:requestedTab,filter:requestedFilter})}]}/>}</form>
  </div></main>;
 }

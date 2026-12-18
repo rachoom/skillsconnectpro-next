@@ -5,7 +5,7 @@ import Image from 'next/image';
 import {ArrowRight,BriefcaseBusiness,Building2,FileText,FolderKanban,Home,LayoutDashboard,Package,Settings,Sparkles,Users,Wallet,Wrench} from 'lucide-react';
 import styles from './ModuleTiles.module.css';
 
-export type ModuleTileItem={id:string;label:string;href?:string;description?:string;onSelect?:()=>void;visualIcon?:string};
+export type ModuleTileItem={id:string;label:string;href?:string;description?:string;value?:string|number;onSelect?:()=>void;visualIcon?:string};
 function iconFor(item:ModuleTileItem){const text=(item.id+' '+item.label).toLowerCase();return /assistant|\bai\b/.test(text)?Sparkles:/setting|contact/.test(text)?Settings:/tenant|team|provider|contractor/.test(text)?Users:/rent|payment|expense|billing|plan|quotation|quote/.test(text)?Wallet:/propert|site|unit|occupan|lease/.test(text)?Building2:/maintenance|availability|job|opportun|reply/.test(text)?Wrench:/document|report|notice|statement/.test(text)?FileText:/material|procure/.test(text)?Package:/project/.test(text)?FolderKanban:/home/.test(text)?Home:/business/.test(text)?BriefcaseBusiness:LayoutDashboard;}
 
 
@@ -37,7 +37,7 @@ export function ModuleTiles({label,items,activeId,compact=false,visualIcons=true
    const choose=()=>{if(onChoose)onChoose(item);else item.onSelect?.();};
    const content=<>
     <span className={styles.top}>{visualIcons&&asset?<VisualMenuIcon key={asset} asset={asset} item={item}/>:<span className={styles.icon}><Icon size={26} aria-hidden="true"/></span>}<ArrowRight className={styles.arrow} size={18} aria-hidden="true"/></span>
-    <span className={styles.copy}><strong>{item.label}</strong>{item.description&&<small>{item.description}</small>}</span>
+    <span className={styles.copy}><strong>{item.label}</strong>{item.value!==undefined&&<span className={styles.value}>{item.value}</span>}{item.description&&<small>{item.description}</small>}</span>
    </>;
    return item.href?<a key={item.id} data-module-tile className={styles.tile} href={item.href} aria-current={active?'page':undefined} onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.button===0)choose();}}>{content}</a>:<button key={item.id} data-module-tile type="button" className={styles.tile} aria-current={active?'page':undefined} onClick={choose}>{content}</button>;
   })}
