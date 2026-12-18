@@ -1,7 +1,8 @@
 'use client';
 import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import {pushWorkspaceLocation} from '@/services/appNavigation.mjs';
 import Link from 'next/link';
 import { Check, CheckCircle2, ClipboardList, FileDown, FileText, Flag, Loader2, PackageOpen, PackagePlus, Plus, ReceiptText, Trash2, Upload, XCircle } from 'lucide-react';
 import { customerProjectStatusLabel } from '@/services/marketplace/customerProjectPresentation';
@@ -38,6 +39,7 @@ type Props = {
 };
 
 type Tab = 'overview' | 'materials' | 'milestones' | 'expenses' | 'documents';
+const projectTabs:Tab[]=['overview','materials','milestones','expenses','documents'];
 const tabIcons = { overview: ClipboardList, materials: PackageOpen, milestones: Flag, expenses: ReceiptText, documents: FileText };
 
 function rand(value: number | null | undefined) {
@@ -47,6 +49,8 @@ function rand(value: number | null | undefined) {
 export function ProjectWorkspace({ project, initialMaterials, initialDocuments, initialExpenses, initialMilestones, preview = false }: Props) {
   const showHardwareQuotes = hardwareQuotesEnabled();
   const [tab, setTab] = useState<Tab>('overview');
+  useEffect(()=>{const path=window.location.pathname;function restore(){if(window.location.pathname!==path)return;const next=new URLSearchParams(window.location.search).get('tab');setTab(projectTabs.find(t=>t===next)||'overview');}restore();window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore);},[]);
+  function selectTab(next:Tab){setTab(next);const url=new URL(window.location.href);url.searchParams.set('tab',next);url.hash='';pushWorkspaceLocation(url.pathname+url.search);}
   const [materials, setMaterials] = useState(initialMaterials);
   const [documents, setDocuments] = useState(initialDocuments);
   const [expenses, setExpenses] = useState(initialExpenses);
@@ -306,7 +310,7 @@ export function ProjectWorkspace({ project, initialMaterials, initialDocuments, 
 
   return (
     <>
-      <WorkspaceMenu title="Project workspace" activeId={tab} items={(['overview','materials','milestones','expenses','documents'] as Tab[]).map(item=>({id:item,label:item[0].toUpperCase()+item.slice(1),onSelect:()=>setTab(item)}))} workspaces={[{id:'projects',label:'All my projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/>
+      <WorkspaceMenu title="Project workspace" activeId={tab} items={(['overview','materials','milestones','expenses','documents'] as Tab[]).map(item=>({id:item,label:item[0].toUpperCase()+item.slice(1),onSelect:()=>selectTab(item)}))} workspaces={[{id:'projects',label:'All my projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/>
       {message && <div className={styles.notice} role="status"><span>{message}</span>{upgradeHref && <Link href={upgradeHref} className={styles.noticeLink}>Compare project plans →</Link>}</div>}
 
       {tab === 'overview' && <div className={styles.panelGrid}>

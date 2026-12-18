@@ -156,3 +156,10 @@
 :global(html[data-scp-theme='light']) .recordTile{color:#262319}
 :global(html[data-scp-theme='light']) .recordCopy small{color:#514b3b}
 :global(html[data-scp-theme='light']) .headerFunctions{background:#fff8df;color:#624900}
+
+.quickHeading{margin:22px 0 6px;font-size:1.05rem;color:var(--workspace-heading,#a17b00)}
+.assistantMessage{white-space:normal;overflow-wrap:anywhere}
+.assistantMessage :is(p,ul,ol,blockquote){margin:8px 0;line-height:1.65;color:inherit!important}
+.assistantMessage ul,.assistantMessage ol{padding-inline-start:1.4em}
+.assistantMessage ul{list-style:disc}.assistantMessage ol{list-style:decimal}.assistantMessage strong{display:inline;margin:0;font-size:inherit}.assistantMessage code{font:inherit;background:transparent}
+.assistantPrompt .assistantMessage{white-space:pre-wrap}
