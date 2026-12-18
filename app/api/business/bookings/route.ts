@@ -6,6 +6,8 @@ import {readBoundedJson,publicRequestError} from '@/services/publicRequestGuard'
 import {bodyComponent,getMetaWhatsAppConfiguration,publicMarketplaceUrl,sendMetaWhatsAppTemplate} from '@/services/marketplace/metaWhatsApp';
 import {normaliseWhatsAppRecipient,isPlausibleWhatsAppRecipient} from '@/services/marketplace/whatsappPolicy.js';
 
+import {businessBookingDateWindow,isDateOnlyBooking,formatBusinessBookingDate,bookingResponseExpiry} from '@/services/businessBookingDate.mjs';
+
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -35,18 +37,21 @@ export async function POST(request:Request){
   if(action==='resend_manual'){
    const bookingId=str(body.bookingId,50);
    if(!uuid.test(bookingId))return reply('Choose a booking.',400);
-   const existing=await db.from('business_bookings').select('id,status,delivery_status,contractor_id,marketplace_provider_id,starts_at').eq('id',bookingId).eq('organisation_id',org).eq('request_id',req).maybeSingle();
+   const existing=await db.from('business_bookings').select('id,status,delivery_status,contractor_id,marketplace_provider_id,starts_at,ends_at').eq('id',bookingId).eq('organisation_id',org).eq('request_id',req).maybeSingle();
    if(existing.error||!existing.data||existing.data.marketplace_provider_id||existing.data.status!=='pending'||existing.data.delivery_status!=='manual_required')return reply('This booking is no longer awaiting manual delivery.',409);
    const c=await db.from('business_contractors').select('display_name,contact_phone').eq('id',existing.data.contractor_id).eq('organisation_id',org).maybeSingle();
    const phone=normaliseWhatsAppRecipient(c.data?.contact_phone);
    if(!c.data||!isPlausibleWhatsAppRecipient(phone))return reply('A valid contractor WhatsApp number is required.',400);
    const token=randomBytes(32).toString('base64url');
    const hash=createHash('sha256').update(token).digest('hex');
-   const changed=await db.from('business_bookings').update({response_token_hash:hash,token_expires_at:new Date(Date.now()+30*86400000).toISOString(),updated_at:new Date().toISOString()}).eq('id',bookingId).eq('organisation_id',org).eq('status','pending').eq('delivery_status','manual_required').select('id').maybeSingle();
+   const dateOnly=isDateOnlyBooking(existing.data.starts_at,existing.data.ends_at);
+   const expires=dateOnly?bookingResponseExpiry(Date.parse(existing.data.starts_at),Date.parse(existing.data.ends_at)):Date.now()+30*86400000;
+   if(expires<=Date.now())return reply('This visit date has passed. Create a new booking request.',409);
+   const changed=await db.from('business_bookings').update({response_token_hash:hash,token_expires_at:new Date(expires).toISOString(),updated_at:new Date().toISOString()}).eq('id',bookingId).eq('organisation_id',org).eq('status','pending').eq('delivery_status','manual_required').select('id').maybeSingle();
    if(changed.error||!changed.data)return reply('Could not refresh the booking link.',409);
    const bookingUrl=publicMarketplaceUrl()+'/business/booking/'+encodeURIComponent(token);
-   const label=new Intl.DateTimeFormat('en-ZA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Johannesburg'}).format(new Date(existing.data.starts_at));
-   const message='Hello '+c.data.display_name+', '+job.data.title+' has been requested for '+label+'. Please accept, decline or suggest another time: '+bookingUrl;
+   const label=formatBusinessBookingDate(existing.data.starts_at,dateOnly);
+   const message='Hello '+c.data.display_name+', '+job.data.title+' has been requested for '+label+'. Please accept, decline or suggest another date or time: '+bookingUrl;
    return NextResponse.json({ok:true,status:'pending',delivery:'manual_required',manualUrl:'https://wa.me/'+phone+'?text='+encodeURIComponent(message),message:'Open WhatsApp and press Send. The previous booking link is no longer valid.'});
   }
   if(action==='confirm_proposal'||action==='cancel_booking'){
@@ -59,15 +64,16 @@ export async function POST(request:Request){
     if(existing.data.status!=='proposed'||!existing.data.proposed_starts_at)return reply('No proposed time is waiting for confirmation.',409);
     const duration=Date.parse(existing.data.ends_at)-Date.parse(existing.data.starts_at);
     const proposed=Date.parse(existing.data.proposed_starts_at);
-    if(!Number.isFinite(proposed)||proposed<Date.now()-300000)return reply('The suggested time has passed. Create a new booking request.',409);
+    const dateOnly=isDateOnlyBooking(existing.data.starts_at,existing.data.ends_at);
+    if(!Number.isFinite(proposed)||(dateOnly?proposed+duration<=Date.now():proposed<Date.now()-300000))return reply('The suggested time has passed. Create a new booking request.',409);
     const updated=await db.from('business_bookings').update({status:'confirmed',starts_at:new Date(proposed).toISOString(),ends_at:new Date(proposed+duration).toISOString(),updated_at:new Date().toISOString()}).eq('id',bookingId).eq('organisation_id',org).eq('status','proposed').select('id').maybeSingle();
     if(updated.error||!updated.data)return reply('Booking changed. Refresh and try again.',409);
     await audit(db,org,req,user.id,'booking_confirmed','Manager accepted the contractor’s proposed time. Contractor must be informed of acceptance.');
     const contact=await db.from('business_contractors').select('display_name,contact_phone').eq('id',existing.data.contractor_id).eq('organisation_id',org).maybeSingle();
     const recipient=normaliseWhatsAppRecipient(contact.data?.contact_phone);
     if(contact.data&&isPlausibleWhatsAppRecipient(recipient)){
-     const label=new Intl.DateTimeFormat('en-ZA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Johannesburg'}).format(new Date(proposed));
-     const note='Hello '+contact.data.display_name+', the property manager accepted your suggested time for '+job.data.title+': '+label+'. Please confirm directly with the manager if details change.';
+     const label=formatBusinessBookingDate(proposed,dateOnly);
+     const note='Hello '+contact.data.display_name+', the property manager accepted your suggested date or time for '+job.data.title+': '+label+'. Please confirm directly with the manager if details change.';
      return NextResponse.json({ok:true,status:'confirmed',delivery:'manual_required',manualUrl:'https://wa.me/'+recipient+'?text='+encodeURIComponent(note)});
     }
     return NextResponse.json({ok:true,status:'confirmed',message:'Confirmed in the system. Please contact the contractor to communicate acceptance.'});
@@ -80,8 +86,11 @@ export async function POST(request:Request){
   }
   const mode=str(body.mode,20);
   if(!['diary','request','confirmed'].includes(mode))return reply('Choose how you want to schedule the visit.',400);
-  const start=validDate(body.startsAt),end=validDate(body.endsAt);
-  if(!Number.isFinite(start)||!Number.isFinite(end)||start<Date.now()-60000||start>Date.now()+365*86400000||end<=start||end-start>24*3600000)return reply('Choose a valid future time and an end time within 24 hours.',400);
+  const visit=body.visitDate===undefined?null:businessBookingDateWindow(body.visitDate);
+  if(body.visitDate!==undefined&&!visit)return reply('Choose a visit date from today onward (up to one year ahead).',400);
+  const start=visit?.start??validDate(body.startsAt),end=visit?.end??validDate(body.endsAt);
+  if(!visit&&(!Number.isFinite(start)||!Number.isFinite(end)||start<Date.now()-60000||start>Date.now()+365*86400000||end<=start||end-start>24*3600000))return reply('Choose a valid visit date from today onward.',400);
+  const dateOnly=isDateOnlyBooking(start,end);
   const contractorId=str(body.contractorId,50);
   let contractor:{id:string;display_name:string;contact_phone:string}|null=null;
   if(contractorId){
@@ -109,14 +118,14 @@ export async function POST(request:Request){
    organisation_id:org,request_id:req,contractor_id:contractor?.id??null,
    starts_at:new Date(start).toISOString(),ends_at:new Date(end).toISOString(),notes,status,
    delivery_status:mode==='request'?'manual_required':'not_requested',
-   response_token_hash:tokenHash,token_expires_at:token?new Date(Date.now()+30*86400000).toISOString():null,created_by:user.id
+   response_token_hash:tokenHash,token_expires_at:token?new Date(dateOnly?bookingResponseExpiry(start,end):Date.now()+30*86400000).toISOString():null,created_by:user.id
   }).select('id').single();
   if(error||!row){console.error('Booking save failed:',error?.message);return reply('Could not save booking. The bookings database may need to be activated.',503);}
   await audit(db,org,req,user.id,'booking_created',mode==='diary'?'Saved to diary; no notification sent.':mode==='confirmed'?'Manager recorded an already-agreed visit.':'Booking request created; delivery pending.');
   if(mode!=='request'||!token)return NextResponse.json({ok:true,status,delivery:'not_requested'});
   const bookingUrl=publicMarketplaceUrl()+'/business/booking/'+encodeURIComponent(token);
-  const startLabel=new Intl.DateTimeFormat('en-ZA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Johannesburg'}).format(new Date(start));
-  const message='Hello '+contractor!.display_name+', '+job.data.title+' has been requested for '+startLabel+'. Please accept, decline or suggest another time: '+bookingUrl;
+  const startLabel=formatBusinessBookingDate(start,dateOnly);
+  const message='Hello '+contractor!.display_name+', '+job.data.title+' has been requested for '+startLabel+'. Please accept, decline or suggest another date or time: '+bookingUrl;
   const manualUrl='https://wa.me/'+phone+'?text='+encodeURIComponent(message);
   // Automated sends are opt-in only, with a separate approved Meta template.
   if(process.env.BUSINESS_BOOKING_WHATSAPP_ENABLED==='true'&&process.env.META_WHATSAPP_BOOKING_TEMPLATE_NAME){
