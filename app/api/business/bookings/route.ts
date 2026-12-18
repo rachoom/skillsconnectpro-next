@@ -35,8 +35,8 @@ export async function POST(request:Request){
   if(action==='resend_manual'){
    const bookingId=str(body.bookingId,50);
    if(!uuid.test(bookingId))return reply('Choose a booking.',400);
-   const existing=await db.from('business_bookings').select('id,status,delivery_status,contractor_id,starts_at').eq('id',bookingId).eq('organisation_id',org).eq('request_id',req).maybeSingle();
-   if(existing.error||!existing.data||existing.data.status!=='pending'||existing.data.delivery_status!=='manual_required')return reply('This booking is no longer awaiting manual delivery.',409);
+   const existing=await db.from('business_bookings').select('id,status,delivery_status,contractor_id,marketplace_provider_id,starts_at').eq('id',bookingId).eq('organisation_id',org).eq('request_id',req).maybeSingle();
+   if(existing.error||!existing.data||existing.data.marketplace_provider_id||existing.data.status!=='pending'||existing.data.delivery_status!=='manual_required')return reply('This booking is no longer awaiting manual delivery.',409);
    const c=await db.from('business_contractors').select('display_name,contact_phone').eq('id',existing.data.contractor_id).eq('organisation_id',org).maybeSingle();
    const phone=normaliseWhatsAppRecipient(c.data?.contact_phone);
    if(!c.data||!isPlausibleWhatsAppRecipient(phone))return reply('A valid contractor WhatsApp number is required.',400);
@@ -52,9 +52,10 @@ export async function POST(request:Request){
   if(action==='confirm_proposal'||action==='cancel_booking'){
    const bookingId=str(body.bookingId,50);
    if(!uuid.test(bookingId))return reply('Choose a booking.',400);
-   const existing=await db.from('business_bookings').select('id,status,starts_at,ends_at,proposed_starts_at,contractor_id').eq('id',bookingId).eq('organisation_id',org).eq('request_id',req).maybeSingle();
+   const existing=await db.from('business_bookings').select('id,status,starts_at,ends_at,proposed_starts_at,contractor_id,marketplace_provider_id').eq('id',bookingId).eq('organisation_id',org).eq('request_id',req).maybeSingle();
    if(existing.error||!existing.data)return reply('Booking not found.',404);
    if(action==='confirm_proposal'){
+    if(existing.data.marketplace_provider_id)return reply('Use the SCP provider confirmation workflow to request the suggested time.',409);
     if(existing.data.status!=='proposed'||!existing.data.proposed_starts_at)return reply('No proposed time is waiting for confirmation.',409);
     const duration=Date.parse(existing.data.ends_at)-Date.parse(existing.data.starts_at);
     const proposed=Date.parse(existing.data.proposed_starts_at);

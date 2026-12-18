@@ -1,11 +1,13 @@
 'use client';
 import {useState,type FormEvent} from 'react';
+import Link from 'next/link';
+import {businessProviderDirectoryHref} from '@/services/businessProviderBooking.mjs';
 import {useRouter} from 'next/navigation';
 import {BusinessRecordTile} from '../../business-record-tile';
 import type {BusinessContractor} from '../../types';
 import styles from '../../workspace.module.css';
 
-type Booking={id:string;starts_at:string;ends_at:string;notes:string;status:'diary'|'pending'|'confirmed'|'declined'|'proposed'|'cancelled';delivery_status:string;contractor_id:string|null;proposed_starts_at:string|null;proposed_notes:string|null;created_at:string;token_expires_at:string|null};
+type Booking={id:string;starts_at:string;ends_at:string;notes:string;status:'diary'|'pending'|'confirmed'|'declined'|'proposed'|'cancelled';delivery_status:string;contractor_id:string|null;marketplace_provider_id:number|null;marketplace_provider_name:string|null;proposed_starts_at:string|null;proposed_notes:string|null;created_at:string;token_expires_at:string|null};
 const fmt=(value:string)=>new Intl.DateTimeFormat('en-ZA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Johannesburg'}).format(new Date(value));
 const toIso=(value:string)=>{const d=new Date(value);return Number.isNaN(d.getTime())?null:d.toISOString();};
 export function BookingPanel({organisationId,requestId,contractors,bookings,canManage}:{organisationId:string;requestId:string;contractors:BusinessContractor[];bookings:Booking[];canManage:boolean}){
@@ -24,6 +26,10 @@ export function BookingPanel({organisationId,requestId,contractors,bookings,canM
    router.refresh();
   }catch(e){setError(e instanceof Error?e.message:'Something went wrong.');}finally{setBusy(false);}
  }
+ async function confirmProviderProposal(bookingId:string,providerId:number){
+  if(busy)return;setBusy(true);setError('');setMessage('');setManualUrl('');
+  try{const r=await fetch('/api/business/provider-bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({organisationId,requestId,providerId,proposalId:bookingId,confirmSend:true})});const j=await r.json();if(!r.ok)throw Error(j.error||'Unable to request time.');setMessage(j.message);router.refresh();}catch(e){setError(e instanceof Error?e.message:'Unable to request time.');}finally{setBusy(false);}
+ }
  function submit(e:FormEvent<HTMLFormElement>,mode:'diary'|'request'|'confirmed'){
   e.preventDefault();
   const startsAt=toIso(start),endsAt=toIso(end);
@@ -37,13 +43,13 @@ export function BookingPanel({organisationId,requestId,contractors,bookings,canM
   void post({mode,startsAt,endsAt,contractorId:contractor||null,notes,confirmSend:mode==='request',managerConfirmed:mode==='confirmed'});
  }
  return <section className={styles.panel} id="request-bookings" tabIndex={-1} data-business-scroll-target>
- <h2>Contractor scheduling</h2><p className={styles.fine}>Make a plan without sending a message, request confirmation from a contractor, or record a visit you already arranged.</p>
+ <h2>Contractor scheduling</h2>{canManage&&<Link className={styles.button} href={businessProviderDirectoryHref(organisationId,requestId)}>Invite an SCP provider →</Link>}<p className={styles.fine}>Make a plan without sending a message, request confirmation from a contractor, or record a visit you already arranged.</p>
  {bookings.length?<div className={styles.recordGrid}>{bookings.map(b=>{
-  const name=contractors.find(c=>c.id===b.contractor_id)?.display_name||'Internal diary';
+  const name=b.marketplace_provider_name?b.marketplace_provider_name+' (SCP)':contractors.find(c=>c.id===b.contractor_id)?.display_name||'Internal diary';
   const expired=b.status==='pending'&&!!b.token_expires_at&&Date.parse(b.token_expires_at)<Date.now();
-  return <BusinessRecordTile key={b.id} icon="scheduling" label={name} status={b.status==='pending'?(expired?'Link expired':'Awaiting contractor'):b.status==='diary'?'Diary only':b.status==='confirmed'?'Confirmed':b.status==='proposed'?'New time suggested':b.status==='declined'?'Declined':'Cancelled'} description={fmt(b.starts_at)+' – '+fmt(b.ends_at)+' · '+(b.delivery_status==='sent'?'WhatsApp sent':b.delivery_status==='manual_required'?'WhatsApp delivery not confirmed':'No message sent')}>
-  {b.notes&&<p className={styles.fine}>{b.notes}</p>}{b.proposed_starts_at&&<p className={styles.fine}>Contractor suggests: {fmt(b.proposed_starts_at)}{b.proposed_notes?' · '+b.proposed_notes:''}</p>}
-  {canManage&&<span className={styles.actions}>{b.status==='proposed'&&<button disabled={busy} type="button" onClick={()=>{if(window.confirm('Confirm the contractor’s suggested time?'))void post({action:'confirm_proposal',bookingId:b.id});}}>Accept suggested time</button>}{b.status==='pending'&&b.delivery_status==='manual_required'&&<button disabled={busy} type="button" onClick={()=>{if(window.confirm('Create a new private booking link and open WhatsApp to send it? The old link will stop working.'))void post({action:'resend_manual',bookingId:b.id});}}>Send via WhatsApp</button>}{b.status!=='cancelled'&&<button disabled={busy} type="button" onClick={()=>{if(window.confirm('Cancel this booking record? This does NOT notify the contractor; contact them separately if needed.'))void post({action:'cancel_booking',bookingId:b.id});}}>Cancel record</button>}</span>}</BusinessRecordTile>;})}</div>:<div className={styles.empty}>No visits entered yet.</div>}
+  return <BusinessRecordTile key={b.id} icon="scheduling" label={name} status={b.status==='pending'?(expired?'Link expired':b.delivery_status==='failed'?'Delivery unconfirmed':'Awaiting contractor'):b.status==='diary'?'Diary only':b.status==='confirmed'?'Confirmed':b.status==='proposed'?'New time suggested':b.status==='declined'?'Declined':'Cancelled'} description={fmt(b.starts_at)+' – '+fmt(b.ends_at)+' · '+(b.delivery_status==='sent'?'WhatsApp sent':b.delivery_status==='manual_required'||b.delivery_status==='failed'?'WhatsApp delivery not confirmed':'No message sent')}>
+  {b.notes&&<p className={styles.fine}>{b.notes}</p>}{b.proposed_starts_at&&<p className={styles.fine}>Contractor suggests: {fmt(b.proposed_starts_at)}</p>}{b.proposed_notes&&<p className={styles.fine}>Provider reply: {b.proposed_notes}</p>}
+  {canManage&&<span className={styles.actions}>{b.status==='proposed'&&<button disabled={busy} type="button" onClick={()=>{if(b.marketplace_provider_id){if(window.confirm('Send the suggested time back to the SCP provider for confirmation?'))void confirmProviderProposal(b.id,b.marketplace_provider_id);}else if(window.confirm('Confirm the contractor’s suggested time?'))void post({action:'confirm_proposal',bookingId:b.id});}}>{b.marketplace_provider_id?'Request suggested time':'Accept suggested time'}</button>}{!b.marketplace_provider_id&&b.status==='pending'&&b.delivery_status==='manual_required'&&<button disabled={busy} type="button" onClick={()=>{if(window.confirm('Create a new private booking link and open WhatsApp to send it? The old link will stop working.'))void post({action:'resend_manual',bookingId:b.id});}}>Send via WhatsApp</button>}{b.status!=='cancelled'&&<button disabled={busy} type="button" onClick={()=>{if(window.confirm('Cancel this booking record? This does NOT notify the contractor; contact them separately if needed.'))void post({action:'cancel_booking',bookingId:b.id});}}>Cancel record</button>}</span>}</BusinessRecordTile>;})}</div>:<div className={styles.empty}>No visits entered yet.</div>}
  {canManage&&<form className={styles.form} id="request-booking-form" tabIndex={-1} data-business-scroll-target onSubmit={e=>submit(e,'diary')}><h2>Plan a visit</h2>
  <label>Contractor (optional for diary)<select value={contractor} onChange={e=>setContractor(e.target.value)}><option value="">No contractor selected</option>{contractors.map(c=><option key={c.id} value={c.id}>{c.display_name}{c.contact_phone?' · '+c.contact_phone:''}</option>)}</select></label>
  <label>Start date and time<input type="datetime-local" required value={start} onChange={e=>{setStart(e.target.value);if(!end&&e.target.value){const v=new Date(e.target.value);v.setHours(v.getHours()+1);setEnd([v.getFullYear(),String(v.getMonth()+1).padStart(2,'0'),String(v.getDate()).padStart(2,'0')].join('-')+'T'+String(v.getHours()).padStart(2,'0')+':'+String(v.getMinutes()).padStart(2,'0'));}}}/></label>
