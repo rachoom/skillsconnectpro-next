@@ -169,9 +169,22 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
           </div>
           <div className={styles.navActions}>
             <ThemeModeToggle inline />
-            <Link href={homeContext?.providerAccess ? "/artisan-business" : "/join"} className={styles.join}>
-              <span className={styles.joinIcon}><BriefcaseBusiness size={16} aria-hidden="true" /></span>
-              <span>{homeContext?.providerAccess ? 'Provider workspace' : 'Join as provider'}</span>
+            <Link
+              href={homeContext?.providerAccess ? "/artisan-business" : "/join"}
+              className={styles.join}
+              aria-label={homeContext?.providerAccess ? "Open your provider workspace" : "Join Skills Connect Pro as a provider"}
+            >
+              <span className={styles.joinIcon} aria-hidden="true">
+                <Image src="/images/business/icons/contractors.webp" alt="" width={48} height={48} unoptimized />
+              </span>
+              <span className={styles.joinCopy}>
+                <small className={styles.joinEyebrow}>{homeContext?.providerAccess ? 'YOUR BUSINESS' : 'LOCAL SKILLS · REAL OPPORTUNITIES'}</small>
+                <strong className={styles.joinTitle}>
+                  <span className={styles.joinFull}>{homeContext?.providerAccess ? 'Provider workspace' : 'Join as provider'}</span>
+                  <span className={styles.joinCompact}>{homeContext?.providerAccess ? 'My work' : 'Join'}</span>
+                </strong>
+              </span>
+              <ArrowRight className={styles.joinArrow} size={16} aria-hidden="true" />
             </Link>
             <button
               ref={menuButton}

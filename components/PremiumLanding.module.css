@@ -1282,3 +1282,78 @@
   .desktopNav{display:none;}
   .menuButton{display:flex;}
 }
+
+
+/* Premium, icon-led provider CTA: visibly primary without overwhelming the mobile header.
+   The dark framed trade icon uses the same visual assets as our Business Suite tiles. */
+.navActions .join {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid #e2bc57;
+  border-radius: 16px;
+  color: #211a0a;
+  background: linear-gradient(127deg,#fff9e9 0%,#ffedbd 54%,#ffdf7a 100%);
+  box-shadow: inset 0 1px 0 #fffcf2,0 3px 0 #956f1c,0 8px 20px #00000038;
+  text-decoration: none;
+  transition: transform 160ms ease,box-shadow 160ms ease,background 160ms ease,border-color 160ms ease;
+}
+.navActions .joinIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border: 1px solid #b99540;
+  border-radius: 12px;
+  background: linear-gradient(145deg,#352812,#0c0b09);
+  box-shadow: inset 0 1px 0 #ffe9a833,0 2px 7px #00000035;
+}
+.joinIcon img { display:block; width:100%; height:100%; object-fit:contain; }
+.joinCopy { display:flex; min-width:0; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; text-align:left; }
+.joinEyebrow { display:block; font-size:8px; font-weight:850; letter-spacing:.075em; line-height:1.2; color:#795913; }
+.joinTitle { display:block; font-size:12px; font-weight:900; line-height:1.15; white-space:nowrap; letter-spacing:.008em; color:#211a0a; }
+.joinCompact { display:none; }
+.joinArrow { color:#765300; flex:none; }
+@media(hover:hover) {
+  .navActions .join:hover {
+    transform:translateY(-2px);
+    border-color:#f2c94f;
+    background:linear-gradient(127deg,#fffef4,#fff2c9 52%,#ffe594);
+    box-shadow:inset 0 1px 0 #fff,0 4px 0 #956f1c,0 12px 24px #0000003b;
+  }
+}
+.navActions .join:active { transform:translateY(1px); box-shadow:inset 0 1px 0 #fff,0 1px 0 #956f1c,0 4px 11px #0000003b; }
+.navActions .join:focus-visible { outline:3px solid #ffdc43; outline-offset:3px; }
+@media (max-width: 1450px) {
+  .joinEyebrow { display:none; }
+  .joinArrow { display:none; }
+  .navActions .join { min-height:48px; padding:5px 11px 5px 5px; gap:7px; }
+  .navActions .joinIcon { width:37px; height:37px; border-radius:11px; }
+}
+@media (max-width: 640px) {
+  .navActions .join { min-height:45px; padding:5px 9px 5px 5px; gap:6px; border-radius:13px; }
+  .navActions .joinIcon { width:34px; height:34px; border-radius:9px; }
+  .joinTitle { font-size:11px; }
+}
+@media (max-width: 430px) {
+  .navActions .join { min-height:44px; padding:4px 8px 4px 4px; gap:5px; }
+  .navActions .joinIcon { width:32px; height:32px; }
+  .joinFull { display:none; }
+  .joinCompact { display:inline; font-size:11px; }
+}
+@media (max-width: 370px) {
+  .navInner { padding-inline:10px; }
+  .navActions { gap:4px; }
+  .brand img { width:102px; }
+  .navActions .join { gap:4px; padding-right:7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navActions .join { transition:none; }
+  .navActions .join:hover,.navActions .join:active { transform:none; }
+}
