@@ -205,3 +205,7 @@
 :global(html[data-scp-theme='light']) .page .hero h1 {color:#fff5e5;}
 :global(html[data-scp-theme='light']) .page .setupHero h1 {color:#403222;}
 @media print{.page :is(h1,h2,h3){color:#111!important}}
+
+/* Shared property function tiles use cream headings as well as panel headings. */
+:global(html:not([data-scp-theme='light'])) .page [data-module-tile] strong {color:#f0e3ca;}
+:global(html[data-scp-theme='light']) .page [data-module-tile] strong {color:#423122;}

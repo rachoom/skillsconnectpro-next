@@ -98,3 +98,7 @@
 :global(html[data-scp-theme='light']) .page .sectionIntro .eyebrow,
 :global(html[data-scp-theme='light']) .page .ownership .eyebrow {color:#68513c;}
 @media print{.page .sectionIntro h2,.page .ownership h2{color:#222!important}.page .headingAccent{color:#62400b!important}}
+
+/* Feature-tile labels count as subheadings, including the shared SCP tile component. */
+:global(html:not([data-scp-theme='light'])) .page [data-module-tile] strong {color:#f1e6d2;}
+:global(html[data-scp-theme='light']) .page [data-module-tile] strong {color:#423021;}

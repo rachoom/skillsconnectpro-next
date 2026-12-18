@@ -182,3 +182,7 @@
 :global(html[data-scp-theme='light']) .page :is(h1,h2,h3,.row strong,.recordCopy strong,.quickHeading,.metric strong) {color:#3d2e20;}
 :global(html[data-scp-theme='light']) .page .identity h1 {color:#403025!important;}
 @media print{.page :is(h1,h2,h3){color:#171717!important}}
+
+/* Main Business Suite tiles follow the same typography as Property Management. */
+:global(html:not([data-scp-theme='light'])) .page [data-module-tile] strong {color:#f0e3cb;}
+:global(html[data-scp-theme='light']) .page [data-module-tile] strong {color:#433121;}
