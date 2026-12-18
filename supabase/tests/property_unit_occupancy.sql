@@ -34,7 +34,7 @@ begin
  end;
 end $$;
 select public.pm_mutate(current_setting('test.pm_occ_org')::uuid,'end_tenancy',jsonb_build_object('id',(select id from public.pm_tenancies where unit_id=current_setting('test.pm_occ_unit')::uuid limit 1),'endsOn',(current_date-1)::text));
-do $
+do $$
 begin
  if exists(select 1 from public.pm_tenancies where unit_id=current_setting('test.pm_occ_unit')::uuid and starts_on<=current_date and (ends_on is null or ends_on>=current_date)) then raise exception 'Tenancy did not end';end if;
  if (select occupancy_status from public.pm_units where id=current_setting('test.pm_occ_unit')::uuid)<>'vacant' then raise exception 'Unit should return to vacant';end if;
