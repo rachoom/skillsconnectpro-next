@@ -173,3 +173,16 @@
 .recordInsideLink{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:10px;width:100%;min-height:100px;color:inherit;text-decoration:none;cursor:pointer;padding-right:18px}
 .recordInsideLink:hover .recordActionHint,.recordInsideLink:focus-visible .recordActionHint{text-decoration:underline}
 .recordInsideLink:focus-visible{outline:2px solid #d5ac47;outline-offset:3px;border-radius:10px}
+
+/* Business Suite and quotation approval screens share the premium ivory hierarchy.
+   Do not affect action-button colours, badges or financial status indications. */
+:global(html:not([data-scp-theme='light'])) .page :is(h1,h2,h3) {color:#f8f0e2;text-wrap:balance;}
+:global(html:not([data-scp-theme='light'])) .page :is(.panel h2,.form h2,.quickHeading,.row strong,.recordCopy strong,.metric strong) {color:#eee2c9;}
+:global(html:not([data-scp-theme='light'])) .page :is(.eyebrow,.identity .eyebrow) {color:#ddcaab!important;}
+:global(html[data-scp-theme='light']) .page :is(h1,h2,h3,.row strong,.recordCopy strong,.quickHeading,.metric strong) {color:#3d2e20;}
+:global(html[data-scp-theme='light']) .page .identity h1 {color:#403025!important;}
+@media print{.page :is(h1,h2,h3){color:#171717!important}}
+
+/* Main Business Suite tiles follow the same typography as Property Management. */
+:global(html:not([data-scp-theme='light'])) .page [data-module-tile] strong {color:#f0e3cb;}
+:global(html[data-scp-theme='light']) .page [data-module-tile] strong {color:#433121;}

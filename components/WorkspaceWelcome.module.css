@@ -3,3 +3,9 @@
 /* Property portfolio welcome card: understated gold rather than the bright-yellow stripe. */
 .goldAccent{border-top:2px solid #b49a60}
 :global(html[data-scp-theme=light]) .goldAccent{border-top-color:#a78a50}
+
+/* Premium welcome titles: off-white in dark workspaces, selected phrase in champagne gold. */
+:global(html:not([data-scp-theme='light'])) .copy h2{color:#f9f1e4;}
+:global(html:not([data-scp-theme='light'])) .headingAccent{color:#e7c270;}
+:global(html[data-scp-theme='light']) .copy h2{color:#392b1c;}
+:global(html[data-scp-theme='light']) .headingAccent{color:#986923;}
