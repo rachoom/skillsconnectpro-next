@@ -1357,3 +1357,8 @@
   .navActions .join { transition:none; }
   .navActions .join:hover,.navActions .join:active { transform:none; }
 }
+
+/* Thabo's portrait is the assistant identity; its own gold border is part of the artwork. */
+.heroAssistantIcon { width:52px;height:52px;flex:0 0 52px;border:0;border-radius:13px;background:transparent;overflow:hidden; }
+.mobileAssistantIcon,.aiMark { overflow:hidden; padding:0; }
+.heroAssistantHeading h2 { font-size:clamp(1.35rem,3vw,1.7rem); }

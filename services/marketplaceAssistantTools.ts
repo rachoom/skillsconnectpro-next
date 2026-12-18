@@ -2,6 +2,7 @@ import { POST as estimateProject } from '@/app/api/estimate/route';
 import { buildBaselineQuestions, describeIntakeTitle, detectIntakeCategory, isLikelyStreetAddress } from '@/services/marketplace/intakePolicy.js';
 import { previewLocalProviderMatches } from '@/services/marketplace/providerCandidates';
 import { parseProjectEstimate } from '@/services/projectEstimate';
+import {isAssistantIdentityQuestion,assistantIdentityReply} from '@/services/assistantIdentity.mjs';
 import { assistantMatchPrompt, type AssistantAction, type AssistantToolResult, type AssistantTurn } from '@/services/marketplaceAssistant';
 
 type Result = AssistantToolResult & Record<string, unknown>;
@@ -103,6 +104,7 @@ const cleaningType = /\b(?:routine|regular|standard|deep|move[ -](?:in|out)|afte
 const tidyBrief = (text: string) => text.replace(/\bi (?:already )?told you(?: that)?[.!?]*\s*$/i, '').trim();
 
 export function guidedMarketplaceReply(turns: AssistantTurn[]): { text: string; tool?: Result } {
+  if(isAssistantIdentityQuestion(turns.at(-1)?.text))return {text:assistantIdentityReply()};
   const current = turns.at(-1)?.text || '';
   const previous = turns.filter(turn => turn.role === 'You').slice(0, -1)
     .map(turn => turn.text).filter(text => text !== assistantMatchPrompt);

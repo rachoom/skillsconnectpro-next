@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { FunctionCall, LiveServerMessage } from '@google/genai';
 import { assistantActions, assistantMatchPrompt, assistantName, type AssistantEvent, type AssistantToolResult } from '@/services/marketplaceAssistant';
+import {assistantPersonalName} from '@/services/assistantIdentity.mjs';
 import { assistantPhotoPrefix, prepareAssistantPhoto } from '@/services/assistantPhoto';
 import { saveAssistantProjectDraft } from '@/services/assistantProjectDraft';
 import styles from './HomeImprovementAssistant.module.css';
@@ -560,10 +561,10 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
       {(history.length > 0 || partial.You || partial.Assistant || answer || tools) && (
         <div ref={scrollArea} className={styles.liveTranscript} role="region" aria-label="Conversation" tabIndex={0}>
           {history.map(({ role, text, photoAttached }, index) => (
-            <p key={index}><strong>{role}</strong>{photoAttached && <span className={styles.assistantPhotoLabel}>Photo attached</span>}{text}</p>
+            <p key={index}><strong>{role==='Assistant'?assistantPersonalName:role}</strong>{photoAttached && <span className={styles.assistantPhotoLabel}>Photo attached</span>}{text}</p>
           ))}
           {partial.You && <p><strong>You</strong>{partial.You}</p>}
-          {(partial.Assistant || answer) && <p><strong>Assistant</strong>{partial.Assistant || answer}</p>}
+          {(partial.Assistant || answer) && <p><strong>{assistantPersonalName}</strong>{partial.Assistant || answer}</p>}
           {sending && !answer && <p role="status">Thinking…</p>}
           {tools?.error && <p role="status">{tools.error}</p>}
           {tools?.estimate && (
@@ -627,7 +628,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
       </div>}
       {preparingPhoto && <p role="status">Preparing photo…</p>}
       <form className={styles.liveControls} onSubmit={sendText}>
-        <input aria-label="Message the assistant" placeholder="Type or speak to chat" value={draft} maxLength={1400}
+        <input aria-label="Message Thabo" placeholder="Type or speak to Thabo" value={draft} maxLength={1400}
           readOnly={listening !== 'off'} onChange={event => setDraft(event.target.value)} />
         <button type="submit" disabled={(!draft.trim() && !photo) || preparingPhoto || sending || phase === 'starting' || listening !== 'off'}>Send</button>
         {phase === 'idle' && <button type="button" className={styles.assistantInputAction} onClick={() => cameraInput.current?.click()}
