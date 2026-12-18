@@ -78,3 +78,23 @@
 :global(html[data-scp-theme='light']) .footer{color:#5f5345}
 :global(html[data-scp-theme='light']) .footer a{color:#75521a}
 @media(prefers-reduced-motion:reduce){.page *{scroll-behavior:auto!important}}
+
+/* 2026 cream/ivory heading standard: the property app keeps gold for intentional
+   second-colour emphasis rather than making every heading yellow. */
+.page { --property-title-cream:#f9f2e5; --property-subtitle-cream:#ebdfc9; --property-highlight:#e7bf64; }
+.page .hero h1 {color:var(--property-title-cream);}
+.page .hero h1 em {color:var(--property-highlight);}
+.page .eyebrow,.page .appTag {color:var(--property-subtitle-cream);}
+.page .sectionIntro h2,.page .ownership h2 {color:var(--property-title-cream);}
+.page .module h3,.page .steps strong,.page .appBrand strong {color:var(--property-subtitle-cream);}
+.page .headingAccent {color:var(--property-highlight);}
+@media(hover:hover){.page .headingAccent{transition:color 160ms ease}}
+/* The hero stays charcoal in either mode; light panels use warm, readable ink. */
+:global(html[data-scp-theme='light']) .page .sectionIntro h2,
+:global(html[data-scp-theme='light']) .page .ownership h2 {color:#392b1f;}
+:global(html[data-scp-theme='light']) .page .headingAccent {color:#93611e;}
+:global(html[data-scp-theme='light']) .page .module h3,
+:global(html[data-scp-theme='light']) .page .steps strong {color:#453424;}
+:global(html[data-scp-theme='light']) .page .sectionIntro .eyebrow,
+:global(html[data-scp-theme='light']) .page .ownership .eyebrow {color:#68513c;}
+@media print{.page .sectionIntro h2,.page .ownership h2{color:#222!important}.page .headingAccent{color:#62400b!important}}

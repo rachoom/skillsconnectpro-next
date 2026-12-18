@@ -193,3 +193,15 @@
 @media(min-width:901px){.metricTiles{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 @media(max-width:620px){.page [data-property-scroll-target],.page [id^='tenant-']{scroll-margin-top:126px}.recordTile{padding:13px;grid-template-columns:45px minmax(0,1fr);gap:9px}.recordIcon{width:45px;height:40px}.headerFunctions{margin-left:0;min-height:36px;padding:6px 8px;font-size:.73rem}.recordCopy strong{font-size:.91rem}}
 @media print{.actionTiles,.headerFunctions,.recordActions,.recordArrow{display:none!important}.recordTile{display:block;background:#fff!important;border:1px solid #ddd;break-inside:avoid}.recordTile strong,.recordTile small{color:#111!important}.recordIcon{display:none}}
+
+/* Property Management typography: soft cream on black, gold as an accent only. */
+:global(html:not([data-scp-theme='light'])) .page {--property-heading-cream:#f8f0df;--property-subheading-cream:#e9dfca;}
+:global(html:not([data-scp-theme='light'])) .page :is(h1,h2,h3) {color:var(--property-heading-cream);text-wrap:balance;}
+:global(html:not([data-scp-theme='light'])) .page .hero h1 {color:#f9f2e6;}
+:global(html:not([data-scp-theme='light'])) .page .hero .kicker {color:#eadab9;}
+:global(html:not([data-scp-theme='light'])) .page :is(.panel h2,.form h2,.setupCopy h1,.recordCopy strong,.row strong,.metric strong) {color:var(--property-subheading-cream);}
+:global(html:not([data-scp-theme='light'])) .page .kicker {color:#e1d1ae;}
+:global(html[data-scp-theme='light']) .page :is(h1,h2,h3,.row strong,.recordCopy strong,.metric strong) {color:#372b20;}
+:global(html[data-scp-theme='light']) .page .hero h1 {color:#fff5e5;}
+:global(html[data-scp-theme='light']) .page .setupHero h1 {color:#403222;}
+@media print{.page :is(h1,h2,h3){color:#111!important}}

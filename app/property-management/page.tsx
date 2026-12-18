@@ -58,7 +58,7 @@ export default function PropertyManagementHome(){
       <section className={s.modules} id="features" aria-labelledby="modules-title">
         <div className={s.sectionIntro}>
           <span className={s.eyebrow}>EVERYTHING IN ITS PLACE</span>
-          <h2 id="modules-title">One focused app for your property portfolio.</h2>
+          <h2 id="modules-title">One focused app for <span className={s.headingAccent}>your property portfolio.</span></h2>
           <p>Open a purpose-built workspace where each part of your property operation has its own clear place.</p>
         </div>
         <ModuleTiles label="Property Management functions" className={s.moduleGrid} items={propertyModules}/>
@@ -70,7 +70,7 @@ export default function PropertyManagementHome(){
         </div>
         <div className={s.ownershipCopy}>
           <span className={s.eyebrow}><Network size={16} aria-hidden="true"/> AN APP WITHIN SKILLS CONNECT PRO</span>
-          <h2 id="ownership-heading">Your company's space. Our connected platform.</h2>
+          <h2 id="ownership-heading">Your company's space. <span className={s.headingAccent}>Our connected platform.</span></h2>
           <p>You don't need a separate website or another hosted application. Your organisation gets its own Property Management workspace inside Skills Connect Pro, while the rest of SCP stays a separate experience.</p>
           <div className={s.steps}>
             <div><CheckCircle2 size={18} aria-hidden="true"/><span><strong>Name your workspace</strong>Set up your own organisation and property portfolio.</span></div>
