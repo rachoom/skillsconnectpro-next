@@ -2,6 +2,10 @@
  * Every activity card links to the authorised, existing business function
  * represented by its event. Historic events never mutate records.
  */
+/**
+ * @param {{event_type?:string|null, detail?:string|null}} event
+ * @param {{organisationId:string, requestId:string, contractors?:Array<{id:string,display_name:string}>, canManage?:boolean}} options
+ */
 export function businessActivityDestination(event,{organisationId,requestId,contractors=[],canManage=false}){
  const base='/business/workspace/requests/'+encodeURIComponent(requestId)+'?org='+encodeURIComponent(organisationId);
  const type=String(event?.event_type||'').trim().toLowerCase();
