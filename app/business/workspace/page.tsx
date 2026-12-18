@@ -26,7 +26,7 @@ export default async function BusinessWorkspacePage({ searchParams }: Props) {
     supabase.from('business_contractor_documents').select('id,contractor_id,document_type,status,expires_on').eq('organisation_id', selected.organisation_id).order('created_at', { ascending: false }),
     supabase.from('business_requests').select('id,organisation_id,site_id,title,description,category,priority,coordination,status,estimated_cost,approved_cost,invoice_cost,recorded_payment,due_at,created_at,updated_at').eq('organisation_id', selected.organisation_id).order('created_at', { ascending: false }),
     supabase.from('business_quotes').select('id,request_id,contractor_name,amount,currency,status,created_at,decided_at').eq('organisation_id', selected.organisation_id).order('created_at', { ascending: false }),
-    supabase.from('business_bookings').select('id,organisation_id,request_id,contractor_id,starts_at,ends_at,status,delivery_status,created_at').eq('organisation_id', selected.organisation_id).order('starts_at',{ascending:true}),
+    supabase.from('business_bookings').select('id,organisation_id,request_id,contractor_id,marketplace_provider_id,marketplace_provider_name,starts_at,ends_at,status,delivery_status,created_at').eq('organisation_id', selected.organisation_id).order('starts_at',{ascending:true}),
   ]);
   const problem = [orgResult, siteResult, contractorResult, documentResult, requestResult, quoteResult, bookingResult].find(r => r.error)?.error;
   if (problem) return <main style={{ padding: 32, minHeight: '100vh' }}><h1>Unable to load this workspace</h1><p>Please try again shortly. Your records have not changed.</p></main>;

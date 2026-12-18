@@ -5,6 +5,8 @@ export function appNavigationFallback(pathname,search=''){
  const workspace=(path,parts=[])=>path+([orgQuery,...parts].filter(Boolean).length?'?'+[orgQuery,...parts].filter(Boolean).join('&'):'');
  const detail=pathname.match(/^\/business\/workspace\/(contractors|requests|sites)\/[^/]+\/?$/);
  if(detail)return workspace('/business/workspace',['tab='+detail[1],'focus=records']);
+ if(pathname.startsWith('/business/workspace/providers/'))return workspace('/business/workspace/providers',q.get('request')?['request='+encodeURIComponent(q.get('request'))]:[]);
+ if(pathname==='/business/workspace/providers')return workspace('/business/workspace',['tab=contractors','focus=records']);
  if(pathname==='/business/workspace')return q.get('tab')&&q.get('tab')!=='overview'?workspace('/business/workspace',['tab=overview']):'/business';
  if(pathname==='/business/property')return q.get('tab')&&q.get('tab')!=='overview'?workspace('/business/property',['tab=overview']):'/property-management';
  if(/^\/business\/property\/(receipt|statement)\//.test(pathname))return workspace('/business/property',['tab=rent']);

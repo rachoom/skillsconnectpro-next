@@ -23,6 +23,7 @@ import {
 import { ProviderBanner } from './ProviderBanner';
 import { ThemeModeToggle } from './ThemeModeToggle';
 import styles from './ControlledProviderDirectory.module.css';
+import {businessProviderBookingHref} from '@/services/businessProviderBooking.mjs';
 
 type Provider = {
   id: number;
@@ -76,7 +77,9 @@ const providerHref = (provider: Provider) => {
 
 const providerShareHref = (provider: Provider) => `/provider/${provider.id}`;
 
-export const ControlledProviderDirectory = () => {
+export const ControlledProviderDirectory = ({businessContext}:{businessContext?:{org:string;requestId?:string}}={}) => {
+  const targetHref=(provider:Provider)=>businessContext?businessProviderBookingHref(businessContext.org,provider.id,businessContext.requestId):providerHref(provider);
+  const homeHref=businessContext?'/business/workspace?org='+encodeURIComponent(businessContext.org)+'&tab=contractors&focus=records':'/';
   const [providers, setProviders] = useState<Provider[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -200,17 +203,17 @@ export const ControlledProviderDirectory = () => {
     <main className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link href="/" className={styles.backLink}><ArrowLeft size={18} /> Home</Link>
+          <Link href={homeHref} className={styles.backLink}><ArrowLeft size={18} /> {businessContext?'Contractors':'Home'}</Link>
           <div className={styles.headerActions}>
-            <Link href="/get-help" className={styles.headerCta}>Describe your job <ArrowRight size={15} aria-hidden="true" /></Link>
+            {!businessContext&&<Link href="/get-help" className={styles.headerCta}>Describe your job <ArrowRight size={15} aria-hidden="true" /></Link>}
             <ThemeModeToggle inline />
           </div>
         </div>
       </header>
 
       <section className={styles.intro}>
-        <h1>Find a local provider</h1>
-        <p>Search by business name, service or area. View profiles and invite providers to your job.</p>
+        <h1>{businessContext?'Connect with an SCP provider':'Find a local provider'}</h1>
+        <p>{businessContext?'Choose a named provider and request their availability for a business maintenance visit.':'Search by business name, service or area. View profiles and invite providers to your job.'}</p>
       </section>
 
       <section className={styles.searchPanel} aria-label="Provider filters">
@@ -238,10 +241,10 @@ export const ControlledProviderDirectory = () => {
       ) : status === 'error' ? (
         <section className={styles.empty}>
           <h2 role="alert">We couldn’t load the provider directory.</h2>
-          <p>Try again, or describe your job so we can help you find a provider.</p>
+          <p>{businessContext?'Try again to load the SCP provider directory.':'Try again, or describe your job so we can help you find a provider.'}</p>
           <div className={styles.recoveryActions}>
             <button type="button" onClick={retry}>Try again</button>
-            <Link href="/get-help">Describe your job</Link>
+            {!businessContext&&<Link href="/get-help">Describe your job</Link>}
           </div>
         </section>
       ) : (
@@ -261,7 +264,7 @@ export const ControlledProviderDirectory = () => {
                 {filtered && (
                   <button type="button" onClick={() => { setSearch(''); setCategory('All services'); setPage(1); }}>Clear filters</button>
                 )}
-                <Link href="/get-help">Describe your job</Link>
+                {!businessContext&&<Link href="/get-help">Describe your job</Link>}
               </div>
             </div>
           ) : (
@@ -296,7 +299,7 @@ export const ControlledProviderDirectory = () => {
 
                       <div className={styles.cardActions}>
                         <button type="button" onClick={() => setSelected(provider)}>View profile</button>
-                        <Link href={providerHref(provider)}>Invite to my job <ArrowRight size={16} /></Link>
+                        <Link href={targetHref(provider)}>{businessContext?'Request availability':'Invite to my job'} <ArrowRight size={16} /></Link>
                       </div>
                     </div>
                   </article>
@@ -364,7 +367,7 @@ export const ControlledProviderDirectory = () => {
               )}
               <div className={styles.privacyNotice}><ShieldCheck size={19} /><p>Contact details are shared after the provider responds and you confirm the connection.</p></div>
               <div className={styles.profileActions}>
-                <Link href={providerHref(selected)} className={styles.modalCta}>Invite this provider to my job <ArrowRight size={18} /></Link>
+                <Link href={targetHref(selected)} className={styles.modalCta}>{businessContext?'Request this provider’s availability':'Invite this provider to my job'} <ArrowRight size={18} /></Link>
                 <button type="button" className={styles.shareCta} onClick={() => void shareProvider(selected)}>
                   <Share2 size={18} /> Share this profile
                 </button>

@@ -7,4 +7,4 @@ export type BusinessRequest = { id: string; organisation_id: string; site_id: st
 export type BusinessQuote = { id: string; request_id: string; contractor_name: string; amount: number; currency: string; status: string; created_at: string; decided_at: string | null };
 export type BusinessEvent = { id: number; request_id: string; event_type: string; detail: string; created_at: string };
 
-export type BusinessBooking = {id:string;organisation_id:string;request_id:string;contractor_id:string|null;starts_at:string;ends_at:string;status:'diary'|'pending'|'confirmed'|'declined'|'proposed'|'cancelled';delivery_status:string;created_at:string};
+export type BusinessBooking = {id:string;organisation_id:string;request_id:string;contractor_id:string|null;marketplace_provider_id:number|null;marketplace_provider_name:string|null;starts_at:string;ends_at:string;status:'diary'|'pending'|'confirmed'|'declined'|'proposed'|'cancelled';delivery_status:string;created_at:string};
