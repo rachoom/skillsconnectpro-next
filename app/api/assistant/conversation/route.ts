@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { assistantPhotoBase64Limit } from '@/services/assistantPhoto';
 import { assistantWorkspaceReply } from '@/services/assistantAccountWorkspace';
 import { assistantChatUsage, releaseAiUsage, reserveAiUsage, settleAiUsage, withAiUsageCookie } from '@/services/aiUsageGuard';
+import {assistantIdentityInstruction,isAssistantIdentityQuestion,assistantIdentityReply} from '@/services/assistantIdentity.mjs';
 import { assistantConversationEnabled, assistantInstructions, marketplaceAssistantFunctions, type AssistantEvent, type AssistantTurn } from '@/services/marketplaceAssistant';
 import { guidedMarketplaceReply, runMarketplaceAssistantTool } from '@/services/marketplaceAssistantTools';
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
         ? 'You’ve sent several messages recently. Try again later or use the guided options below.'
         : photo ? 'Photo analysis is paused while the project service reconnects.' : textFallback });
     }
+    if (!photo && isAssistantIdentityQuestion(turns.at(-1)!.text)) return guided(turns,{answer:{text:assistantIdentityReply()}});
     if (!photo) {
       const workspace = await assistantWorkspaceReply(turns.at(-1)!.text);
       if (workspace) return guided(turns, { answer: workspace });
@@ -129,6 +131,7 @@ export async function POST(request: Request) {
               model, contents,
               config: {
                 systemInstruction: [
+                  assistantIdentityInstruction,
                   'You are the Skills Connect Pro project photo assistant.',
                   'Use the attached photo and the customer’s latest question. Briefly describe relevant visible features and relate them to the requested work.',
                   'Ask one useful follow-up. Be clear if the photo is unclear or does not show the area requested.',

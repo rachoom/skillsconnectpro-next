@@ -23,7 +23,8 @@ import {
 } from 'lucide-react';
 import styles from './HomeImprovementAssistant.module.css';
 import { LiveMarketplaceAssistant } from './LiveMarketplaceAssistant';
-import { assistantName } from '@/services/marketplaceAssistant';
+import {assistantPersonalName} from '@/services/assistantIdentity.mjs';
+import {ThaboAvatar} from './ThaboAvatar';
 
 type AssistantIntent = 'plan' | 'photo' | 'estimate' | 'find';
 
@@ -228,10 +229,10 @@ export const HomeImprovementAssistant = ({
 
         <div className={styles.assistantCard} aria-labelledby="assistant-heading">
           <div className={styles.assistantHeading}>
-            <span className={styles.assistantMark}><Sparkles size={24} /></span>
+            <span className={styles.assistantMark}><ThaboAvatar size={60}/></span>
             <div>
-              <p>{showConversation ? 'Conversational AI' : 'Skills Connect Pro'}</p>
-              <h2 id="assistant-heading">{assistantName}</h2>
+              <p>{showConversation ? 'Conversational AI · Intelligent AI Assistant' : 'Skills Connect Pro · Intelligent AI Assistant'}</p>
+              <h2 id="assistant-heading">{assistantPersonalName}</h2>
               {!showConversation && <span>Choose a starting point, or tell us what you need.</span>}
             </div>
           </div>

@@ -22,7 +22,7 @@ function VisualMenuIcon({asset,item}:{asset:string;item:ModuleTileItem}){
  const [failed,setFailed]=useState(false);
  const Icon=iconFor(item);
  return failed?<span className={styles.icon}><Icon size={21} strokeWidth={1.5} aria-hidden="true"/></span>:
-  <span className={styles.visualIcon}><Image src={`/images/business/icons/${asset}.webp`} alt="" aria-hidden="true" width={240} height={192} unoptimized onError={()=>setFailed(true)}/></span>;
+  <span className={styles.visualIcon}><Image src={`/images/business/icons/${asset}.webp`} alt="" aria-hidden="true" width={240} height={asset==='thabo'?240:192} unoptimized onError={()=>setFailed(true)}/></span>;
 }
 
 
@@ -32,7 +32,7 @@ type Props={label:string;items:readonly ModuleTileItem[];activeId?:string;compac
 export function ModuleTiles({label,items,activeId,compact=false,visualIcons=true,className='',onChoose}:Props){
  return <nav aria-label={label} className={[styles.grid,compact?styles.compact:'',className].filter(Boolean).join(' ')}>
   {items.filter(item=>item.href||item.onSelect).map(item=>{
-   const Icon=iconFor(item),asset=item.visualIcon??visualIconById[item.id];
+   const Icon=iconFor(item),requestedAsset=item.visualIcon??visualIconById[item.id],asset=requestedAsset==='assistant'?'thabo':requestedAsset;
    const active=activeId===item.id;
    const choose=()=>{if(onChoose)onChoose(item);else item.onSelect?.();};
    const content=<>

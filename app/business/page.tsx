@@ -54,7 +54,7 @@ export default function BusinessLanding() {
         {id:'contractors',visualIcon:'contractors',label:'Contractor network',description:'Manage trusted contractors and find additional skills.',href:'/business/workspace?tab=contractors'},
         {id:'quotes',visualIcon:'quotations',label:'Quotations & approvals',description:'Record quotes and review spend before approval.',href:'/business/workspace?tab=quotes'},
         {id:'reports',visualIcon:'reports',label:'Reports',description:'Review recorded activity and expenditure.',href:'/business/workspace?tab=reports'},
-        {id:'assistant',visualIcon:'assistant',label:'Operations Assistant',description:'Ask about your authorised business records.',href:'/business/workspace?tab=assistant'},
+        {id:'assistant',visualIcon:'assistant',label:'Thabo · Operations Assistant',description:'Ask about your authorised business records.',href:'/business/workspace?tab=assistant'},
         {id:'support',visualIcon:'team',label:'Talk to our team',description:'Discuss assisted or managed coordination.',href:'#enquire'},
       ]}/>
     </section>

@@ -1,6 +1,7 @@
 import type { FunctionDeclaration, Schema } from '@google/genai';
 
-export const assistantName = 'Intelligent AI Assistant';
+import {assistantDisplayName,assistantIdentityInstruction} from './assistantIdentity.mjs';
+export const assistantName = assistantDisplayName;
 export const assistantMatchPrompt = 'Find matching providers for this job.';
 
 export function assistantConversationEnabled() {
@@ -15,6 +16,7 @@ export function assistantConversationEnabled() {
 }
 
 export const assistantInstructions = [
+  assistantIdentityInstruction,
   'You are the Skills Connect Pro assistant for customers and service providers in the East Rand.',
   'Reply to the latest message in natural, concise language. Treat earlier turns as the conversation so far. Reuse details the user already gave and incorporate corrections before asking at most one question about a genuinely missing detail. If they say the whole house needs cleaning, acknowledge that and ask about the type of clean or timing.',
   'For anyone asking how to join as a provider, call get_provider_join_steps and explain the steps in your own words.',

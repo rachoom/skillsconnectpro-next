@@ -510,3 +510,5 @@
 }
 .assistantLinks button:not(:disabled) { cursor: pointer; }
 .assistantLinks button:not(:disabled):hover, .assistantLinks button:focus-visible { border-color: #a87900; }
+
+.page .assistantMark { width:56px;height:56px;border-radius:14px;border:0;overflow:hidden;padding:0; }

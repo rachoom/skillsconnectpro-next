@@ -30,6 +30,8 @@ import styles from './PremiumLanding.module.css';
 import { AppIntro } from './AppIntro';
 import {ModuleTiles} from './ModuleTiles';
 import { ThemeModeToggle } from './ThemeModeToggle';
+import {ThaboAvatar} from './ThaboAvatar';
+import {assistantPersonalName} from '@/services/assistantIdentity.mjs';
 import { assistantName } from '@/services/marketplaceAssistant';
 
 const services = [
@@ -252,19 +254,19 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
             <h1 id="home-heading">The right skills.<br /><span>For the job at hand.</span></h1>
             <p>Connect with local service providers through one simple request.</p>
             {!heroAssistant && <Link href="/assistant" className={styles.mobileAssistantCta}>
-              <span className={styles.mobileAssistantIcon}><Sparkles size={20} aria-hidden="true" /></span>
+              <span className={styles.mobileAssistantIcon}><ThaboAvatar size={48}/></span>
               <span><strong>{assistantName}</strong><small>Plan · clarify · estimate</small></span>
             </Link>}
             {heroAssistant ? (
               <div id="start-request" className={`${styles.requestHub} ${styles.heroAssistantHub}`}>
                 <div className={styles.heroAssistantHeading}>
-                  <span className={styles.heroAssistantIcon}><Sparkles size={20} aria-hidden="true" /></span>
+                  <span className={styles.heroAssistantIcon}><ThaboAvatar size={60} priority/></span>
                   <div>
-                    <span>Conversational AI</span>
-                    <h2>{assistantName}</h2>
+                    <span>Conversational AI · Intelligent AI Assistant</span>
+                    <h2>{assistantPersonalName}</h2>
                   </div>
                 </div>
-                <p className={styles.heroChatIntro}>Tell me what you need help with. Type, speak or attach a photo.</p>
+                <p className={styles.heroChatIntro}>Hi, I’m Thabo. Tell me what you need help with. Type, speak or attach a photo.</p>
                 {heroAssistant}
                 <Link href="/get-help" className={styles.guidedRequestLink}>Use the guided form <ArrowRight size={14} aria-hidden="true" /></Link>
               </div>
@@ -329,7 +331,7 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
 
       {!heroAssistant && <section className={styles.assistantBand} aria-labelledby="assistant-heading">
         <div className={styles.assistantBandInner}>
-          <span className={styles.aiMark}><Sparkles size={24} aria-hidden="true" /></span>
+          <span className={styles.aiMark}><ThaboAvatar size={56}/></span>
           <div><span className={styles.kicker}>A LITTLE CLARITY BEFORE YOU START</span><h2 id="assistant-heading">Big idea? Start with a smarter plan.</h2><p>Explore your home project with the {assistantName}.</p></div>
           <Link href="/assistant" className={styles.outlineButton}>Try the assistant <ArrowRight size={18} aria-hidden="true" /></Link>
         </div>

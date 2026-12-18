@@ -209,3 +209,5 @@
 /* Shared property function tiles use cream headings as well as panel headings. */
 :global(html:not([data-scp-theme='light'])) .page [data-module-tile] strong {color:#f0e3ca;}
 :global(html[data-scp-theme='light']) .page [data-module-tile] strong {color:#423122;}
+
+.thaboIdentity{display:flex;align-items:center;gap:13px;margin-bottom:14px;}.thaboIdentity>span{display:block;width:56px;height:56px;flex:0 0 56px;border-radius:14px;overflow:hidden;}.thaboIdentity h2{margin:0;}
