@@ -39,3 +39,15 @@ test('all activity cards have explicit click destinations and existing page anch
  assert.match(actions,/id="request-progress"/);
  assert.match(tile,/actionLabel&&/);
 });
+
+test('quotation cards open the quotation workspace while keeping approval controls interactive',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const page=read('app/business/workspace/requests/[id]/page.tsx');
+ const tile=read('app/business/workspace/business-record-tile.tsx');
+ assert.match(page,/actionLabel="Open Quotations workspace"/);
+ assert.match(page,/tab=quotes&focus=records/);
+ assert.match(page,/quote\.status==='submitted'/);
+ assert.match(tile,/if\(href&&children\)/);
+ assert.match(tile,/recordInsideLink/);
+ assert.match(tile,/<div className=\{styles\.recordActions\}>\{children\}<\/div>/);
+});
