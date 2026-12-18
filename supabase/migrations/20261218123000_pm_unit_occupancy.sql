@@ -95,6 +95,10 @@ begin
    select * into v_t from public.pm_tenancies where id=(p->>'id')::uuid and organisation_id=p_org for update;
    if v_t.id is null or v_t.ends_on is not null then raise exception 'End date already recorded or tenancy unavailable'; end if;
    update public.pm_tenancies set ends_on=(p->>'endsOn')::date where id=v_t.id returning id into v_id;
+   if (p->>'endsOn')::date<current_date
+      and not exists(select 1 from public.pm_tenancies t where t.organisation_id=p_org and t.unit_id=v_t.unit_id and t.starts_on<=current_date and (t.ends_on is null or t.ends_on>=current_date)) then
+    update public.pm_units set occupancy_status='vacant' where id=v_t.unit_id and organisation_id=p_org;
+   end if;
   elsif p_action='portal_link' then
    if r<>'owner' or not public.pm_enabled(p_org,'tenant_portal') then raise exception 'Owner and tenant portal activation required'; end if;
    if (p->>'confirm')::boolean is distinct from true then raise exception 'Confirm tenant access'; end if;
