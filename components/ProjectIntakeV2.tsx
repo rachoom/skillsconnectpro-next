@@ -14,13 +14,9 @@ import {
   CircleDollarSign,
   Clock3,
   Loader2,
-  MapPin,
   Mic,
   RotateCcw,
   ShieldCheck,
-  SquarePen,
-  UserRound,
-  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -593,13 +589,14 @@ export const ProjectIntakeV2: React.FC = () => {
   };
 
   const progress = step === 'describe' ? 0 : step === 'clarify' ? 1 : 2;
+  const stepIcons = ['maintenance', 'inspections', 'documents'] as const;
 
   return (
     <main data-intake-main className="min-h-screen bg-[#0b0a09] text-[#f5c518]">
       <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
         <header className="mb-6 flex items-center justify-between rounded-2xl border border-black/10 bg-[#f4f0e4] px-4 py-3 shadow-xl sm:px-6">
           <Link href="/" prefetch={false} className="flex items-center gap-2 text-sm font-black">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f5c518]"><Wrench size={19} /></span>
+            <span data-intake-brand-icon aria-hidden="true"><NextImage src="/images/business/icons/workspace.webp" alt="" width={64} height={64} unoptimized /></span>
             Skills Connect Pro
           </Link>
           <span className="hidden rounded-full bg-[#dfe8d6] px-4 py-2 text-[10px] font-black uppercase tracking-widest text-[#435446] sm:block">Guided request</span>
@@ -609,8 +606,9 @@ export const ProjectIntakeV2: React.FC = () => {
           <div data-intake-progress className="mb-6 grid grid-cols-3 gap-2" aria-label={`Step ${progress + 1} of 3`}>
             {['Describe', 'Clarify', 'Submit'].map((label, index) => (
               <div key={label} data-active={index === progress} data-complete={index < progress} aria-current={index === progress ? 'step' : undefined} className={`rounded-xl px-3 py-3 text-center ${index <= progress ? 'bg-[#f5c518]' : 'bg-white/10 text-white/45'}`}>
-                <div className="flex items-center justify-center gap-2 text-[9px] font-black uppercase tracking-widest"><span className="flex h-5 w-5 items-center justify-center rounded-full border border-current">{index < progress ? <Check size={12} /> : index + 1}</span><span>Step {index + 1}</span></div>
-                <div className="mt-1 text-xs font-black">{label}</div>
+                <span data-intake-step-art aria-hidden="true"><NextImage src={`/images/business/icons/${stepIcons[index]}.webp`} alt="" width={64} height={64} unoptimized /></span>
+                <div className="flex items-center justify-center gap-2 text-[9px] font-black uppercase tracking-widest"><span data-intake-step-number>{index < progress ? <Check size={12} /> : index + 1}</span><span>Step {index + 1}</span></div>
+                <div data-intake-step-label className="mt-1 text-xs font-black">{label}</div>
               </div>
             ))}
           </div>
@@ -625,10 +623,10 @@ export const ProjectIntakeV2: React.FC = () => {
         {step === 'describe' && (
           <section data-intake-stage="describe" data-intake-quickstart className="overflow-hidden rounded-[2rem] bg-[#f4f0e4] shadow-2xl">
             <div data-intake-quickstart-heading className="p-6 sm:p-8">
-              <span data-intake-quickstart-icon aria-hidden="true"><SquarePen size={21} /></span>
+              <span data-intake-quickstart-icon aria-hidden="true"><NextImage src="/images/business/icons/maintenance.webp" alt="" width={96} height={96} unoptimized /></span>
               <div data-intake-quickstart-copy>
                 <p className="text-xs font-black uppercase tracking-[0.18em]">Start your request</p>
-                <h1 className="mt-2 text-4xl font-black tracking-tight">What do you need done?</h1>
+                <h1 className="mt-2 text-4xl font-black tracking-tight">What do you <span data-intake-heading-accent>need done?</span></h1>
                 <p className="mt-2 font-semibold leading-6 text-black/65">Describe the job in your own words. We’ll guide you from there.</p>
               </div>
               <div data-intake-illustration aria-hidden="true" />
@@ -703,7 +701,7 @@ export const ProjectIntakeV2: React.FC = () => {
             <button type="button" onClick={() => setStep('describe')} className="mb-5 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#59655a]"><ArrowLeft size={16} /> Back</button>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h1 className="text-3xl font-black">Tell us a little more.</h1>
+                <h1 className="text-3xl font-black">Tell us <span data-intake-heading-accent>a little more.</span></h1>
                 <p className="mt-2 text-sm leading-6 text-[#667064]">These questions are based on the job you described—not a generic fault checklist.</p>
               </div>
               <span data-intake-question-counter className="self-start rounded-full bg-[#dfe8d6] px-4 py-2 text-[10px] font-black uppercase tracking-widest text-[#435446]">
@@ -836,7 +834,7 @@ export const ProjectIntakeV2: React.FC = () => {
             )}
 
             {confirmStage === 'location' && (
-              <FormCard icon={<MapPin size={21} />} title="Where is the work?" description="Only your suburb, town or service area is shown before you choose a provider.">
+              <FormCard visualIcon="properties" title="Where is the work?" description="Only your suburb, town or service area is shown before you choose a provider.">
                 <div id="intake-location" tabIndex={-1} className="outline-none">
                   <label className="block"><FieldLabel>Suburb or town</FieldLabel><select value={location} onChange={(event) => { setLocation(event.target.value); if (event.target.value) setCustomLocation(''); setFieldErrors((current) => ({ ...current, location: '' })); }} className={`${fieldClass} ${fieldErrors.location ? errorFieldClass : ''}`}><option value="">Select your area</option>{AREAS.map((area) => <option key={area}>{area}</option>)}</select></label>
                   <label className="mt-4 block"><FieldLabel>Different suburb, town or service area</FieldLabel><input name="service-area-only" autoComplete="off" value={customLocation} onChange={(event) => { setCustomLocation(event.target.value); if (event.target.value) setLocation(''); setFieldErrors((current) => ({ ...current, location: '' })); }} placeholder="For example: Northdene or Kempton Park" className={`${fieldClass} ${fieldErrors.location ? errorFieldClass : ''}`} /></label>
@@ -848,7 +846,7 @@ export const ProjectIntakeV2: React.FC = () => {
             )}
 
             {confirmStage === 'contact' && (
-              <FormCard icon={<UserRound size={21} />} title="How can we reach you?" description="Your contact details stay private until you choose to connect with a provider.">
+              <FormCard visualIcon="team" title="How can we reach you?" description="Your contact details stay private until you choose to connect with a provider.">
                 <label id="intake-name" tabIndex={-1} className="block outline-none"><FieldLabel>Name</FieldLabel><input autoComplete="name" value={customerName} onChange={(event) => { setCustomerName(event.target.value); setFieldErrors((current) => ({ ...current, name: '' })); }} placeholder="Your name" className={`${fieldClass} ${fieldErrors.name ? errorFieldClass : ''}`} /><FieldError message={fieldErrors.name} /></label>
                 <label id="intake-phone" tabIndex={-1} className="mt-4 block outline-none"><FieldLabel>Phone or WhatsApp</FieldLabel><input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => { setPhone(event.target.value); setFieldErrors((current) => ({ ...current, phone: '' })); }} placeholder="082 123 4567" className={`${fieldClass} ${fieldErrors.phone ? errorFieldClass : ''}`} /><FieldError message={fieldErrors.phone} /></label>
                 <label id="intake-email" tabIndex={-1} className="mt-4 block outline-none"><FieldLabel>Email — optional</FieldLabel><input type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setFieldErrors((current) => ({ ...current, email: '' })); }} placeholder="name@example.com" className={`${fieldClass} ${fieldErrors.email ? errorFieldClass : ''}`} /><FieldError message={fieldErrors.email} /></label>
@@ -857,7 +855,7 @@ export const ProjectIntakeV2: React.FC = () => {
             )}
 
             {confirmStage === 'review' && (
-              <FormCard icon={<ShieldCheck size={21} />} title="Ready to send?" description="Review your request. Your project brief is shared with suitable providers; your contact details remain private until you choose one.">
+              <FormCard visualIcon="documents" title="Ready to send?" description="Review your request. Your project brief is shared with suitable providers; your contact details remain private until you choose one.">
                 <div data-intake-review className="rounded-2xl border border-[#c8c7bb] bg-white p-4 text-sm leading-6"><p className="font-black">{assessment.title}</p><p className="mt-1 whitespace-pre-wrap">{description.trim()}</p><p className="mt-1">{resolvedLocation}{preferredDate ? ` · ${preferredDate}` : ''}</p><p className="mt-1">{customerName} · {phone}</p>{email && <p className="mt-1">{email}</p>}</div>
                 <div id="intake-consent" tabIndex={-1} className="mt-5 outline-none"><label data-intake-consent className={`flex cursor-pointer items-start gap-3 rounded-2xl border-2 bg-[#e8eee2] p-4 ${fieldErrors.consent ? 'border-red-500' : 'border-[#c8c7bb]'}`}><input type="checkbox" checked={consent} onChange={(event) => { setConsent(event.target.checked); setFieldErrors((current) => ({ ...current, consent: '' })); }} className="mt-1 h-5 w-5 accent-[#667764]" /><span className="text-sm leading-6 text-[#526052]">I confirm this information is accurate and allow Skills Connect Pro to share the project brief—but not my contact details—with suitable providers.</span></label><FieldError message={fieldErrors.consent} /></div>
                 <StageNavigation previousLabel="Contact details" onPrevious={() => setConfirmStage('contact')} nextLabel={isWorking ? 'Creating your project…' : 'Submit project request'} onNext={() => void submitProject()} isWorking={isWorking} finalAction />
@@ -893,9 +891,9 @@ const FieldError: React.FC<{ message?: string }> = ({ message }) => (
   message ? <p className="mt-2 text-xs font-bold leading-5 text-red-700">{message}</p> : null
 );
 
-const FormCard: React.FC<{ icon: React.ReactNode; title: string; description: string; children: React.ReactNode }> = ({ icon, title, description, children }) => (
+const FormCard: React.FC<{ visualIcon: 'properties' | 'team' | 'documents'; title: string; description: string; children: React.ReactNode }> = ({ visualIcon, title, description, children }) => (
   <div data-intake-card="form" className="rounded-[2rem] bg-[#f4f0e4] p-5 shadow-2xl sm:p-8">
-    <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f5c518]">{icon}</span><div><h2 className="text-xl font-black">{title}</h2><p className="text-xs leading-5 text-[#667064]">{description}</p></div></div>
+    <div className="flex items-center gap-3"><span data-intake-form-icon aria-hidden="true"><NextImage src={`/images/business/icons/${visualIcon}.webp`} alt="" width={80} height={80} unoptimized /></span><div><h2 className="text-xl font-black">{title}</h2><p className="text-xs leading-5 text-[#667064]">{description}</p></div></div>
     <div className="mt-5">{children}</div>
   </div>
 );
