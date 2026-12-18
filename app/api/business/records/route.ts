@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedAccount } from '@/services/supabase/server';
 import { readBoundedJson, publicRequestError } from '@/services/publicRequestGuard';
+import {maintenanceContractorSelection} from '@/services/maintenanceContractorSelection.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,10 +46,13 @@ export async function POST(request: Request) {
       case 'track_document':
         result = await supabase.rpc('business_track_document', { p_org: organisationId, p_contractor: id(body.contractorId), p_type: field(body.documentType, 40), p_expires_on: field(body.expiresOn, 20) || null });
         break;
-      case 'create_request':
+      case 'create_request': {
+        const selection=maintenanceContractorSelection(body);
+        if(!selection)return NextResponse.json({error:'Choose a valid contractor or assign later.'},{status:400});
         if (!id(body.siteId)) return NextResponse.json({ error: 'Select a site.' }, { status: 400 });
-        result = await supabase.rpc('business_create_request', { p_org: organisationId, p_site: id(body.siteId), p_title: field(body.title, 160), p_description: field(body.description, 4000), p_category: field(body.category, 80), p_priority: field(body.priority, 30), p_coordination: field(body.coordination, 30), p_due_at: field(body.dueAt, 40) || null, p_estimated_cost: field(body.estimatedCost, 30) ? Number(body.estimatedCost) : null });
+        result = await supabase.rpc('business_create_request_with_contractor', { p_org: organisationId, p_site: id(body.siteId), p_title: field(body.title, 160), p_description: field(body.description, 4000), p_category: field(body.category, 80), p_priority: field(body.priority, 30), p_coordination: field(body.coordination, 30), p_due_at: field(body.dueAt, 40) || null, p_estimated_cost: field(body.estimatedCost, 30) ? Number(body.estimatedCost) : null, p_contractor:selection.contractorId,p_provider:selection.providerId });
         break;
+      }
       case 'set_status':
         result = await supabase.rpc('business_set_request_status', { p_org: organisationId, p_request: id(body.requestId), p_status: field(body.status, 40) });
         break;

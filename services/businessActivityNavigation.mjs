@@ -16,6 +16,7 @@ export function businessActivityDestination(event,{organisationId,requestId,cont
  if(type.startsWith('quote_')||/quotation|quote (recorded|approved|rejected)/i.test(detail)){
   return {href:base+'#request-quotes',actionLabel:'View quotations'};
  }
+ if(/^Preferred SCP provider:/i.test(detail))return {href:base+'#request-bookings',actionLabel:'View selected SCP provider'};
  if(type==='contractor_assigned'||/^assigned contractor:/i.test(detail)){
   const eventName=detail.match(/^assigned contractor:\s*(.+)$/i)?.[1]?.trim().toLocaleLowerCase('en-ZA');
   const matches=eventName?contractors.filter(c=>String(c.display_name||'').trim().toLocaleLowerCase('en-ZA')===eventName):[];

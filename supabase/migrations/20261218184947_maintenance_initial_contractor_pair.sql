@@ -1,0 +1,1 @@
+alter table public.business_requests add constraint business_requests_preferred_marketplace_provider_pair check ((preferred_marketplace_provider_id is null) = (preferred_marketplace_provider_name is null));

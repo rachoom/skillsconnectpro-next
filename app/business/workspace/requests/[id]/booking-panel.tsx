@@ -1,7 +1,7 @@
 'use client';
 import {useState,type FormEvent} from 'react';
 import Link from 'next/link';
-import {businessProviderDirectoryHref} from '@/services/businessProviderBooking.mjs';
+import {businessProviderDirectoryHref,businessProviderBookingHref} from '@/services/businessProviderBooking.mjs';
 import {useRouter} from 'next/navigation';
 import {BusinessRecordTile} from '../../business-record-tile';
 import type {BusinessContractor} from '../../types';
@@ -9,8 +9,8 @@ import styles from '../../workspace.module.css';
 
 type Booking={id:string;starts_at:string;ends_at:string;notes:string;status:'diary'|'pending'|'confirmed'|'declined'|'proposed'|'cancelled';delivery_status:string;contractor_id:string|null;marketplace_provider_id:number|null;marketplace_provider_name:string|null;proposed_starts_at:string|null;proposed_notes:string|null;created_at:string;token_expires_at:string|null};
 import {businessToday,businessBookingDateWindow,isDateOnlyBooking,formatBusinessBookingDate as fmt} from '@/services/businessBookingDate.mjs';
-export function BookingPanel({organisationId,requestId,contractors,bookings,canManage}:{organisationId:string;requestId:string;contractors:BusinessContractor[];bookings:Booking[];canManage:boolean}){
- const router=useRouter(),[visitDate,setVisitDate]=useState(''),[contractor,setContractor]=useState(''),[notes,setNotes]=useState('');
+export function BookingPanel({organisationId,requestId,contractors,bookings,canManage,assignedContractorId,preferredProviderId,preferredProviderName}:{organisationId:string;requestId:string;contractors:BusinessContractor[];bookings:Booking[];canManage:boolean;assignedContractorId?:string|null;preferredProviderId?:number|null;preferredProviderName?:string|null}){
+ const router=useRouter(),[visitDate,setVisitDate]=useState(''),[contractor,setContractor]=useState(assignedContractorId||''),[notes,setNotes]=useState('');
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState(''),[manualUrl,setManualUrl]=useState('');
  async function post(payload:Record<string,unknown>){
   setBusy(true);setError('');setMessage('');setManualUrl('');
@@ -42,7 +42,7 @@ export function BookingPanel({organisationId,requestId,contractors,bookings,canM
   void post({mode,visitDate,contractorId:contractor||null,notes,confirmSend:mode==='request',managerConfirmed:mode==='confirmed'});
  }
  return <section className={styles.panel} id="request-bookings" tabIndex={-1} data-business-scroll-target>
- <h2>Contractor scheduling</h2>{canManage&&<Link className={styles.button} href={businessProviderDirectoryHref(organisationId,requestId)}>Invite an SCP provider →</Link>}<p className={styles.fine}>Make a plan without sending a message, request confirmation from a contractor, or record a visit you already arranged.</p>
+ <h2>Contractor scheduling</h2>{preferredProviderId&&preferredProviderName?<div className={styles.recordGrid}><BusinessRecordTile icon="contractors" label={preferredProviderName+' (SCP)'} status="Preferred provider" description="Selected for this request. Confirm availability before arranging a visit." {...(canManage?{href:businessProviderBookingHref(organisationId,preferredProviderId,requestId),actionLabel:'Request availability'}:{})}/></div>:assignedContractorId?<p className={styles.fine}>Assigned contractor: {contractors.find(c=>c.id===assignedContractorId)?.display_name||'Your contractor'}</p>:null}{canManage&&<Link className={styles.button} href={businessProviderDirectoryHref(organisationId,requestId)}>Invite an SCP provider →</Link>}<p className={styles.fine}>Make a plan without sending a message, request confirmation from a contractor, or record a visit you already arranged.</p>
  {bookings.length?<div className={styles.recordGrid}>{bookings.map(b=>{
   const name=b.marketplace_provider_name?b.marketplace_provider_name+' (SCP)':contractors.find(c=>c.id===b.contractor_id)?.display_name||'Internal diary';
   const dateOnly=isDateOnlyBooking(b.starts_at,b.ends_at);
