@@ -90,3 +90,69 @@
 /* Visual foundation: compact mobile controls and clear operational cards. */
 @media screen{.intro{padding-bottom:20px;border-bottom:1px solid #9b7f2544}.grid{gap:clamp(10px,1.4vw,16px)}.metric{min-width:0;border-radius:19px;gap:12px}.metric strong{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.15}.metric span{line-height:1.4;font-weight:650}.panel,.form{border-radius:19px}.metric:focus-visible,.row:focus-visible,.button:focus-visible,.form button:focus-visible{outline:2px solid #c79b15;outline-offset:3px}}
 @media(max-width:600px){.intro{padding-bottom:15px;margin-bottom:18px}.metric{padding:15px 12px;min-height:105px}.metric strong{font-size:clamp(1.15rem,5.4vw,1.45rem)}.form input,.form select,.form textarea,.switcher,.assistantForm input{font-size:16px}.actions button{min-height:44px}}
+
+/* Business app within the app: a single tile design from home to individual records. */
+.page{background:var(--workspace-page,#000);color:var(--workspace-text,#f6eed9)}
+.headerInner{gap:12px;flex-wrap:wrap}
+.businessMark{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;overflow:hidden;flex-shrink:0}
+.businessMark img{width:100%;height:100%;object-fit:cover}
+.headerFunctions{min-height:44px;border:1px solid var(--workspace-line,#847346);border-radius:12px;background:var(--workspace-surface,#191711);color:var(--workspace-heading,#ffe080);font-weight:750;padding:10px 14px;cursor:pointer}
+.headerLinks a{display:inline-block;min-height:32px;align-content:center}
+.headerLinks a:first-child{display:inline-block}
+.identity{min-height:180px;border:1px solid var(--workspace-line,#776840);border-radius:22px;padding:clamp(22px,4vw,40px);background:linear-gradient(90deg,rgba(12,11,8,.96),rgba(12,11,8,.74) 50%,rgba(12,11,8,.20)),url('/images/business/business-hero-team.webp') center 48%/cover;color:#fff4df;align-items:center}
+.identity h1{font:500 clamp(1.9rem,4.3vw,3.2rem)/1.12 Georgia,serif;letter-spacing:-.025em;overflow-wrap:anywhere}
+.identity p{color:#e0d8c6!important;max-width:580px;line-height:1.55}
+.identity .eyebrow{color:#efd16e!important}
+.roleBadge{display:inline-flex;margin-top:14px;padding:6px 11px;border:1px solid #988044;border-radius:30px;background:#302719;color:#ffe6a3;font-size:.75rem;font-weight:700;text-transform:capitalize}
+.actionTiles{margin:16px 0}
+.metricTiles{margin:20px 0;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.recordGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;align-items:stretch}
+.recordGrid .empty{grid-column:1/-1}
+.recordTile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:17px;border-radius:17px;border:1px solid var(--workspace-line,#776840);background:var(--workspace-surface,#171614);color:var(--workspace-text,#f7eed8);min-width:0;text-decoration:none;overflow-wrap:anywhere;transition:border-color .18s,background-color .18s}
+.recordLink{cursor:pointer;padding-right:30px}
+.recordLink:hover,.recordLink:focus-visible{border-color:#d4ae4e;background:var(--workspace-inset,#211e15)}
+.recordIcon{display:block;width:65px;height:52px;border-radius:12px;overflow:hidden;flex:none}
+.recordIcon img{display:block;width:100%;height:100%;object-fit:cover}
+.recordCopy{display:flex;flex-direction:column;gap:6px;min-width:0;width:100%}
+.recordCopy strong{font-weight:750;color:var(--workspace-heading,#ffe278);font-size:1rem;line-height:1.35}
+.recordCopy small{font-size:.82rem;color:var(--workspace-muted,#c7c4b8);line-height:1.5}
+.recordStatus{align-self:flex-start;font-size:.72rem;line-height:1.3;border:1px solid var(--workspace-line,#776840);border-radius:24px;color:var(--workspace-heading,#ffe278);padding:6px 9px;text-transform:capitalize}
+.recordArrow{position:absolute;right:15px;top:17px;color:var(--workspace-heading,#ffe278);font-size:1.2rem}
+.recordActions{width:100%;margin-top:auto}
+.recordActions .actions{margin-top:4px}
+.panel h2,.form h2{font:500 clamp(1.2rem,2.4vw,1.45rem)/1.35 Georgia,serif;color:var(--workspace-heading,#ffdb20)}
+.panel p{line-height:1.55}
+.panel,.form{min-width:0}
+.page :is([data-business-scroll-target],[id^='business-'],[id^='contractor-'],[id^='site-'],[id^='request-']){scroll-margin-top:110px}
+.page :is([data-business-scroll-target], [id='business-overview']):focus{outline:none}
+.page :is(.recordLink,.headerFunctions):focus-visible{outline:2px solid #d5ac47;outline-offset:3px}
+.actions button{min-height:44px}
+:global(html[data-scp-theme='light']) .identity{background:linear-gradient(90deg,rgba(21,17,8,.95),rgba(21,17,8,.73) 52%,rgba(21,17,8,.24)),url('/images/business/business-hero-team.webp') center 48%/cover;color:#fff4df}
+:global(html[data-scp-theme='light']) .recordTile{background:#fffdf7;border-color:var(--workspace-line,#c8b578)}
+:global(html[data-scp-theme='light']) .recordLink:hover{background:#fff6d8}
+@media(max-width:900px){.metricTiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:600px){
+ .headerInner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:8px 12px;min-height:0}
+ .brand{grid-column:1;grid-row:1;font-size:.87rem;min-width:0}
+ .headerFunctions{grid-column:2;grid-row:1;padding:8px 10px;min-height:40px;font-size:.8rem}
+ .headerLinks{grid-column:1/-1;grid-row:2;gap:16px;flex-wrap:wrap;font-size:.75rem}
+ .headerLinks a{min-height:28px}
+ .identity{min-height:145px;padding:20px 16px;align-items:stretch;border-radius:18px}
+ .recordGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .recordTile{padding:12px;gap:8px;border-radius:13px}
+ .recordLink{padding-right:22px}
+ .recordIcon{width:54px;height:43px}
+ .recordArrow{top:10px;right:8px}
+ .recordCopy strong{font-size:.88rem}
+ .recordCopy small{font-size:.75rem}
+ .recordStatus{font-size:.67rem;white-space:normal}
+ .recordActions .actions button{width:100%;font-size:.75rem;padding:8px}
+ .page :is([data-business-scroll-target],[id^='business-'],[id^='contractor-'],[id^='site-'],[id^='request-']){scroll-margin-top:120px}
+}
+@media(max-width:360px){.recordGrid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.recordTile{transition:none}}
+
+:global(html[data-scp-theme='light']) .page .identity h1{color:#fff4df!important}
+:global(html[data-scp-theme='light']) .recordTile{color:#262319}
+:global(html[data-scp-theme='light']) .recordCopy small{color:#514b3b}
+:global(html[data-scp-theme='light']) .headerFunctions{background:#fff8df;color:#624900}

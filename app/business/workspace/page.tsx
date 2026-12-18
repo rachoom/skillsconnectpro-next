@@ -1,22 +1,23 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getAuthenticatedAccount } from '@/services/supabase/server';
+import { businessFilter,businessWorkspaceHref } from '@/services/businessNavigation.mjs';
 import { BusinessWorkspace } from './workspace';
 import type { BusinessBooking, BusinessContractor, BusinessDocument, BusinessMember, BusinessOrg, BusinessQuote, BusinessRequest, BusinessSite } from './types';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Commercial Command Centre | Skills Connect Pro' };
-type Props = { searchParams: Promise<{ org?: string; tab?: string; site?: string }> };
+type Props = { searchParams: Promise<{ org?: string; tab?: string; site?: string; focus?:string; filter?:string }> };
 
 export default async function BusinessWorkspacePage({ searchParams }: Props) {
   const params = await searchParams;
   const { supabase, user } = await getAuthenticatedAccount();
-  if (!user) {const query=new URLSearchParams();for(const k of ['org','tab','site'] as const){if(typeof params[k]==='string')query.set(k,params[k]);}redirect('/sign-in?next='+encodeURIComponent('/business/workspace'+(query.size?'?'+query.toString():'')));}
+  if (!user) redirect('/sign-in?next='+encodeURIComponent(businessWorkspaceHref(params)));
   const membershipResult = await supabase.from('business_memberships').select('organisation_id,user_id,role').eq('user_id', user.id);
   if (membershipResult.error) return <main style={{ padding: 32, minHeight: '100vh' }}><h1>Business workspace unavailable</h1><p>The commercial workspace is being set up. Please try again shortly.</p></main>;
   const memberships = (membershipResult.data ?? []) as BusinessMember[];
   const selected = memberships.find(m => m.organisation_id === params.org) ?? memberships[0];
-  if (!selected) return <BusinessWorkspace userId={user.id} memberships={[]} organisations={[]} sites={[]} contractors={[]} documents={[]} requests={[]} quotes={[]} bookings={[]} initialTab="overview" />;
+  if (!selected) return <BusinessWorkspace userId={user.id} memberships={[]} organisations={[]} sites={[]} contractors={[]} documents={[]} requests={[]} quotes={[]} bookings={[]} initialTab={params.tab||"overview"} initialFocus={params.focus} initialFilter={businessFilter(params.tab,params.filter)} />;
   const ids = memberships.map(m => m.organisation_id);
   const [orgResult, siteResult, contractorResult, documentResult, requestResult, quoteResult, bookingResult] = await Promise.all([
     supabase.from('business_organisations').select('id,name,industry,onboarding_status').in('id', ids),
@@ -29,5 +30,5 @@ export default async function BusinessWorkspacePage({ searchParams }: Props) {
   ]);
   const problem = [orgResult, siteResult, contractorResult, documentResult, requestResult, quoteResult, bookingResult].find(r => r.error)?.error;
   if (problem) return <main style={{ padding: 32, minHeight: '100vh' }}><h1>Unable to load this workspace</h1><p>Please try again shortly. Your records have not changed.</p></main>;
-  return <BusinessWorkspace userId={user.id} memberships={memberships} organisations={(orgResult.data ?? []) as BusinessOrg[]} sites={(siteResult.data ?? []) as BusinessSite[]} contractors={(contractorResult.data ?? []) as BusinessContractor[]} documents={(documentResult.data ?? []) as BusinessDocument[]} requests={(requestResult.data ?? []) as BusinessRequest[]} quotes={(quoteResult.data ?? []) as BusinessQuote[]} bookings={(bookingResult.data ?? []) as BusinessBooking[]} initialTab={params.tab || 'overview'} initialOrgId={selected.organisation_id} initialSiteId={params.site} />;
+  return <BusinessWorkspace key={selected.organisation_id+':'+(params.tab||'overview')+':'+(params.site||'')+':'+(params.focus||'')+':'+(params.filter||'')} userId={user.id} memberships={memberships} organisations={(orgResult.data ?? []) as BusinessOrg[]} sites={(siteResult.data ?? []) as BusinessSite[]} contractors={(contractorResult.data ?? []) as BusinessContractor[]} documents={(documentResult.data ?? []) as BusinessDocument[]} requests={(requestResult.data ?? []) as BusinessRequest[]} quotes={(quoteResult.data ?? []) as BusinessQuote[]} bookings={(bookingResult.data ?? []) as BusinessBooking[]} initialTab={params.tab || 'overview'} initialOrgId={selected.organisation_id} initialSiteId={params.site} initialFocus={params.focus} initialFilter={businessFilter(params.tab,params.filter)} />;
 }
