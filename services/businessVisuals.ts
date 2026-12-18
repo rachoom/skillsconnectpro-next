@@ -13,8 +13,10 @@ export const businessSectionVisuals:Record<string,BusinessSectionVisual>={
  overview:{image:'operations',title:'Make every workday count.',description:'Stay on top of your properties, maintenance and contractor activity.'},
  sites:{image:'properties',title:'A clear view of every property.',description:'Keep site details, responsibilities and maintenance history together.'},
  requests:{image:'maintenance',title:'Keep good places working.',description:'Give every repair a clear next step, from the first report to completion.'},
+ schedule:{image:'contractors',title:'A clear diary for every visit.',description:'Plan appointments and keep contractor confirmations in one place.'},
  contractors:{image:'contractors',title:'Your people. Your trusted network.',description:'Keep existing relationships close and find extra skills when you need them.'},
  quotes:{image:'reports',title:'Clear quotes. Confident decisions.',description:'Compare recorded quotations and keep authorised approvals in view.'},
  reports:{image:'reports',title:'See the work behind the numbers.',description:'Review recorded activity and expenditure, with estimates kept separate.'},
+ settings:{image:'people',title:'Built around your team.',description:'Manage the people who have access to your business workspace.'},
  people:{image:'people',title:'Built around people.',description:'Bring your team together around the work that matters.'},
 };
