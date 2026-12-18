@@ -8,6 +8,7 @@ import {PropertyWorkspaceSetup} from './setup';
 import s from './property.module.css';
 import {normalisePropertyTab,propertyWorkspaceHref} from '@/services/propertyNavigation.mjs';
 import {ModuleTiles} from '@/components/ModuleTiles';
+import {PropertyAutoScroll} from './property-auto-scroll';
 export const dynamic='force-dynamic';
 export const metadata={title:'SCP Property Management | Skills Connect Pro'};
 const roles=['owner','manager','finance','viewer'];
@@ -24,7 +25,7 @@ export default async function PropertyPage({searchParams}:{searchParams:Promise<
  if(!memberships.length)return <PropertyWorkspaceSetup existing={false} requestedTab={tab} requestedFilter={filter}/>;
  if(!p.org&&memberships.length>1){
   const names=await supabase.from('business_organisations').select('id,name').in('id',memberships.map(x=>x.organisation_id));
-  return <main className={s.page} data-workspace-shell><div className={s.shell}><div className={s.hero}><span className={s.kicker}>SCP Property Management</span><h1>Choose your workspace</h1><p>Each business has its own private properties, tenants and financial records.</p></div><section className={s.panel}><ModuleTiles label="Your property workspaces" items={memberships.map(x=>({id:x.organisation_id,label:names.data?.find(n=>n.id===x.organisation_id)?.name??'Business workspace',description:x.role,visualIcon:'properties',href:propertyWorkspaceHref({org:x.organisation_id,tab,filter})}))}/><div className={s.actions}><Link className={s.primary} href={propertyWorkspaceHref({newWorkspace:true,tab,filter})}>Create a new property workspace</Link></div></section></div></main>;
+  return <main className={s.page} data-workspace-shell><div className={s.shell}><div className={s.hero}><span className={s.kicker}>SCP Property Management</span><h1>Choose your workspace</h1><p>Each business has its own private properties, tenants and financial records.</p></div><PropertyAutoScroll target="pm-workspaces"/><section id="pm-workspaces" tabIndex={-1} data-property-scroll-target className={s.panel}><ModuleTiles label="Your property workspaces" items={[...memberships.map(x=>({id:x.organisation_id,label:names.data?.find(n=>n.id===x.organisation_id)?.name??'Business workspace',description:x.role,visualIcon:'properties',href:propertyWorkspaceHref({org:x.organisation_id,tab,filter})})),{id:'new',label:'Create a new property workspace',visualIcon:'properties',href:propertyWorkspaceHref({newWorkspace:true,tab,filter})}]}/></section></div></main>;
  }
  const org=memberships.find(x=>x.organisation_id===p.org)??memberships[0];
  const result=await loadPropertyWorkspace(org.organisation_id);
