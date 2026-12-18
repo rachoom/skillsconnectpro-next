@@ -163,3 +163,8 @@
 .assistantMessage ul,.assistantMessage ol{padding-inline-start:1.4em}
 .assistantMessage ul{list-style:disc}.assistantMessage ol{list-style:decimal}.assistantMessage strong{display:inline;margin:0;font-size:inherit}.assistantMessage code{font:inherit;background:transparent}
 .assistantPrompt .assistantMessage{white-space:pre-wrap}
+
+/* Historical activity is navigable; provide a visible, touch-friendly destination. */
+.recordActionHint{margin-top:auto;color:var(--workspace-heading,#ffe278);font-size:.77rem;font-weight:800;letter-spacing:.01em;line-height:1.45;white-space:normal}
+.recordLink:active{transform:scale(.99)}
+:global(html[data-scp-theme='light']) .recordActionHint{color:#685000}
