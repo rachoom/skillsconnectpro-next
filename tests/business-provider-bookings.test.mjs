@@ -21,3 +21,14 @@ test('external invitation is named, role scoped, confirmed, rate limited and nev
  assert.match(read('app/business/booking/[token]/page.tsx'),/marketplace_provider_name/);
  assert.match(read('app/api/business/bookings/route.ts'),/existing\.data\.marketplace_provider_id/);
 });
+
+test('business invitations use the supported dispatch lease key and keep failure stages distinct',()=>{
+ const api=read('app/api/business/provider-bookings/route.ts');
+ assert.ok(api.includes("withMarketplaceLease('invitations:'+req"));
+ assert.doesNotMatch(api,/withMarketplaceLease\('business_booking:/);
+ assert.match(api,/v\.toLowerCase\(\)/);
+ assert.match(api,/phase='lease'/);
+ assert.match(api,/phase='dispatch_budget'/);
+ assert.match(api,/deliveryAttempted=true/);
+ assert.match(api,/No WhatsApp invitation was sent/);
+});
