@@ -443,9 +443,9 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
           <ClipboardList size={18} aria-hidden="true" />
           <span>Projects</span>
         </Link>
-        <Link href="/browse-providers" className={styles.dockItem}>
-          <UserRoundCheck size={18} aria-hidden="true" />
-          <span>Providers</span>
+        <Link href="/business/property" className={`${styles.dockItem} ${styles.propertyDockItem}`} aria-label="Property Management" title="Open Property Management">
+          <Building2 size={21} aria-hidden="true" />
+          <span>Property</span>
         </Link>
         <Link href="/business" className={`${styles.dockItem} ${styles.businessDockItem}`} aria-label="Business Suite">
           <BriefcaseBusiness size={18} aria-hidden="true" />

@@ -1154,13 +1154,24 @@
 }
 
 
-/* Permanent Business Suite shortcut in the mobile dock. */
+/* Keep five mobile shortcuts. Property Management is a priority business app. */
 @media (max-width: 640px) {
   .mobileDock { grid-template-columns:repeat(5,minmax(0,1fr)); }
   .dockItem { min-height:52px; gap:4px; text-align:center; line-height:1.15; font-size:clamp(9px,2.5vw,11px); }
+  .propertyDockItem {
+    color:#15120a;
+    background:linear-gradient(145deg,#ffe365,#f5c518);
+    border:1px solid #ffe989;
+    box-shadow:0 0 0 1px rgba(255,216,75,.18),0 4px 13px rgba(244,197,24,.25);
+    font-weight:800;
+  }
+  .propertyDockItem svg { color:#171300; }
+  .propertyDockItem:focus-visible { outline:2px solid #fff2ad; outline-offset:2px; }
   .businessDockItem { color:#ffe57d; background:rgba(245,197,24,.10); border:1px solid rgba(245,197,24,.25); }
   :global(html[data-scp-theme='light']) .dockItem { font-size:clamp(9px,2.5vw,11px); }
   :global(html[data-scp-theme='light']) .businessDockItem { color:#594500; background:#fff5ca; border-color:#d6bd63; }
+  :global(html[data-scp-theme='light']) .propertyDockItem { color:#15120a; background:linear-gradient(145deg,#ffe365,#f5c518); border-color:#c99d0c; box-shadow:0 2px 9px #9a7b2440; }
+  :global(html[data-scp-theme='light']) .propertyDockItem svg { color:#171300; }
 }
 
 /* Approved property-sunset hero: preserve real assistant and mobile shortcuts. */
