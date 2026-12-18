@@ -1,16 +1,17 @@
 'use client';
 import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 import {ModuleTiles,type ModuleTileItem} from '@/components/ModuleTiles';
-import {propertyModules,propertyWorkspaceHref} from '@/services/propertyNavigation.mjs';
+import {propertyModules,propertyWorkspaceHref,normalisePropertyTab} from '@/services/propertyNavigation.mjs';
 import {WorkspaceWelcome} from '@/components/WorkspaceWelcome';
 import {PropertyWorkspaceHeader} from './property-workspace-header';
 import {businessSectionVisuals} from '@/services/businessVisuals';
-import {useRef,useState,type CSSProperties,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from 'react';
 import Image from 'next/image';
 import {propertyScrollTarget} from '@/services/propertyScrollTarget.mjs';
 import {usePropertyAutoScroll,type PropertyScrollRequest} from './property-auto-scroll';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
+import {pushWorkspaceLocation} from '@/services/appNavigation.mjs';
 import {csvCell,ledgerSummary,parsePropertyCsv,toCents,type LedgerEntry} from '@/services/propertyFinance';
 import type {PropertyData,Row} from '@/services/propertyWorkspace';
 import s from './property.module.css';
@@ -36,7 +37,11 @@ export function PropertyPortal({data:d,initialTab='overview',initialFilter='',au
  const [scrollRequest,setScrollRequest]=useState<PropertyScrollRequest>(()=>({target:targetFor(tab,filter)}));
  usePropertyAutoScroll(scrollRequest);
  const jump=(target:string)=>setScrollRequest({target});
- function go(t:string,f='',destination?:string){setTab(t);setFilter(f);setSearch('');setEditing(null);if(t==='rent')setSelectedLease('');window.history.replaceState(null,'',propertyWorkspaceHref({org,tab:t,filter:f}));jump(destination||targetFor(t,f));}
+ function go(t:string,f='',destination?:string){setTab(t);setFilter(f);setSearch('');setEditing(null);if(t==='rent')setSelectedLease('');pushWorkspaceLocation(propertyWorkspaceHref({org,tab:t,filter:f}));jump(destination||targetFor(t,f));}
+ useEffect(()=>{
+  function restore(){const url=new URL(window.location.href);if(url.pathname!=='/business/property'||(url.searchParams.get('org')&&url.searchParams.get('org')!==org))return;const t=normalisePropertyTab(url.searchParams.get('tab'))||'overview',f=url.searchParams.get('filter')||'';setTab(t);setFilter(f);setSearch('');setEditing(null);setSelectedLease('');setScrollRequest({target:propertyScrollTarget({tab:t,filter:f,enabled:!['rent','utilities','expenses','documents'].includes(t)||w.modules.includes(t),canManage,canFinance,owner:d.role==='owner',hasMeters:d.meters.length>0})});}
+  window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore);
+ },[org,w.modules,canManage,canFinance,d.role,d.meters.length]);
  function editRecord(action:string,values:Row){setEditing(values);jump('pm-form-'+action);}
  const name=(rows:Row[],id:string,key='name')=>String(rows.find(x=>x.id===id)?.[key]||'Not recorded');
  const unitName=(id:string)=>{const u=d.units.find(x=>x.id===id);return u?`${name(d.sites,u.site_id)} · ${u.name}`:'Unit';};

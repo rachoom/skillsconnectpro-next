@@ -8,6 +8,7 @@ import { ThemeDetailOverrides } from '../components/ThemeDetailOverrides';
 import { ThemeModeToggle } from '../components/ThemeModeToggle';
 import { ThemeSurfacePolish } from '../components/ThemeSurfacePolish';
 import { SiteDesignAuditPolish } from '../components/SiteDesignAuditPolish';
+import { AppNavigation } from '../components/AppNavigation';
 import './globals.css';
 import './workspace-design.css';
 
@@ -100,6 +101,7 @@ export default function RootLayout({
         <IntakeHeroAlignment />
         <RouteScopedMarketplaceFeatures />
         <ThemeModeToggle />
+        <AppNavigation />
       </body>
     </html>
   );

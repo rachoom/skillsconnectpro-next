@@ -1,7 +1,7 @@
 /** The next working area is determined by the selected function and actual permissions. */
 export const businessTabs=['overview','assistant','sites','requests','schedule','contractors','quotes','reports','settings'];
 /** @type {Record<string,string[]>} */
-const filters={requests:['active','urgent','in-progress','overdue','completed'],schedule:['confirmed','pending'],quotes:['pending'],contractors:['attention']};
+const filters={requests:['active','urgent','in-progress','overdue','completed'],schedule:['confirmed','pending'],quotes:['pending'],contractors:['attention'],reports:['paid','outstanding']};
 /** @param {unknown} tab @param {unknown} filter */
 export function businessFilter(tab,filter){return typeof tab==='string'&&typeof filter==='string'&&Object.prototype.hasOwnProperty.call(filters,tab)&&filters[tab].includes(filter)?filter:'';}
 /** @param {{org?:string,tab?:string,site?:string,focus?:string,filter?:string}} [options] */
