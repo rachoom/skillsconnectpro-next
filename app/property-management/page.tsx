@@ -10,6 +10,21 @@ export const metadata:Metadata={
   title:'Property Management App | Skills Connect Pro',
   description:'A private, personalised property management workspace for rental portfolios, tenancies, rent records, maintenance and contractors. Powered by Skills Connect Pro.',
   alternates:{canonical:'/property-management'},
+  openGraph:{
+    title:'SCP Property Management | Your property operations, simplified',
+    description:'Your own secure workspace for properties, tenants, rent, maintenance and contractors. Powered by Skills Connect Pro.',
+    url:'https://www.skillsconnectpro.co.za/property-management',
+    siteName:'Skills Connect Pro',
+    type:'website',
+    locale:'en_ZA',
+    images:[{url:'/property-management/open/opengraph-image',width:1200,height:630,alt:'SCP Property Management — a brighter way to manage your property portfolio'}],
+  },
+  twitter:{
+    card:'summary_large_image',
+    title:'SCP Property Management | Skills Connect Pro',
+    description:'Properties, tenants, rent and maintenance — together in one secure workspace.',
+    images:['/property-management/open/opengraph-image'],
+  },
 };
 
 export default function PropertyManagementHome(){

@@ -62,10 +62,10 @@ export const metadata: Metadata = {
     siteName: 'Skills Connect Pro',
     images: [
       {
-        url: '/artisans/hero-welder.jpg',
+        url: '/og-image.jpg',
         width: 1200,
         height: 630,
-        alt: 'Skills Connect Pro Mzansi skilled-services marketplace',
+        alt: 'Skills Connect Pro — Find verified artisans in the East Rand',
       },
     ],
     locale: 'en_ZA',
@@ -75,7 +75,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Skills Connect Pro | Mzansi Skilled Services',
     description: 'Describe the job, compare suitable responses and connect with local service providers across Ekurhuleni.',
-    images: ['/artisans/hero-welder.jpg'],
+    images: ['/og-image.jpg'],
   },
 };
 

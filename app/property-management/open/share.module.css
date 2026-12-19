@@ -1,0 +1,18 @@
+.page{min-height:100vh;background:#070706;color:#f8efde;padding:clamp(18px,5vw,65px);display:grid;place-items:center;}
+.card{position:relative;isolation:isolate;overflow:hidden;width:min(100%,1100px);min-height:620px;display:flex;align-items:center;border:1px solid #9c7a3e;border-radius:24px;background:#14100b;box-shadow:0 15px 60px #000a;}
+.photo{position:absolute;inset:0;z-index:-2;}
+.photo img{object-fit:cover;object-position:center;}
+.card::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#070706fc 0%,#080806f5 43%,#0909089e 74%,#08080655);}
+.content{padding:clamp(25px,6vw,75px);max-width:710px;}
+.brand{display:flex;gap:13px;align-items:center;margin:0 0 65px;}
+.brand .icon{width:60px;height:60px;display:grid;place-items:center;color:#ffe27b;border:1px solid #ad8649;border-radius:16px;background:#262016;}
+.brand div{display:grid;gap:4px;}.brand small{color:#e6c16e;font-size:.68rem;font-weight:850;letter-spacing:.17em;}.brand strong{color:#fff4df;font-size:1.2rem;}
+.kicker{font-size:.76rem;color:#e9c56d;font-weight:850;letter-spacing:.12em;}
+.content h1{font:500 clamp(2.6rem,6vw,5rem)/1.07 Georgia,'Times New Roman',serif;letter-spacing:-.04em;color:#fff3e0;margin:16px 0 22px;}
+.content h1 span{color:#ecc36b;}
+.content>p{max-width:540px;font-size:1.04rem;line-height:1.65;color:#dfd3c1;}
+.cta{display:inline-flex;gap:12px;align-items:center;justify-content:center;margin:22px 0 19px;padding:17px 24px;min-height:55px;text-decoration:none;background:linear-gradient(120deg,#ffe784,#ffd62e);color:#1c1506;font-weight:850;border-radius:13px;box-shadow:0 6px 18px #0006;}
+.cta:focus-visible{outline:3px solid white;outline-offset:4px;}
+.content .note{display:flex;align-items:flex-start;gap:8px;margin:7px 0;color:#e1d2b8;font-size:.79rem;line-height:1.5;}
+.note svg{flex:none;color:#e6c36c;}
+@media(max-width:650px){.page{padding:14px;}.card{min-height:610px;border-radius:18px;align-items:flex-end;}.card::before{background:linear-gradient(180deg,#08080548 0%,#080806a8 22%,#070706f7 49%,#070706 90%);}.photo img{object-position:60% 26%;}.content{padding:25px;}.brand{margin-bottom:38px;}.content h1{font-size:clamp(2.3rem,10vw,3.5rem);}.content>p{font-size:.94rem;}.cta{width:100%;padding:15px 12px;}}
