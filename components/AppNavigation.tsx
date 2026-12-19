@@ -11,14 +11,17 @@ export function AppNavigation(){
  const pathname=usePathname(),router=useRouter();
  const [location,setLocation]=useState({path:pathname,search:''});
  const dirty=useRef(new Set<HTMLFormElement>());
+ const focusedForm=useRef<HTMLFormElement|null>(null);
  useEffect(()=>{
   const sync=()=>setLocation({path:window.location.pathname,search:window.location.search});
   sync();window.addEventListener('popstate',sync);
   const timer=window.setInterval(()=>{setLocation(old=>old.path===window.location.pathname&&old.search===window.location.search?old:{path:window.location.pathname,search:window.location.search});},500);
+  const focus=(e:FocusEvent)=>{const el=e.target as HTMLElement;if(el.closest('[data-scp-app-navigation]'))return;focusedForm.current=el.closest('form[data-property-scroll-target]');};
+  document.addEventListener('focusin',focus);
   const changed=(e:Event)=>{const f=(e.target as HTMLElement)?.closest('form');if(f)dirty.current.add(f);};
   const unload=(e:BeforeUnloadEvent)=>{if([...dirty.current].some(f=>f.isConnected)){e.preventDefault();e.returnValue='';}};
   document.addEventListener('input',changed);document.addEventListener('change',changed);window.addEventListener('beforeunload',unload);
-  return()=>{window.clearInterval(timer);window.removeEventListener('popstate',sync);document.removeEventListener('input',changed);document.removeEventListener('change',changed);window.removeEventListener('beforeunload',unload);};
+  return()=>{window.clearInterval(timer);window.removeEventListener('popstate',sync);document.removeEventListener('focusin',focus);document.removeEventListener('input',changed);document.removeEventListener('change',changed);window.removeEventListener('beforeunload',unload);};
  },[pathname]);
  function allowLeave(){return ![...dirty.current].some(f=>f.isConnected)||window.confirm('This form may contain unsaved changes. Leave this screen?');}
  const parent=appNavigationFallback(location.path,location.search);
@@ -28,8 +31,8 @@ export function AppNavigation(){
 
  function goBack(){
   if(!allowLeave())return;
-  const active=document.activeElement?.closest('form[data-property-scroll-target]');
-  if(active&&active.id.startsWith('pm-form-')){const target=document.querySelector<HTMLElement>('[id^="pm-records-"]');if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'smooth'});return;}}
+  const active=focusedForm.current?.isConnected?focusedForm.current:null;
+  if(active&&active.id.startsWith('pm-form-')){const target=document.querySelector<HTMLElement>('[id^="pm-records-"]');if(target){focusedForm.current=null;target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'smooth'});return;}}
   router.push(appNavigationFallback(window.location.pathname,window.location.search));
  }
  function goPrevious(){
