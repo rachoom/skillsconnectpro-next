@@ -12,3 +12,10 @@
 @media print{.dock{display:none!important}}
 
 :global(body:has([data-scp-theme-location='plans-corner'])) .dock{bottom:calc(4.6rem + env(safe-area-inset-bottom,0px))}
+
+.dock{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 2rem)}
+.crumbs{display:flex;align-items:center;gap:5px;flex-basis:100%;max-width:320px;overflow-x:auto;white-space:nowrap;font-size:.7rem;padding:2px 5px;scrollbar-width:thin}
+.dock .crumbs a{display:inline;min-width:0;min-height:0;padding:4px 2px;color:inherit;text-decoration:underline}
+.crumbs a:after{content:' /';text-decoration:none;display:inline-block;margin-left:4px;opacity:.65}
+.crumbs span{color:inherit;text-transform:capitalize}
+@media(max-width:480px){.dock>button,.dock>a{padding-inline:8px}.dock .crumbs a{padding:4px 2px}.dock{gap:2px}.crumbs{max-width:260px}}
