@@ -10,7 +10,8 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const HERO_SOCIAL_IMAGE = '/artisans/hero-welder.jpg';
+// This lightweight branded JPEG works better as a social preview than the large hero photograph.
+const HERO_SOCIAL_IMAGE = '/og-image.jpg';
 
 export const metadata: Metadata = {
   title: 'Skills Connect Pro | Mzansi Skilled Services',
