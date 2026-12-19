@@ -18,7 +18,8 @@ test('client share link loads social metadata publicly but does not expose priva
  const page=read('app/property-management/open/page.tsx');
  const auto=read('app/property-management/open/auto-enter-workspace.tsx');
  assert.match(page,/generateMetadata\(/);
- assert.match(page,/org=\+encodeURIComponent\(org\)/);
+ assert.ok(page.includes("shareUrl:domain+'/property-management/open'"));
+ assert.ok(page.includes("encodeURIComponent(org)"));
  assert.match(page,/robots:\{index:false,follow:false\}/);
  assert.match(page,/\[0-9a-f\]\{8\}/);
  assert.match(page,/\/business\/property\?org=/);
