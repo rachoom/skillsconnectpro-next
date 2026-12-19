@@ -1,5 +1,5 @@
 'use client';
-import {ArrowLeft,Home} from 'lucide-react';
+import {ArrowUp,History,Home} from 'lucide-react';
 import Link from 'next/link';
 import {usePathname,useRouter} from 'next/navigation';
 import {appNavigationFallback,isSafeAppHistoryEntry} from '@/services/appNavigation.mjs';
@@ -9,6 +9,9 @@ type BrowserNavigation={currentEntry?:{index:number};entries:()=>Array<{index:nu
 export function AppNavigation(){
  const pathname=usePathname(),router=useRouter();
  function goBack(){
+  router.push(appNavigationFallback(window.location.pathname,window.location.search));
+ }
+ function goPrevious(){
   const nav=(window as Window&{navigation?:BrowserNavigation}).navigation;
   if(nav?.currentEntry&&typeof nav.entries==='function'){
    const previous=nav.entries().find(entry=>entry.index===nav.currentEntry!.index-1);
@@ -20,7 +23,8 @@ export function AppNavigation(){
  }
  if(pathname==='/')return null;
  return <nav className={styles.dock} aria-label="App navigation" data-scp-app-navigation>
-   <button type="button" onClick={goBack} aria-label="Go back"><ArrowLeft aria-hidden="true" size={19}/><span>Back</span></button>
+   <button type="button" onClick={goPrevious} aria-label="Previous visited screen" title="Previous visited screen" style={{background:"transparent",color:"inherit"}}><History aria-hidden="true" size={18}/><span>Previous</span></button>
+   <button type="button" onClick={goBack} aria-label="Go to parent page" title="Go to parent page"><ArrowUp aria-hidden="true" size={19}/><span>Back</span></button>
    <Link href="/" aria-label="SCP Home" title="SCP Home"><Home aria-hidden="true" size={18}/><span>Home</span></Link>
  </nav>;
 }
