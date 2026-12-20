@@ -57,7 +57,7 @@ function getSession(request: Request) {
 
 function budgetCents() {
   const value = Number(process.env.AI_MONTHLY_BUDGET_CENTS || 50_000);
-  return Number.isFinite(value) ? Math.max(100, Math.min(1_000_000, Math.round(value))) : 50_000;
+  return Number.isFinite(value) ? Math.max(100, Math.min(50_000, Math.round(value))) : 50_000;
 }
 
 function unavailableMigrationError(error: { code?: string; message?: string } | null) {
@@ -168,6 +168,11 @@ export async function reserveAiUsage(request: Request, profile: UsageProfile): P
   }
 }
 
+function tokenCount(value: unknown) {
+  const n = Number(value ?? 0);
+  return Number.isSafeInteger(n) && n >= 0 && n <= 1_000_000_000 ? n : 0;
+}
+
 function tokensFrom(response: unknown) {
   const responseRecord = response && typeof response === 'object'
     ? response as Record<string, unknown>
@@ -176,8 +181,8 @@ function tokensFrom(response: unknown) {
     ? responseRecord.usageMetadata as Record<string, unknown>
     : {};
   return {
-    input: Math.max(0, Number(usage.promptTokenCount || usage.totalTokenCount || 0)),
-    output: Math.max(0, Number(usage.candidatesTokenCount || 0)),
+    input: tokenCount(usage.promptTokenCount ?? usage.totalTokenCount),
+    output: tokenCount(usage.candidatesTokenCount) + tokenCount(usage.thoughtsTokenCount),
   };
 }
 
@@ -204,12 +209,12 @@ export async function settleAiUsage(
   try {
     const { error } = await getSupabaseAdmin().rpc('settle_ai_usage', {
       p_reservation_id: reservation.id,
-      p_settled_cents: useReservedAmount ? reservation.reserveCents : amount.cents,
+      p_settled_cents: useReservedAmount || (!amount.input && !amount.output) ? Math.max(reservation.reserveCents, amount.cents) : amount.cents,
       p_input_tokens: amount.input,
       p_output_tokens: amount.output,
       p_model: model,
     });
-    if (error && !unavailableMigrationError(error)) console.error('AI usage settlement failed:', error.message);
+    if (error) console.error('AI usage settlement failed:', error.message);
   } catch (error) {
     console.error('AI usage settlement failed:', error);
   }
