@@ -28,8 +28,9 @@ export async function GET(request:Request){
  const [providerPayments,customerPayments]=await Promise.all([payments('payment_transactions'),payments('customer_payment_transactions')]);
  const raw=Number(process.env.AI_MONTHLY_BUDGET_CENTS||50000),budget=Number.isFinite(raw)?Math.max(100,Math.min(50000,Math.round(raw))):50000;
  const reconciliation=await db.rpc('scp_commercial_reconciliation');
- if(reconciliation.error||!reconciliation.data)throw Error('Payment reconciliation unavailable');
+ // The independent reconciliation panel reports its own schema/data errors;
+ // budget and checkout visibility must not disappear when it is unavailable.
  const plans=entitlements.data??[];
- return NextResponse.json({checkedAt:now,paymentEventReconciliation:reconciliation.data,providerPayments,customerPayments,activeProviderEntitlements:provider.count,activeCustomerSubscriptions:customer.count,planCounts:Object.entries(plans.reduce<Record<string,number>>((a,p)=>(a[p.plan_code]=(a[p.plan_code]||0)+1,a),{})),ai:{month,budget,settled:ai.data?.settled_cents??0,reserved:ai.data?.reserved_cents??0,guardEnabled:process.env.AI_USAGE_GUARD_ENABLED!=='false'}},{headers});
+ return NextResponse.json({checkedAt:now,paymentEventReconciliation:reconciliation.error?null:reconciliation.data,providerPayments,customerPayments,activeProviderEntitlements:provider.count,activeCustomerSubscriptions:customer.count,planCounts:Object.entries(plans.reduce<Record<string,number>>((a,p)=>(a[p.plan_code]=(a[p.plan_code]||0)+1,a),{})),ai:{month,budget,settled:ai.data?.settled_cents??0,reserved:ai.data?.reserved_cents??0,guardEnabled:process.env.AI_USAGE_GUARD_ENABLED!=='false'}},{headers});
  }catch(e){if(e instanceof Error&&e.name==='UnauthorisedError')return NextResponse.json({error:'Unauthorised.'},{status:401,headers});console.error('Commercial report unavailable',e);return NextResponse.json({error:'Commercial records temporarily unavailable.'},{status:503,headers});}
 }

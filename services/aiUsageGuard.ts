@@ -13,6 +13,7 @@ type UsageProfile = {
   imageLimit: number;
   windowSeconds: number;
   accountId?: string;
+  entitledPhotoCode?: string;
 };
 
 export type UsageReservation = {
@@ -121,7 +122,16 @@ export async function reserveAiUsage(request: Request, profile: UsageProfile): P
 
   try {
     const session = getSession(request);
-    const { data, error } = await getSupabaseAdmin().rpc('reserve_ai_usage', {
+    const db = getSupabaseAdmin();
+    const { data, error } = profile.entitledPhotoCode && profile.accountId
+      ? await db.rpc('scp_reserve_commercial_photo',{
+        p_account_hash:hash('commercial-photo:'+profile.accountId),
+        p_ip_hash:hash(clientIp(request)),
+        p_plan_code:profile.entitledPhotoCode,
+        p_monthly_budget_cents:budgetCents(),
+        p_reserve_cents:profile.reserveCents,
+      })
+      : await db.rpc('reserve_ai_usage', {
       p_session_hash: hash(profile.accountId ? `live-assistant:${profile.accountId}` : session.value),
       p_ip_hash: hash(clientIp(request)),
       p_usage_kind: profile.kind,
@@ -314,3 +324,6 @@ export const assistantChatUsage = (hasImage = false): UsageProfile => ({
   imageLimit: 3,
   windowSeconds: 60 * 60 * 24,
 });
+
+// Staging-only callers must resolve the plan using server-side verified entitlement.
+export const commercialPhotoUsage=(accountId:string,planCode:string):UsageProfile=>({kind:'assistant_chat',hasImage:true,reserveCents:100,sessionLimit:100,imageLimit:100,windowSeconds:86400,accountId,entitledPhotoCode:planCode});
