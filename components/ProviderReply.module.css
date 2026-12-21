@@ -494,3 +494,6 @@
 :global(html[data-scp-theme='light']) .choice[data-provider-decline][aria-pressed='true'] { background: var(--reply-danger-bg); border-color: var(--reply-danger-border); color: var(--reply-danger); }
 :global(html[data-scp-theme='light']) .choice[data-provider-decline][aria-pressed='true'] :is(.choiceHint,.choiceTranslation) { color: var(--reply-danger); }
 @media(max-width:359px) { .form { padding: 13px; } .choice:not([data-provider-decline]) { min-height: 114px; padding: 10px; } }
+
+/* Keep the submit control reachable above the app's floating navigation dock. */
+.actions { position: static; padding-bottom: max(6rem, calc(5rem + env(safe-area-inset-bottom))); }
