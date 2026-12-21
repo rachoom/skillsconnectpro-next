@@ -14,16 +14,15 @@ export default async function ProviderPrintableInvoice({params}:Props){
   if(!/^[0-9a-f-]{36}$/i.test(id))notFound();
   const {supabase,providerId}=await requireProviderBusinessAccount();
   const invoiceResult=await supabase.from('provider_business_invoices')
-    .select('id,job_id,invoice_number,amount_cents,due_on,issued_at')
+    .select('id,job_id,invoice_number,amount_cents,paid_cents,due_on,issued_at')
     .eq('provider_id',providerId).eq('id',id).maybeSingle();
   if(invoiceResult.error||!invoiceResult.data)notFound();
   const invoice=invoiceResult.data;
-  const [jobResult,paymentsResult,profileResult]=await Promise.all([
+  const [jobResult,profileResult]=await Promise.all([
     supabase.from('provider_business_jobs').select('id,quote_id').eq('provider_id',providerId).eq('id',invoice.job_id).maybeSingle(),
-    supabase.from('provider_business_payments').select('amount_cents,received_on,method').eq('provider_id',providerId).eq('invoice_id',invoice.id).order('received_on'),
     getSupabaseAdmin().from('artisans').select('name,first_name,last_name,phone,email,location').eq('id',providerId).maybeSingle(),
   ]);
-  if(jobResult.error||!jobResult.data||paymentsResult.error)notFound();
+  if(jobResult.error||!jobResult.data)notFound();
   const quoteResult=await supabase.from('provider_business_quotes').select('id,title,description,customer_id')
     .eq('provider_id',providerId).eq('id',jobResult.data.quote_id).maybeSingle();
   if(quoteResult.error||!quoteResult.data)notFound();
@@ -33,7 +32,7 @@ export default async function ProviderPrintableInvoice({params}:Props){
   const provider=profileResult.data;
   const providerName=provider?.name||[provider?.first_name,provider?.last_name].filter(Boolean).join(' ')||'SCP Service Provider';
   const customer=customerResult.data;
-  const paid=(paymentsResult.data||[]).reduce((total,row)=>total+Number(row.amount_cents),0);
+  const paid=Number(invoice.paid_cents);
   const due=Math.max(0,Number(invoice.amount_cents)-paid);
   return <main className="min-h-screen bg-[#101010] px-4 py-6 text-[#1b1b1b] print:bg-white print:p-0">
     <div className="mx-auto max-w-3xl space-y-4">

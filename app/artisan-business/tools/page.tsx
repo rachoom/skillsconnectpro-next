@@ -12,8 +12,7 @@ export const metadata: Metadata = { title: 'Provider Business Tools | Skills Con
 type Customer = { id: string; name: string; phone: string; email: string; address: string };
 type Quote = { id: string; customer_id: string; title: string; status: string; total_cents: number; created_at: string };
 type Job = { id: string; quote_id: string; status: string; scheduled_for: string | null };
-type Invoice = { id: string; job_id: string; invoice_number: string; amount_cents: number; due_on: string | null };
-type Payment = { id: string; invoice_id: string; amount_cents: number; method: string };
+type Invoice = { id: string; job_id: string; invoice_number: string; amount_cents: number; paid_cents: number; due_on: string | null };
 
 const notices: Record<string, string> = {
   'customer-added': 'Customer saved.',
@@ -54,27 +53,24 @@ function Empty({text}: {text:string}) {
 export default async function ProviderBusinessTools({ searchParams }:{searchParams:Promise<{notice?:string}>}) {
   const { supabase, providerId } = await requireProviderBusinessAccount();
   const query = await searchParams;
-  const [customerResult, quoteResult, jobResult, invoiceResult, paymentResult] = await Promise.all([
+  const [customerResult, quoteResult, jobResult, invoiceResult, summaryResult] = await Promise.all([
     supabase.from('provider_business_customers').select('id,name,phone,email,address').eq('provider_id', providerId).order('created_at', {ascending:false}).limit(200),
     supabase.from('provider_business_quotes').select('id,customer_id,title,status,total_cents,created_at').eq('provider_id', providerId).order('created_at', {ascending:false}).limit(200),
     supabase.from('provider_business_jobs').select('id,quote_id,status,scheduled_for').eq('provider_id', providerId).order('created_at', {ascending:false}).limit(200),
-    supabase.from('provider_business_invoices').select('id,job_id,invoice_number,amount_cents,due_on').eq('provider_id', providerId).order('issued_at', {ascending:false}).limit(200),
-    supabase.from('provider_business_payments').select('id,invoice_id,amount_cents,method').eq('provider_id', providerId).order('created_at', {ascending:false}).limit(1000),
+    supabase.from('provider_business_invoices').select('id,job_id,invoice_number,amount_cents,paid_cents,due_on').eq('provider_id', providerId).order('issued_at', {ascending:false}).limit(200),
+    supabase.rpc('provider_business_summary', {p_provider_id: providerId}),
   ]);
 
-  const error = [customerResult, quoteResult, jobResult, invoiceResult, paymentResult].find(r => r.error)?.error;
+  const error = [customerResult, quoteResult, jobResult, invoiceResult, summaryResult].find(r => r.error)?.error;
   const customers = (customerResult.data ?? []) as Customer[];
   const quotes = (quoteResult.data ?? []) as Quote[];
   const jobs = (jobResult.data ?? []) as Job[];
   const invoices = (invoiceResult.data ?? []) as Invoice[];
-  const payments = (paymentResult.data ?? []) as Payment[];
+  const summary = summaryResult.data?.[0];
   const customerName = new Map(customers.map(c => [c.id, c.name]));
   const quoteById = new Map(quotes.map(q => [q.id, q]));
   const invoiceByJob = new Map(invoices.map(i => [i.job_id, i]));
   const jobByQuote = new Map(jobs.map(j => [j.quote_id, j]));
-  const paidByInvoice = new Map<string, number>();
-  for (const payment of payments) paidByInvoice.set(payment.invoice_id, (paidByInvoice.get(payment.invoice_id) ?? 0) + Number(payment.amount_cents));
-  const receivable = invoices.reduce((sum, i) => sum + Math.max(0, Number(i.amount_cents) - (paidByInvoice.get(i.id) ?? 0)), 0);
 
   return <main className="min-h-screen bg-[#0b0b0b] px-4 py-6 text-[#f5efe0] sm:px-6" data-workspace-shell data-workspace-content>
     <div className="mx-auto max-w-6xl space-y-6">
@@ -87,14 +83,15 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
       </header>
 
       {query.notice && notices[query.notice] && <p role="status" className="rounded-xl border border-amber-300/50 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">{notices[query.notice]}</p>}
-      {error ? <section className={card}><h2 className="text-xl font-bold">Business tools not ready</h2><p className="mt-3 text-[#d7cab2]">The new business records could not be loaded. The database migration may still need to be applied in this environment. Existing marketplace and property management tools are unaffected.</p></section> :
+      {error || !summary ? <section className={card}><h2 className="text-xl font-bold">Business tools not ready</h2><p className="mt-3 text-[#d7cab2]">The new business records could not be loaded. The database migration may still need to be applied in this environment. Existing marketplace and property management tools are unaffected.</p></section> :
       <>
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Business summary">
-          {[['Customers', customers.length.toString()], ['Quotations', quotes.length.toString()], ['Jobs', jobs.length.toString()], ['Outstanding', money(receivable)]].map(([title,value])=>
+          {[['Customers', String(summary.customer_count)], ['Quotations', String(summary.quote_count)], ['Jobs', String(summary.job_count)], ['Outstanding', money(summary.outstanding_cents)]].map(([title,value])=>
             <div key={title} className="rounded-xl border border-amber-300/20 bg-[#191714] p-4"><p className="text-xs text-[#d5c9b3]">{title}</p><strong className="mt-1 block break-words text-xl text-amber-200">{value}</strong></div>
           )}
         </section>
 
+        <p className="text-xs text-[#c4b79d]">Totals include all your records. The lists below show recent activity (up to 8 customers, 12 quotations, 30 jobs and 30 invoices); the quotation form includes the latest 200 customers.</p>
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <section className={card} id="customers">
             <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Step 1</p>
@@ -115,8 +112,8 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
 
           <section className={card} id="quotes">
             <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Step 2</p>
-            <h2 className="mt-1 text-xl font-bold">Smart quotation foundation</h2>
-            <p className="mb-4 mt-2 text-sm text-[#c7bba7]">Enter materials, labour and transport. SCP calculates a transparent total. AI assistance can be layered on later.</p>
+            <h2 className="mt-1 text-xl font-bold">Quotations</h2>
+            <p className="mb-4 mt-2 text-sm text-[#c7bba7]">Enter materials, labour and transport. SCP calculates a transparent total. </p>
             <form action={addProviderQuote} className="space-y-3">
               <label className={label}>Customer
                 <select className={input+' mt-1'} name="customer_id" required defaultValue="" disabled={!customers.length}>
@@ -188,7 +185,7 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
             <p className="mb-4 mt-2 text-sm text-[#c7bba7]">Issue an invoice after completing a job, then record payments you actually receive. Payment entries are not gateway transactions.</p>
             <div className="space-y-3">
               {invoices.length ? invoices.slice(0,30).map(i=>{
-                const paid = paidByInvoice.get(i.id) || 0;
+                const paid = Number(i.paid_cents);
                 const outstanding = Math.max(0, Number(i.amount_cents)-paid);
                 return <article className="rounded-xl border border-white/10 bg-black/25 p-3" key={i.id}>
                   <strong className="break-all text-sm text-amber-100">{i.invoice_number}</strong>
@@ -196,6 +193,7 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
                   <Link className={secondary+' mt-3'} href={'/artisan-business/tools/invoice/'+i.id}>View / print invoice</Link>
                   {outstanding>0 && <form action={recordProviderPayment} className="mt-3 space-y-2 border-t border-white/10 pt-3">
                     <input type="hidden" name="invoice_id" value={i.id}/>
+                    <input type="hidden" name="payment_id" value={crypto.randomUUID()}/>
                     <div className="grid grid-cols-2 gap-2">
                       <Field name="amount" type="number" min="0.01" max={(outstanding/100).toFixed(2)} step="0.01">Amount received (R)</Field>
                       <label className={label}>Method <select className={input+' mt-1'} name="method" defaultValue="bank_transfer">

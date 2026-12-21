@@ -64,24 +64,10 @@ export async function acceptProviderQuote(data: FormData) {
   const quoteId = field(data, 'quote_id', 36);
   const scheduledFor = field(data, 'scheduled_for', 10);
   if (!validId(quoteId) || (scheduledFor && !/^\d{4}-\d{2}-\d{2}$/.test(scheduledFor))) done('invalid-input');
-  const { data: quote, error } = await supabase.from('provider_business_quotes')
-    .select('id,status').eq('provider_id', providerId).eq('id', quoteId).maybeSingle();
-  if (error || !quote || quote.status === 'declined') done('not-available');
-
-  const { data: priorJob, error: lookupError } = await supabase.from('provider_business_jobs')
-    .select('id').eq('provider_id', providerId).eq('quote_id', quoteId).maybeSingle();
-  if (lookupError) done('save-failed');
-  if (priorJob) done('job-added');
-
-  if (quote.status !== 'accepted') {
-    const updated = await supabase.from('provider_business_quotes').update({ status: 'accepted' })
-      .eq('provider_id', providerId).eq('id', quoteId).in('status', ['draft', 'sent']).select('id').maybeSingle();
-    if (updated.error || !updated.data) done('save-failed');
-  }
-  const inserted = await supabase.from('provider_business_jobs').insert({
-    provider_id: providerId, quote_id: quoteId, scheduled_for: scheduledFor || null,
+  const { error } = await supabase.rpc('provider_business_accept_quote', {
+    p_provider_id: providerId, p_quote_id: quoteId, p_scheduled_for: scheduledFor || null,
   });
-  if (inserted.error && inserted.error.code !== '23505') done('save-failed');
+  if (error) done(error.message?.includes('Quotation unavailable') ? 'not-available' : 'save-failed');
   done('job-added');
 }
 
@@ -121,16 +107,24 @@ export async function issueProviderInvoice(data: FormData) {
 export async function recordProviderPayment(data: FormData) {
   const { supabase, providerId } = await requireProviderBusinessAccount();
   const invoiceId = field(data, 'invoice_id', 36);
+  const paymentId = field(data, 'payment_id', 36);
   const amount = money(field(data, 'amount', 24));
   const method = field(data, 'method', 24);
   const reference = field(data, 'reference', 140);
   const receivedOn = field(data, 'received_on', 10);
-  if (!validId(invoiceId) || amount === null || amount <= 0 || !['cash','bank_transfer','card','other'].includes(method)
+  if (!validId(invoiceId) || !validId(paymentId) || amount === null || amount <= 0 || !['cash','bank_transfer','card','other'].includes(method)
     || reference.length > 140 || !/^\d{4}-\d{2}-\d{2}$/.test(receivedOn)) done('invalid-input');
   const inserted = await supabase.from('provider_business_payments').insert({
-    provider_id: providerId, invoice_id: invoiceId,
+    id: paymentId, provider_id: providerId, invoice_id: invoiceId,
     amount_cents: amount, method, reference, received_on: receivedOn,
   });
-  if (inserted.error) done(inserted.error.message?.includes('exceeds outstanding') ? 'amount-too-high' : 'save-failed');
+  if (inserted.error) {
+    // A retry of the same form must not record the payment twice.
+    const prior = await supabase.from('provider_business_payments')
+      .select('invoice_id,amount_cents,method,reference,received_on').eq('provider_id', providerId).eq('id', paymentId).maybeSingle();
+    if (!prior.error && prior.data && prior.data.invoice_id === invoiceId && Number(prior.data.amount_cents) === amount
+      && prior.data.method === method && prior.data.reference === reference && prior.data.received_on === receivedOn) done('payment-added');
+    done(inserted.error.message?.includes('exceeds outstanding') ? 'amount-too-high' : 'save-failed');
+  }
   done('payment-added');
 }
