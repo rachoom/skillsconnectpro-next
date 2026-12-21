@@ -396,3 +396,26 @@
 .scope [data-provider-lead-lock] a:not([data-provider-unlock]) { color: var(--scp-accent-text); min-height: 44px; }
 .scope [data-provider-lead-lock] span[class*='bg-[#'] strong { color: inherit !important; }
 .scope [data-provider-lead-lock] span[class*='text-[#FFE067]'] { color: var(--scp-accent-text); }
+
+
+/* Align the invitation and job brief with the wider SCP workspace. */
+.scope { --provider-text: #f8f0dd; --provider-muted: #c6c0b2; }
+.scope [data-provider-header] {
+  border-color: #776337 !important;
+  border-top: 3px solid #d1a943 !important;
+  background: radial-gradient(circle at 95% 5%,rgba(219,176,55,.16),transparent 19rem),linear-gradient(145deg,#191815,#0b0b0a) !important;
+}
+.scope [data-provider-header] h1 { font-family: Georgia,serif; font-weight: 600; letter-spacing: -.025em; color: #fbf2dc !important; }
+.scope [data-provider-header] > div:first-child { gap: .7rem; }
+.scope [data-provider-job-card] { border-color: #625331 !important; border-radius: 1.4rem !important; background: linear-gradient(145deg,#171612,#10100e) !important; }
+.scope [data-provider-job-card] h2 { color: #fbf2dc !important; font-family: Georgia,serif; font-size: 1.35rem; font-weight: 600; }
+.scope [data-provider-job-card] [data-job-fact] { border-color: #55492f !important; background: #1b1914 !important; }
+.scope [data-provider-job-card] [data-job-fact] p:first-child { color: #bdb6a6 !important; }
+.scope [data-provider-job-card] [data-job-fact] p:last-child { color: #f8f0dd !important; }
+:global(html[data-scp-theme='light']) .scope { --provider-text:#252116; --provider-muted:#514d43; }
+:global(html[data-scp-theme='light']) .scope [data-provider-header] { background:linear-gradient(145deg,#fffdf6,#f6efdf) !important; border-color:#c2aa70 !important; }
+:global(html[data-scp-theme='light']) .scope [data-provider-header] h1, :global(html[data-scp-theme='light']) .scope [data-provider-job-card] h2 { color:#2b2518 !important; }
+:global(html[data-scp-theme='light']) .scope [data-provider-job-card] { background:linear-gradient(145deg,#fffefa,#f8f2e5) !important; border-color:#cdbd95 !important; }
+:global(html[data-scp-theme='light']) .scope [data-provider-job-card] [data-job-fact] { background:#f7f1e3 !important; border-color:#d9cba8 !important; }
+:global(html[data-scp-theme='light']) .scope [data-provider-job-card] [data-job-fact] p:first-child { color:#5d5546 !important; }
+:global(html[data-scp-theme='light']) .scope [data-provider-job-card] [data-job-fact] p:last-child { color:#282216 !important; }

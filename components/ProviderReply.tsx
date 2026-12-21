@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import {
   ArrowDown,
   ArrowUpRight,
@@ -28,6 +29,12 @@ export const providerReplyOptions = {
   estimate: { title: 'Send estimate', helper: 'Share a preliminary price range', isiZulu: 'Thumela isilinganiso sentengo', icon: Banknote },
   need_information: { title: 'Request details', helper: 'Ask the customer a question', isiZulu: 'Cela imininingwane eyengeziwe', icon: CircleHelp },
   declined: { title: 'Decline this job', helper: 'Let the customer know you can’t assist', isiZulu: 'Angitholakali kulo msebenzi', icon: XCircle },
+};
+
+const replyArtwork: Partial<Record<ProviderResponseType, string>> = {
+  available_now: 'scheduling', available_today: 'scheduling', available_tomorrow: 'scheduling',
+  available_this_week: 'scheduling', available_next_week: 'scheduling', site_visit: 'maintenance',
+  estimate: 'quotations', need_information: 'documents',
 };
 
 const steps = [
@@ -67,7 +74,7 @@ export function ProviderReplyHeading({ bilingual, state, updating = false }: {
     <>
       <ProviderReplyProgress state={state} />
       <div className={styles.formHeading}>
-        <span className={styles.headingIcon}><MessageSquare size={23} aria-hidden="true" /></span>
+        <span className={styles.headingIcon}><Image src="/images/business/icons/contractors.webp" width={64} height={64} alt="" aria-hidden="true" /></span>
         <div>
           <h2 id="provider-reply-heading" tabIndex={-1}>{updating ? 'Update your reply' : 'How can you help?'}</h2>
           {bilingual && <span className={styles.translation} lang="zu">Ungasiza kanjani?</span>}
@@ -95,7 +102,7 @@ export function ProviderReplyChoice({ value, selected, bilingual, onChoose }: {
       onClick={() => onChoose(value)}
     >
       <span className={styles.choiceTop}>
-        <span className={styles.choiceIcon}><Icon size={19} aria-hidden="true" /></span>
+        <span className={styles.choiceIcon}>{replyArtwork[value] ? <Image src={`/images/business/icons/${replyArtwork[value]}.webp`} width={52} height={52} alt="" aria-hidden="true" /> : <Icon size={19} aria-hidden="true" />}</span>
         <span className={styles.choiceIndicator} aria-hidden="true">{selected && <Check size={13} strokeWidth={3} />}</span>
       </span>
       <span className={styles.choiceCopy}>
