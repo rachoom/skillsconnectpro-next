@@ -46,7 +46,7 @@
 }
 
 .scope[data-scroll-ready='true'] :global([data-scroll-reveal='block'][data-scroll-visible='true']) {
-  box-shadow: 0 28px 64px -48px rgba(245,197,24,.26);
+  box-shadow: 0 28px 64px -48px rgba(220, 168, 77,.26);
 }
 
 /* Mobile motion uses a shorter distance and duration so the experience stays quick. */

@@ -11,8 +11,13 @@
 .content h1{font:500 clamp(2.6rem,6vw,5rem)/1.07 Georgia,'Times New Roman',serif;letter-spacing:-.04em;color:#fff3e0;margin:16px 0 22px;}
 .content h1 span{color:#ecc36b;}
 .content>p{max-width:540px;font-size:1.04rem;line-height:1.65;color:#dfd3c1;}
-.cta{display:inline-flex;gap:12px;align-items:center;justify-content:center;margin:22px 0 19px;padding:17px 24px;min-height:55px;text-decoration:none;background:linear-gradient(120deg,#ffe784,#ffd62e);color:#1c1506;font-weight:850;border-radius:13px;box-shadow:0 6px 18px #0006;}
+.cta{display:inline-flex;gap:12px;align-items:center;justify-content:center;margin:22px 0 19px;padding:17px 24px;min-height:55px;text-decoration:none;background:var(--scp-glow-fill);color:#1c1506;font-weight:850;border-radius:13px;box-shadow:0 6px 18px #0006;}
 .cta:focus-visible{outline:3px solid white;outline-offset:4px;}
 .content .note{display:flex;align-items:flex-start;gap:8px;margin:7px 0;color:#e1d2b8;font-size:.79rem;line-height:1.5;}
 .note svg{flex:none;color:#e6c36c;}
 @media(max-width:650px){.page{padding:14px;}.card{min-height:610px;border-radius:18px;align-items:flex-end;}.card::before{background:linear-gradient(180deg,#08080548 0%,#080806a8 22%,#070706f7 49%,#070706 90%);}.photo img{object-position:60% 26%;}.content{padding:25px;}.brand{margin-bottom:38px;}.content h1{font-size:clamp(2.3rem,10vw,3.5rem);}.content>p{font-size:.94rem;}.cta{width:100%;padding:15px 12px;}}
+
+/* Shared SCP Golden Glow edge, without changing layout or status styling. */
+@media screen {
+  :global(html[data-scp-theme]) :is(.card) { border-color: var(--scp-glow-edge) !important; }
+}

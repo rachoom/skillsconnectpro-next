@@ -37,7 +37,7 @@ export const LaunchThemeRepair = () => {
       html[data-scp-theme='dark'] body[data-scp-surface='intake'] main > div > section[class~='space-y-5'] > div {
         border: 1px solid rgba(220,185,130,.36) !important;
         background:
-          radial-gradient(circle at 100% 0%, rgba(245,197,24,.055), transparent 18rem),
+          radial-gradient(circle at 100% 0%, rgba(220, 168, 77,.055), transparent 18rem),
           linear-gradient(145deg, rgba(31,22,17,.96), rgba(12,27,19,.95)) !important;
         color: #f5efe3 !important;
         box-shadow: 0 30px 72px -38px rgba(0,0,0,.94), inset 0 1px 0 rgba(255,255,255,.06) !important;
@@ -70,7 +70,7 @@ export const LaunchThemeRepair = () => {
       html[data-scp-theme='light'] body[data-scp-surface='intake'] main > div > section[class~='space-y-5'] > div {
         border: 2px solid rgba(91,55,24,.58) !important;
         background:
-          radial-gradient(circle at 100% 0%, rgba(245,197,24,.1), transparent 19rem),
+          radial-gradient(circle at 100% 0%, rgba(220, 168, 77,.1), transparent 19rem),
           linear-gradient(145deg, rgba(255,252,243,.98), rgba(244,234,214,.96)) !important;
         color: #261a12 !important;
         box-shadow: 0 28px 64px -36px rgba(78,47,21,.54), inset 0 1px 0 rgba(255,255,255,.96) !important;
@@ -97,7 +97,7 @@ export const LaunchThemeRepair = () => {
       html[data-scp-theme='dark'] body[data-scp-surface='customer'] main {
         background:
           radial-gradient(circle at 8% 0%, rgba(47,103,74,.18), transparent 28rem),
-          radial-gradient(circle at 96% 38%, rgba(245,197,24,.07), transparent 26rem),
+          radial-gradient(circle at 96% 38%, rgba(220, 168, 77,.07), transparent 26rem),
           #100b08 !important;
         color: #f5efe3 !important;
       }
@@ -112,7 +112,7 @@ export const LaunchThemeRepair = () => {
 
       html[data-scp-theme='light'] body[data-scp-surface='customer'] main {
         background:
-          radial-gradient(circle at 8% 0%, rgba(245,197,24,.1), transparent 26rem),
+          radial-gradient(circle at 8% 0%, rgba(220, 168, 77,.1), transparent 26rem),
           radial-gradient(circle at 95% 34%, rgba(47,103,74,.08), transparent 30rem),
           #f2ecdf !important;
         color: #261a12 !important;
@@ -150,7 +150,7 @@ export const LaunchThemeRepair = () => {
       html[data-scp-theme='light'] body[data-scp-surface='customer'] main [class*='bg-black/'],
       html[data-scp-theme='light'] body[data-scp-surface='customer'] main [class*='bg-white/10'] {
         border-color: rgba(104,65,27,.25) !important;
-        background: rgba(245,197,24,.1) !important;
+        background: rgba(220, 168, 77,.1) !important;
         color: #493019 !important;
       }
 

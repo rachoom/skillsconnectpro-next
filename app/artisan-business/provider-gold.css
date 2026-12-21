@@ -1,17 +1,8 @@
-/* Pilot for the SCP golden-glow design system. Opt-in only; no global palette changes.
+/* Provider-specific application of the shared SCP Golden Glow design system.
    Warm metallic highlight, readable text, fine asymmetric edges and static glow.
    All provider state colours (verified, paused, errors) remain semantic. */
 @media screen {
   html body [data-provider-gold][data-workspace-shell] {
-    --scp-glow-highlight: #fff0c5;
-    --scp-glow-gold: #f2c879;
-    --scp-glow-mid: #dca84d;
-    --scp-glow-bronze: #a66c28;
-    --scp-glow-ink: #211507;
-    --scp-glow-fill: linear-gradient(145deg,#fff0c5 0%,#f9d98e 29%,#edbb58 66%,#d99a3f 100%);
-    --scp-glow-line: #97713d;
-    --scp-glow-edge: #d5ae65 #8a622d #6d4e2a #bb904b;
-    --scp-glow-shadow: inset 0 1px 0 #ffdf9826, 0 0 14px #d39a3c10;
     --workspace-heading: var(--scp-glow-gold) !important;
     --workspace-gold: var(--scp-glow-gold) !important;
     --workspace-line: var(--scp-glow-line) !important;
@@ -28,9 +19,6 @@
     --workspace-gold: #79501c !important;
     --scp-accent-text: #79501c !important;
     --scp-accent-tint: #fff5df;
-    --scp-glow-line: #b6945c;
-    --scp-glow-edge: #d5b371 #b6945c #a9844e #c7a469;
-    --scp-glow-shadow: inset 0 1px 0 #fff5dd, 0 4px 18px #976c2410;
   }
   html body [data-provider-gold][data-workspace-shell] :is([data-gold-card],[data-module-tile]) {
     border: 1px solid var(--scp-glow-line) !important;

@@ -1,6 +1,6 @@
 .dock{position:fixed;z-index:110;right:max(.85rem,env(safe-area-inset-right));bottom:calc(5.4rem + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:3px;padding:4px;border:1px solid #b8953f;border-radius:16px;background:rgba(13,13,12,.94);color:#f4e5b1;box-shadow:0 6px 24px #0005;backdrop-filter:blur(12px);font:700 .82rem/1.2 system-ui,sans-serif}
 .dock button,.dock a{display:inline-flex;gap:6px;min-height:44px;min-width:44px;align-items:center;justify-content:center;padding:9px 12px;border:0;border-radius:11px;background:transparent;color:inherit;text-decoration:none;cursor:pointer;font:inherit}
-.dock button{background:#ffda20;color:#171300}
+.dock button{background:var(--scp-glow-fill);color:#171300}
 .dock a:hover{background:#2b2515}
 .dock :is(button,a):focus-visible{outline:2px solid #eac749;outline-offset:2px}
 :global(body:has([data-workspace-shell])) .dock{bottom:max(.85rem,env(safe-area-inset-bottom))}
@@ -12,3 +12,8 @@
 @media print{.dock{display:none!important}}
 
 :global(body:has([data-scp-theme-location='plans-corner'])) .dock{bottom:calc(4.6rem + env(safe-area-inset-bottom,0px))}
+
+@media screen {
+  :global(html[data-scp-theme]) .dock { border-color: var(--scp-glow-edge); }
+  :global(html[data-scp-theme]) .dock button { background: var(--scp-glow-fill); color: var(--scp-glow-ink); }
+}

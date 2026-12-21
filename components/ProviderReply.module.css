@@ -50,7 +50,7 @@
   padding: 8px 12px;
   border: 1px solid var(--scp-action-border);
   border-radius: 10px;
-  background: var(--scp-action-yellow);
+  background: var(--scp-glow-fill);
   color: var(--scp-action-ink);
   font-size: 13px;
   font-weight: 800;
@@ -87,7 +87,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--scp-action-yellow);
+  background: var(--scp-glow-fill);
   box-shadow: inset 0 0 0 1px var(--scp-action-border);
   transform: scaleX(0);
   transform-origin: left;
@@ -131,7 +131,7 @@
   place-items: center;
   border: 1px solid var(--scp-action-border);
   border-radius: 14px;
-  background: var(--scp-action-yellow);
+  background: var(--scp-glow-fill);
   color: var(--scp-action-ink);
 }
 
@@ -212,7 +212,7 @@
 }
 .choiceTranslation { font-size: .72rem; }
 .choice[aria-pressed='true'] {
-  background: var(--scp-action-yellow);
+  background: var(--scp-glow-fill);
   border-color: var(--scp-action-border);
   color: var(--scp-action-ink);
 }
@@ -350,7 +350,7 @@
   padding: 8px 14px;
   border: 1px solid var(--scp-action-border);
   border-radius: 12px;
-  background: var(--scp-action-yellow);
+  background: var(--scp-glow-fill);
   color: var(--scp-action-ink);
   text-align: left;
   font-size: .96rem;
@@ -380,7 +380,7 @@
   height: 66px;
   border: 1px solid var(--scp-action-border);
   border-radius: 21px;
-  background: var(--scp-action-yellow);
+  background: var(--scp-glow-fill);
   color: var(--scp-action-ink);
   animation: confirm 320ms cubic-bezier(.2,.8,.3,1.2) both;
 }
@@ -464,7 +464,7 @@
 .choiceIcon { width: 47px; height: 43px; border: 1px solid #8b7133; border-radius: 11px; overflow: hidden; }
 .choiceTitle { color: inherit; font-size: .94rem; }
 .choiceHint, .choiceTranslation { color: #c8c2b4; }
-.choice[aria-pressed='true'] { background: linear-gradient(135deg,#f7d648,#ffdf22); border-color: #f8dd6c; box-shadow: 0 0 0 2px rgba(247,208,69,.22); color: #201900; }
+.choice[aria-pressed='true'] { background: var(--scp-glow-fill); border-color: #f8dd6c; box-shadow: 0 0 0 2px rgba(247,208,69,.22); color: #201900; }
 .choice[aria-pressed='true'] :is(.choiceHint,.choiceTranslation) { color: #342b09; }
 .choice[data-provider-decline] { min-height: 72px; grid-template-columns: 47px minmax(0,1fr); background: #1a1815; }
 .choice[data-provider-decline] .choiceIndicator { top: 50%; transform: translateY(-50%); }
@@ -497,3 +497,8 @@
 
 /* Keep the submit control reachable above the app's floating navigation dock. */
 .actions { position: static; padding-bottom: max(6rem, calc(5rem + env(safe-area-inset-bottom))); }
+
+/* Shared SCP Golden Glow edge, without changing layout or status styling. */
+@media screen {
+  :global(html[data-scp-theme]) :is(.form) { border-color: var(--scp-glow-edge) !important; }
+}

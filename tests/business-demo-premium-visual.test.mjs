@@ -56,5 +56,5 @@ test('mobile-first cream-and-gold design supports touch, dark/light themes and r
  assert.match(css,/:global\(html\[data-scp-theme='light'\]\) \.page/);
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(css,/\.page a:focus-visible,\.page button:focus-visible/);
- assert.match(css,/background:linear-gradient\(120deg,#ffe34c,#f7c82b\)/);
+ assert.match(css,/background\s*:\s*var\(--scp-glow-fill\)/);
 });

@@ -170,7 +170,7 @@ export const CameraAssistant: React.FC<CameraAssistantProps> = ({ onSearch, onLo
               
               {isProcessing && (
                 <div className="absolute inset-0 bg-brand-yellow/10 flex flex-col items-center justify-center backdrop-blur-sm">
-                  <div className="w-full h-1 bg-brand-yellow absolute top-0 animate-[scan_2s_ease-in-out_infinite] shadow-[0_0_20px_#facc15]" />
+                  <div className="w-full h-1 bg-brand-yellow absolute top-0 animate-[scan_2s_ease-in-out_infinite] shadow-[0_0_20px_#dca84d]" />
                   <ScanLine className="text-brand-yellow w-16 h-16 animate-pulse mb-4" />
                   <p className="text-brand-yellow font-black tracking-widest animate-pulse">ANALYZING IMAGE...</p>
                 </div>

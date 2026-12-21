@@ -42,7 +42,7 @@ export function IntakeChromePolish() {
         border-color: var(--intake-yellow) !important;
         background: var(--intake-yellow) !important;
         color: #090909 !important;
-        box-shadow: 0 10px 28px rgba(245,197,24,.18) !important;
+        box-shadow: 0 10px 28px rgba(220, 168, 77,.18) !important;
       }
 
       body[data-scp-surface='intake'] nav[aria-label='Job request navigation'] [data-intake-nav-action='help'] [data-intake-nav-icon] {

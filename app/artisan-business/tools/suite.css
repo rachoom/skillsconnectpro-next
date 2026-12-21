@@ -1,15 +1,15 @@
 /* Scoped because the wider application has light/dark workspace overrides.
    The business workspace deliberately keeps its high-contrast black/cream palette. */
 html [data-provider-suite][data-workspace-shell] {
-  --workspace-heading:#fff2d2 !important;
-  --workspace-gold:#ffe14b !important;
+  --workspace-heading:var(--scp-glow-gold) !important;
+  --workspace-gold:var(--scp-glow-gold) !important;
   background:#0b0b0b !important;
   color:#f5efe0 !important;
   color-scheme:dark;
   padding-bottom:calc(7.5rem + env(safe-area-inset-bottom, 0px));
 }
 html[data-scp-theme] [data-provider-suite][data-workspace-shell] :is(h1,h2,h3) {
-  color:#fff2d2 !important;
+  color:var(--scp-glow-gold) !important;
   font-family:inherit !important;
   font-weight:750 !important;
   line-height:1.18;
@@ -20,18 +20,18 @@ html[data-scp-theme] [data-provider-suite][data-workspace-shell] label { color:#
 [data-provider-suite] :is(input,select,textarea,button,a[data-tool-link]) {max-width:100%;min-height:44px;}
 [data-provider-suite] :is(input,select,textarea) {font-size:16px;}
 [data-provider-suite] :is(p,strong,small,h1,h2) {overflow-wrap:anywhere;}
-[data-provider-suite] :is(button,a):focus-visible {outline:2px solid #ffe14b;outline-offset:3px;}
+[data-provider-suite] :is(button,a):focus-visible {outline:2px solid var(--scp-glow-mid);outline-offset:3px;}
 [data-provider-suite] button:disabled {opacity:.48;cursor:not-allowed;}
 [data-provider-suite] .provider-tool-nav {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;
 }
 [data-provider-suite] .provider-tool-nav a {
   display:flex;align-items:center;gap:.55rem;justify-content:flex-start;min-width:0;
-  min-height:58px;padding:.75rem;border-radius:.85rem;border:1px solid #a88b3b;
+  min-height:58px;padding:.75rem;border-radius:.85rem;border:1px solid var(--scp-glow-line);border-color:var(--scp-glow-edge);
   background:#191714;color:#fff2d2;font-weight:700;font-size:.875rem;text-decoration:none;
 }
-[data-provider-suite] .provider-tool-nav a svg {flex-shrink:0;color:#ffe14b;}
-[data-provider-suite] .provider-tool-nav a:hover {border-color:#ffe14b;background:#282215;}
+[data-provider-suite] .provider-tool-nav a svg {flex-shrink:0;color:#f2c879;}
+[data-provider-suite] .provider-tool-nav a:hover {border-color:var(--scp-glow-mid);background:#282215;}
 [data-provider-suite] [data-suite-notice] {scroll-margin-top:1rem;}
 [data-provider-suite] form button[type=submit] {min-width:min(100%,8rem);}
 [data-provider-document] {padding-bottom:calc(7.5rem + env(safe-area-inset-bottom, 0px));}

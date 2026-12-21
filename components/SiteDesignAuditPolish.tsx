@@ -17,7 +17,7 @@ export const SiteDesignAuditPolish = () => {
   return (
   <style>{`
     :root {
-      --scp-gold: #f5c518;
+      --scp-gold: #f2c879;
       --scp-gold-deep: #765000;
       --scp-forest: #173827;
       --scp-forest-strong: #102a1d;
@@ -68,7 +68,7 @@ export const SiteDesignAuditPolish = () => {
 
     /* Join: use a dark brand rail where the white logo and onboarding copy live. */
     html[data-scp-theme='light'] body[data-scp-surface='join'] header {
-      border-color: rgba(245, 197, 24, .24) !important;
+      border-color: rgba(220, 168, 77, .24) !important;
       background: linear-gradient(135deg, #12271b, #213d2d) !important;
       box-shadow: 0 20px 46px -34px rgba(16, 42, 29, .65) !important;
     }
@@ -79,7 +79,7 @@ export const SiteDesignAuditPolish = () => {
 
     html[data-scp-theme='light'] body[data-scp-surface='join'] main > div > section > div:first-child > div:first-child {
       border-color: rgba(118, 80, 0, .36) !important;
-      background: rgba(245, 197, 24, .12) !important;
+      background: rgba(220, 168, 77, .12) !important;
       color: #765000 !important;
     }
 
@@ -94,7 +94,7 @@ export const SiteDesignAuditPolish = () => {
     }
 
     html[data-scp-theme='light'] body[data-scp-surface='join'] main > div > section > div:last-child {
-      border: 1px solid rgba(245, 197, 24, .34) !important;
+      border: 1px solid rgba(220, 168, 77, .34) !important;
       background: linear-gradient(155deg, #1b3a2a, #10271c) !important;
       box-shadow: 0 30px 70px -40px rgba(16, 42, 29, .72) !important;
     }
@@ -109,9 +109,9 @@ export const SiteDesignAuditPolish = () => {
     }
 
     html[data-scp-theme='light'] body[data-scp-surface='estimator'] div.relative.z-10 {
-      border: 1px solid rgba(245, 197, 24, .38) !important;
+      border: 1px solid rgba(220, 168, 77, .38) !important;
       background:
-        radial-gradient(circle at 100% 0%, rgba(245, 197, 24, .1), transparent 20rem),
+        radial-gradient(circle at 100% 0%, rgba(220, 168, 77, .1), transparent 20rem),
         linear-gradient(145deg, #1c3b2b, #10271c) !important;
       color: #fffdf7 !important;
       box-shadow: 0 30px 72px -36px rgba(16, 42, 29, .72) !important;
@@ -137,7 +137,7 @@ export const SiteDesignAuditPolish = () => {
     html[data-scp-theme='light'] body[data-scp-surface='intake'] [class*='overlay'] {
       background:
         linear-gradient(180deg, rgba(239, 232, 217, .12), rgba(228, 219, 201, .22)),
-        radial-gradient(circle at 15% 5%, rgba(245, 197, 24, .06), transparent 28rem),
+        radial-gradient(circle at 15% 5%, rgba(220, 168, 77, .06), transparent 28rem),
         radial-gradient(circle at 86% 42%, rgba(47, 103, 74, .04), transparent 34rem) !important;
     }
 

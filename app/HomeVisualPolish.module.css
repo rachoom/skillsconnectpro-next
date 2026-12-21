@@ -1,5 +1,5 @@
 .scope {
-  --scp-gold: #f5c518;
+  --scp-gold: #f2c879;
   --scp-ink: #080806;
   --scp-cream: #fffaf0;
 }
@@ -22,7 +22,7 @@
   min-height: 60px;
   width: min(100%, 76rem);
   padding: 0 .55rem 0 .8rem;
-  border: 1px solid rgba(245,197,24,.22);
+  border: 1px solid rgba(220, 168, 77,.22);
   border-radius: 1.25rem;
   background: linear-gradient(180deg,rgba(13,12,10,.92),rgba(7,7,6,.86));
   box-shadow:
@@ -38,7 +38,7 @@
 
 .scope :global(nav[aria-label="Primary navigation"] > div:first-child > div:last-child > a[href="/join"]) {
   min-height: 40px;
-  border-color: rgba(245,197,24,.34);
+  border-color: rgba(220, 168, 77,.34);
   border-radius: .85rem;
   background: rgba(255,255,255,.055);
   color: #fff;
@@ -48,7 +48,7 @@
 .scope :global(nav[aria-label="Primary navigation"] button[aria-label="Toggle navigation"]) {
   width: 42px;
   height: 42px;
-  border-color: rgba(245,197,24,.25);
+  border-color: rgba(220, 168, 77,.25);
   border-radius: .85rem;
   background: linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.035));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
@@ -57,7 +57,7 @@
 .scope :global(nav[aria-label="Primary navigation"] > div:nth-child(2)) {
   width: min(calc(100% - 1.5rem), 34rem);
   margin: .45rem 0 0 auto;
-  border: 1px solid rgba(245,197,24,.18);
+  border: 1px solid rgba(220, 168, 77,.18);
   border-radius: 1.2rem;
   background: rgba(8,8,7,.97);
   box-shadow: 0 24px 60px -34px rgba(0,0,0,.96);
@@ -71,7 +71,7 @@
   padding-top: 4.5rem;
   border-bottom-left-radius: 2.2rem;
   border-bottom-right-radius: 2.2rem;
-  box-shadow: 0 28px 70px -54px rgba(245,197,24,.42);
+  box-shadow: 0 28px 70px -54px rgba(220, 168, 77,.42);
 }
 
 .scope :global(main > section:first-of-type)::before {
@@ -81,7 +81,7 @@
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(circle at 15% 30%,rgba(245,197,24,.08),transparent 26rem),
+    radial-gradient(circle at 15% 30%,rgba(220, 168, 77,.08),transparent 26rem),
     linear-gradient(180deg,rgba(255,255,255,.025),transparent 28%);
 }
 
@@ -103,7 +103,7 @@
   width: 28rem;
   height: 28rem;
   right: -14rem;
-  background: rgba(245,197,24,.075) !important;
+  background: rgba(220, 168, 77,.075) !important;
   filter: blur(110px) !important;
 }
 
@@ -119,7 +119,7 @@
 /* Assistant badge */
 .scope :global(main > section:first-of-type > div:nth-of-type(3) > div > div:first-child) {
   min-height: 34px;
-  border-color: rgba(245,197,24,.34);
+  border-color: rgba(220, 168, 77,.34);
   background: rgba(8,8,7,.58);
   color: #ffe46d;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.055);
@@ -137,8 +137,8 @@
 }
 
 .scope :global(main > section:first-of-type h1 span) {
-  color: #ffd83d;
-  text-shadow: 0 8px 28px rgba(245,197,24,.11);
+  color: #f2c879;
+  text-shadow: 0 8px 28px rgba(220, 168, 77,.11);
 }
 
 .scope :global(main > section:first-of-type h1 + p) {
@@ -153,10 +153,10 @@
   min-height: 56px;
   border: 1px solid rgba(255,221,83,.92);
   border-radius: 1rem;
-  background: linear-gradient(135deg,#ffdc43 0%,#f5c518 68%,#e9b90c 100%);
+  background: var(--scp-glow-fill);
   color: #151108;
   box-shadow:
-    0 18px 38px -24px rgba(245,197,24,.72),
+    0 18px 38px -24px rgba(220, 168, 77,.72),
     inset 0 1px 0 rgba(255,255,255,.55);
 }
 
@@ -194,14 +194,14 @@
 }
 
 .scope :global(main > section:first-of-type > div:nth-of-type(3) > div > div:nth-of-type(3) svg) {
-  color: #f5c518;
+  color: #f2c879;
 }
 
 /* Fourth direct div is the Find / Connect / Grow journey strip. */
 .scope :global(main > section:first-of-type > div:nth-of-type(4)) {
   width: min(calc(100% - 1.5rem),70rem);
   margin-top: 2.65rem;
-  border-color: rgba(245,197,24,.18);
+  border-color: rgba(220, 168, 77,.18);
   border-radius: 1.2rem;
   background: linear-gradient(180deg,rgba(12,12,10,.79),rgba(6,6,5,.86));
   box-shadow:
@@ -238,14 +238,14 @@
   padding-top: 5.3rem;
   border-top-left-radius: 2.2rem;
   border-top-right-radius: 2.2rem;
-  box-shadow: 0 -20px 54px -46px rgba(245,197,24,.42);
+  box-shadow: 0 -20px 54px -46px rgba(220, 168, 77,.42);
 }
 
 @media (hover:hover) {
   .scope :global(nav[aria-label="Primary navigation"] > div:first-child > div:last-child > a[href="/join"]:hover),
   .scope :global(nav[aria-label="Primary navigation"] button[aria-label="Toggle navigation"]:hover) {
-    border-color: rgba(245,197,24,.5);
-    background: rgba(245,197,24,.08);
+    border-color: rgba(220, 168, 77,.5);
+    background: rgba(220, 168, 77,.08);
   }
 
   .scope :global(main > section:first-of-type a[href="/assistant"]:hover svg) {
