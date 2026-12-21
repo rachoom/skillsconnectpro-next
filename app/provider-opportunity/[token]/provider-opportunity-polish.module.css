@@ -419,3 +419,10 @@
 :global(html[data-scp-theme='light']) .scope [data-provider-job-card] [data-job-fact] { background:#f7f1e3 !important; border-color:#d9cba8 !important; }
 :global(html[data-scp-theme='light']) .scope [data-provider-job-card] [data-job-fact] p:first-child { color:#5d5546 !important; }
 :global(html[data-scp-theme='light']) .scope [data-provider-job-card] [data-job-fact] p:last-child { color:#282216 !important; }
+
+/* Preserve readable labels on pale preview and invitation badges. */
+:global(html[data-scp-theme='light']) .scope [data-provider-header] [class*='rounded-full'] {
+  color: #5b4300 !important;
+  background: #f6edcf !important;
+  border-color: #bda66a !important;
+}
