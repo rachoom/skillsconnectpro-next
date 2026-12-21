@@ -7,7 +7,8 @@ export function commercialSandboxConfig(){
  const {url}=getSupabasePublicConfig();
  const staging=process.env.SCP_COMMERCIAL_STAGING_PROJECT_REF;
  const callback=process.env.SCP_COMMERCIAL_SANDBOX_URL;
- if(config.mode!=='sandbox'||!staging||new URL(url).hostname!==staging+'.supabase.co'||!callback)return null;
+ const adminUrl=process.env.SUPABASE_URL??url;
+ if(config.mode!=='sandbox'||!staging||new URL(url).hostname!==staging+'.supabase.co'||new URL(adminUrl).hostname!==staging+'.supabase.co'||!callback)return null;
  const base=new URL(callback);
  if(base.protocol!=='https:'||base.hostname.endsWith('skillsconnectpro.co.za'))return null;
  return {...config,baseUrl:base.origin};

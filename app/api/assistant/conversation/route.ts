@@ -1,6 +1,8 @@
 import { GoogleGenAI, ThinkingLevel, type Content } from '@google/genai';
 import { NextResponse } from 'next/server';
 import { assistantPhotoBase64Limit } from '@/services/assistantPhoto';
+import { commercialSandboxConfig } from '@/services/payments/commercialSandbox';
+import { resolveCommercialEntitlement } from '@/services/intelligence/resolveCommercialEntitlement';
 import { assistantWorkspaceReply } from '@/services/assistantAccountWorkspace';
 import { assistantChatUsage, markAiAttempt, releaseAiUsage, reserveAiUsage, settleAiUsage, withAiUsageCookie } from '@/services/aiUsageGuard';
 import {assistantIdentityInstruction,isAssistantIdentityQuestion,assistantIdentityReply} from '@/services/assistantIdentity.mjs';
@@ -11,7 +13,7 @@ import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-const model = 'gemini-3.8-flash';
+const pilotModel = 'gemini-3.8-flash';
 const headers = { 'Cache-Control': 'private, no-store', 'Content-Type': 'application/x-ndjson; charset=utf-8' };
 
 function readTurns(value: unknown): AssistantTurn[] {
@@ -82,6 +84,11 @@ export async function POST(request: Request) {
       logFailure('model_key');
       return guided(turns, { photo: Boolean(photo), notice: photo ? photoFallback : textFallback });
     }
+    const commercialMode=Boolean(commercialSandboxConfig());
+    const paid=commercialMode?await resolveCommercialEntitlement('personal'):null;
+    const model=commercialMode&&!paid?'gemini-3.5-flash-lite':pilotModel;
+    // Paid sandbox photo requests use the separate account-metered endpoint.
+    if(commercialMode&&photo&&paid)return guided(turns,{photo:true,notice:'Use flagship image analysis in the commercial subscription workspace to use your account allowance.'});
     const usage = await reserveAiUsage(request, assistantChatUsage(Boolean(photo)));
     if (!usage.allowed || !usage.reservation) {
       const reason = usage.allowed ? null : await usage.response.clone().json().catch(() => null);
