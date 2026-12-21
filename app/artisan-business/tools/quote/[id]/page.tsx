@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireProviderBusinessAccount } from '@/services/providerBusinessAccess';
-import { getSupabaseAdmin } from '@/services/supabaseAdmin';
+import { getProviderBusinessDocumentIssuer } from '@/services/providerBusinessDocuments';
 import { PrintDocumentButton } from '../../print-button';
 
 export const dynamic='force-dynamic';
@@ -20,13 +20,12 @@ export default async function ProviderPrintableQuote({params}:Props){
   const [customerResult,profileResult]=await Promise.all([
     supabase.from('provider_business_customers').select('name,email,phone,address')
       .eq('provider_id',providerId).eq('id',quote.customer_id).maybeSingle(),
-    getSupabaseAdmin().from('artisans').select('name,first_name,last_name,phone,email,location')
-      .eq('id',providerId).maybeSingle(),
+    getProviderBusinessDocumentIssuer(providerId),
   ]);
-  if(customerResult.error||!customerResult.data)notFound();
+  if(customerResult.error||!customerResult.data||!profileResult)notFound();
   const customer=customerResult.data;
-  const provider=profileResult.data;
-  const providerName=provider?.name||[provider?.first_name,provider?.last_name].filter(Boolean).join(' ')||'SCP Service Provider';
+  const provider=profileResult;
+  const providerName=provider.name;
   const rows=[['Materials',quote.materials_cents],['Labour',quote.labour_cents],['Transport',quote.travel_cents]] as const;
   return <main className="min-h-screen bg-[#101010] px-4 py-6 text-[#1b1b1b] print:bg-white print:p-0">
     <div className="mx-auto max-w-3xl space-y-4">

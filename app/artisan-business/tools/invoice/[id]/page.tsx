@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireProviderBusinessAccount } from '@/services/providerBusinessAccess';
-import { getSupabaseAdmin } from '@/services/supabaseAdmin';
+import { getProviderBusinessDocumentIssuer } from '@/services/providerBusinessDocuments';
 import { PrintDocumentButton } from '../../print-button';
 
 export const dynamic='force-dynamic';
@@ -20,17 +20,17 @@ export default async function ProviderPrintableInvoice({params}:Props){
   const invoice=invoiceResult.data;
   const [jobResult,profileResult]=await Promise.all([
     supabase.from('provider_business_jobs').select('id,quote_id').eq('provider_id',providerId).eq('id',invoice.job_id).maybeSingle(),
-    getSupabaseAdmin().from('artisans').select('name,first_name,last_name,phone,email,location').eq('id',providerId).maybeSingle(),
+    getProviderBusinessDocumentIssuer(providerId),
   ]);
-  if(jobResult.error||!jobResult.data)notFound();
+  if(jobResult.error||!jobResult.data||!profileResult)notFound();
   const quoteResult=await supabase.from('provider_business_quotes').select('id,title,description,customer_id')
     .eq('provider_id',providerId).eq('id',jobResult.data.quote_id).maybeSingle();
   if(quoteResult.error||!quoteResult.data)notFound();
   const customerResult=await supabase.from('provider_business_customers').select('name,email,phone,address')
     .eq('provider_id',providerId).eq('id',quoteResult.data.customer_id).maybeSingle();
   if(customerResult.error||!customerResult.data)notFound();
-  const provider=profileResult.data;
-  const providerName=provider?.name||[provider?.first_name,provider?.last_name].filter(Boolean).join(' ')||'SCP Service Provider';
+  const provider=profileResult;
+  const providerName=provider.name;
   const customer=customerResult.data;
   const paid=Number(invoice.paid_cents);
   const due=Math.max(0,Number(invoice.amount_cents)-paid);
