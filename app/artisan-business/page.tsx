@@ -31,6 +31,7 @@ import { providerAchievements } from '@/services/marketplace/providerAchievement
 import { providerPerformance, formatResponseTime } from '@/services/marketplace/providerPerformance.js';
 import styles from '../my-projects/workspace.module.css';
 import businessStyles from './business-console.module.css';
+import './provider-gold.css';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -92,7 +93,7 @@ export default async function ArtisanBusinessPage() {
     const pending = latestApplication?.status === 'pending';
 
     return (
-      <main className={`${styles.page} ${businessStyles.businessPage}`} data-workspace-shell data-workspace-content tabIndex={-1}>
+      <main className={`${styles.page} ${businessStyles.businessPage}`} data-workspace-shell data-workspace-content data-provider-gold tabIndex={-1}>
         <nav className={`${styles.nav} ${businessStyles.businessNav}`}>
           <div className={styles.navInner}>
             <div className={businessStyles.brandCluster}>
@@ -108,16 +109,16 @@ export default async function ArtisanBusinessPage() {
         </nav>
 
         <div className={styles.shell}><WorkspaceMenu visualIcons showLauncher title="Provider workspace" items={[{id:'access',visualIcon:'team',label:'Provider access',href:'#provider-access'},{id:'join',visualIcon:'partners',label:'Provider application',href:'/join'}]} workspaces={[{id:'projects',label:'My Projects',href:'/my-projects'},{id:'property',label:'Property Management',href:'/property-management',visualIcon:'properties'},{id:'home',label:'Home',href:'/'}]}/>
-          <section id="provider-access" className={`${styles.hero} ${businessStyles.businessHero}`}>
+          <section id="provider-access" className={`${styles.hero} ${businessStyles.businessHero}`} data-gold-card="hero">
             <div>
-              <span className={styles.eyebrow}>Provider access</span>
+              <span className={styles.eyebrow} data-gold-label>Provider access</span>
               <h1>Artisan tools stay separate until you join the provider network.</h1>
               <p>Your customer account can also become a provider account, but Skills Connect Pro activates business tools only after provider onboarding and approval.</p>
             </div>
           </section>
 
           <section className={styles.panelGrid}>
-            <div className={styles.panel}>
+            <div className={styles.panel} data-gold-card>
               {pending ? <Clock3 size={30} /> : <BriefcaseBusiness size={30} />}
               <h2>{pending ? 'Application under review' : 'Want to offer your services too?'}</h2>
               <p className={styles.subtle}>
@@ -126,17 +127,17 @@ export default async function ArtisanBusinessPage() {
                   : 'Apply as a service provider using the same account. Your homeowner projects remain private and separate from your provider business activity.'}
               </p>
               {!pending && (
-                <Link href="/join" className={styles.primaryLink} style={{ display: 'inline-flex', marginTop: 18 }}>
+                <Link href="/join" className={styles.primaryLink} data-gold-action style={{ display: 'inline-flex', marginTop: 18 }}>
                   Join as a provider <ArrowRight size={17} />
                 </Link>
               )}
             </div>
 
-            <aside className={styles.sidePanel}>
+            <aside className={styles.sidePanel} data-gold-card>
               <ShieldCheck />
               <h2>One login, two roles</h2>
               <p className={styles.subtle}>You do not need a second email address. Customer access and provider access can coexist, but each role has its own workspace and permissions.</p>
-              <Link href="/my-projects" className={styles.secondaryAction} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 18 }}>
+              <Link href="/my-projects" className={styles.secondaryAction} data-gold-outline style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 18 }}>
                 Back to My Projects
               </Link>
             </aside>
@@ -249,7 +250,7 @@ export default async function ArtisanBusinessPage() {
   const referralCounts=referral.error?null:referral.data?.providers?.[0]??{submitted:0,invited:0,responded:0,selected:0,fulfilled:0};
 
   return (
-    <main className={`${styles.page} ${businessStyles.businessPage}`} data-workspace-shell data-workspace-content tabIndex={-1}>
+    <main className={`${styles.page} ${businessStyles.businessPage}`} data-workspace-shell data-workspace-content data-provider-gold tabIndex={-1}>
       <nav className={`${styles.nav} ${businessStyles.businessNav}`}>
         <div className={styles.navInner}>
           <div className={businessStyles.brandCluster}>
@@ -266,35 +267,35 @@ export default async function ArtisanBusinessPage() {
       </nav>
 
       <div className={styles.shell}><WorkspaceMenu visualIcons showLauncher title="Artisan Business" items={[{id:'business-tools',visualIcon:'documents',label:'Quotations, jobs & invoices',href:'/artisan-business/tools'},{id:'overview',visualIcon:'workspace',label:'Business overview',href:'#provider-overview'},{id:'availability',visualIcon:'scheduling',label:'Availability & job preferences',href:'#provider-availability'},{id:'opportunities',visualIcon:'maintenance',label:'Incoming opportunities & responses',href:'#provider-opportunities'},{id:'jobs',visualIcon:'contractors',label:'Selected & current jobs',href:'#provider-jobs'},{id:'profile',visualIcon:'team',label:'Provider profile',href:'#provider-profile'},{id:'activity',visualIcon:'reports',label:'Business activity',href:'#provider-activity'},{id:'performance',visualIcon:'performance',label:'Performance dashboard',href:'#provider-performance-heading'},{id:'achievements',visualIcon:'partners',label:'Your achievements',href:'#provider-achievements-heading'},...(profile.status==='active'&&profile.approval_status==='approved'?[{id:'share',visualIcon:'partners',label:'Share your business link',href:'#provider-referrals'}]:[]),{id:'plans',visualIcon:'rent',label:'Provider plans & billing',href:providerPlansHref},...(assistantConversationEnabled()?[{id:'assistant',visualIcon:'assistant',label:'Provider AI Assistant',href:'/assistant?intent=provider'}]:[])]} workspaces={[{id:'projects',label:'My Projects',href:'/my-projects'},{id:'property',label:'Property Management',href:'/property-management',visualIcon:'properties'},{id:'business',label:'SCP Business',href:'/business/workspace'},{id:'home',label:'Home',href:'/'}]}/>
-        <section id="provider-overview" className={`${styles.hero} ${businessStyles.businessHero}`}>
+        <section id="provider-overview" className={`${styles.hero} ${businessStyles.businessHero}`} data-gold-card="hero">
           <div>
-            <span className={styles.eyebrow}>Artisan Business Workspace</span>
+            <span className={styles.eyebrow} data-gold-label>Artisan Business Workspace</span>
             <h1>{displayName(profile)}</h1>
             <p>Track incoming opportunities, responses and jobs in one place.</p>
-            <Link href="/artisan-business/tools" className={businessStyles.workspaceAction}>Business tools: customers, quotations, jobs & invoices <ArrowRight size={16} /></Link>
-            {assistantConversationEnabled() && <Link href="/assistant?intent=provider" className={businessStyles.workspaceAction}>
+            <div data-gold-hero-actions><Link href="/artisan-business/tools" className={businessStyles.workspaceAction} data-gold-action>Business tools: customers, quotations, jobs & invoices <ArrowRight size={16} /></Link>
+            {assistantConversationEnabled() && <Link href="/assistant?intent=provider" className={businessStyles.workspaceAction} data-gold-action>
               Ask the provider assistant <ArrowRight size={16} />
-            </Link>}
+            </Link>}</div>
             <div className={businessStyles.heroMeta} aria-label="Provider business status">
-              <span className={businessStyles.heroChip}><BriefcaseBusiness size={13} aria-hidden="true" /> {profile.category || 'Service provider'}</span>
-              <span className={businessStyles.heroChip}><UserRoundCheck size={13} aria-hidden="true" /> {profile.verified ? 'Verified profile' : 'Verification pending'}</span>
-              <span className={businessStyles.heroChip}><Clock3 size={13} aria-hidden="true" /> {effectiveAvailability(availability) === 'unknown' ? 'Availability not set' : effectiveAvailability(availability).replaceAll('_', ' ')}</span>
+              <span className={businessStyles.heroChip} data-gold-chip><BriefcaseBusiness size={13} aria-hidden="true" /> {profile.category || 'Service provider'}</span>
+              <span className={businessStyles.heroChip} data-gold-chip><UserRoundCheck size={13} aria-hidden="true" /> {profile.verified ? 'Verified profile' : 'Verification pending'}</span>
+              <span className={businessStyles.heroChip} data-gold-chip><Clock3 size={13} aria-hidden="true" /> {effectiveAvailability(availability) === 'unknown' ? 'Availability not set' : effectiveAvailability(availability).replaceAll('_', ' ')}</span>
             </div>
           </div>
-          <Link href={providerPlansHref} className={styles.primaryLink}>
+          <Link href={providerPlansHref} className={styles.primaryLink} data-gold-action>
             <WalletCards size={17} /> {leadAccess?.locked ? 'Unlock more leads' : 'Manage provider plan'}
           </Link>
         </section>
 
         <div id="provider-availability"><ProviderAvailabilityControl /></div>
         {profile.status==='active'&&profile.approval_status==='approved'&&<ProviderReferralCard providerId={providerId} name={displayName(profile)} counts={referralCounts}/>}
-        <section className={businessStyles.growthStrip}><div><span>YOUR BUSINESS · YOUR NEXT OPPORTUNITY</span><h2>{leadAccess?.locked ? 'Keep your business growing' : 'Build momentum with every opportunity'}</h2><p>{leadAccess ? leadAccess.locked ? leadAccess.limitMessage : leadAccess.hasPaidAccess ? 'Your paid access is active. Keep managing your opportunities and growing your reputation.' : `${leadAccess.freeLeadsRemaining} of ${leadAccess.freeLeadLimit} complimentary leads remaining for new qualifying replies. Your workspace stays available even when your allowance is used.` : 'Lead balance is temporarily unavailable. Your existing workspace remains accessible.'}</p></div><Link href={providerPlansHref} className={businessStyles.workspaceAction}>{leadAccess?.hasPaidAccess ? 'Compare plans' : 'Explore plans from R49/month'} <ArrowRight size={16}/></Link></section>
+        <section className={businessStyles.growthStrip} data-gold-card><div><span data-gold-label>YOUR BUSINESS · YOUR NEXT OPPORTUNITY</span><h2>{leadAccess?.locked ? 'Keep your business growing' : 'Build momentum with every opportunity'}</h2><p>{leadAccess ? leadAccess.locked ? leadAccess.limitMessage : leadAccess.hasPaidAccess ? 'Your paid access is active. Keep managing your opportunities and growing your reputation.' : `${leadAccess.freeLeadsRemaining} of ${leadAccess.freeLeadLimit} complimentary leads remaining for new qualifying replies. Your workspace stays available even when your allowance is used.` : 'Lead balance is temporarily unavailable. Your existing workspace remains accessible.'}</p></div><Link href={providerPlansHref} className={businessStyles.workspaceAction} data-gold-action>{leadAccess?.hasPaidAccess ? 'Compare plans' : 'Explore plans from R49/month'} <ArrowRight size={16}/></Link></section>
 
         <section className={`${styles.stats} ${businessStyles.businessStats}`} aria-label="Provider business summary">
-          <div className={styles.stat}><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} aria-hidden="true"><Image src="/images/business/icons/maintenance.webp" alt="" width={240} height={192} unoptimized /></i><span>Open opportunities</span><strong>{openOpportunities.length}</strong></div>
-          <div className={styles.stat}><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} aria-hidden="true"><Image src="/images/business/icons/notifications.webp" alt="" width={240} height={192} unoptimized /></i><span>Responses sent</span><strong>{responses.length}</strong></div>
-          <div className={styles.stat}><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} aria-hidden="true"><Image src="/images/business/icons/contractors.webp" alt="" width={240} height={192} unoptimized /></i><span>Active jobs</span><strong>{selectedJobs.length}</strong></div>
-          <div className={styles.stat}><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} aria-hidden="true"><Image src="/images/business/icons/rent.webp" alt="" width={240} height={192} unoptimized /></i><span>Lead access</span><strong style={{ fontSize: '1.05rem' }}>{planLabel(providerPlan)}</strong></div>
+          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><Image src="/images/business/icons/maintenance.webp" alt="" width={240} height={192} unoptimized /></i><span>Open opportunities</span><strong>{openOpportunities.length}</strong></div>
+          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><Image src="/images/business/icons/documents.webp" alt="" width={240} height={192} unoptimized /></i><span>Responses sent</span><strong>{responses.length}</strong></div>
+          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><Image src="/images/business/icons/contractors.webp" alt="" width={240} height={192} unoptimized /></i><span>Active jobs</span><strong>{selectedJobs.length}</strong></div>
+          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><Image src="/images/business/icons/rent.webp" alt="" width={240} height={192} unoptimized /></i><span>Lead access</span><strong style={{ fontSize: '1.05rem' }}>{planLabel(providerPlan)}</strong></div>
         </section>
 
         {activeSubscription && (
@@ -308,8 +309,8 @@ export default async function ArtisanBusinessPage() {
         )}
 
         <section className={styles.panelGrid}>
-          <div id="provider-opportunities" className={`${styles.panel} ${businessStyles.opportunityPanel}`}>
-            <span className={`${styles.eyebrow} ${businessStyles.panelLabel}`}><BriefcaseBusiness size={14} aria-hidden="true" /> Incoming work</span>
+          <div id="provider-opportunities" className={`${styles.panel} ${businessStyles.opportunityPanel}`} data-gold-card>
+            <span className={`${styles.eyebrow} ${businessStyles.panelLabel}`} data-gold-label><BriefcaseBusiness size={14} aria-hidden="true" /> Incoming work</span>
             <h2>Opportunities</h2>
             <p className={styles.subtle}>New jobs and your recent responses. Customer contact remains protected until you are selected.</p>
             <div className={styles.list}>
@@ -317,7 +318,7 @@ export default async function ArtisanBusinessPage() {
                 const project = projectById.get(invitation.project_id);
                 const response = responseByInvitation.get(invitation.id);
                 return (
-                  <div className={styles.row} key={invitation.id}>
+                  <div className={styles.row} data-gold-row key={invitation.id}>
                     <div>
                       <strong>{project?.title ?? 'Customer opportunity'}</strong>
                       <small>{[project?.category, project?.location_text, invitation.status.replaceAll('_', ' ')].filter(Boolean).join(' · ')}</small>
@@ -325,7 +326,7 @@ export default async function ArtisanBusinessPage() {
                     </div>
                     <div className={businessStyles.rowActions}>
                       <span className={styles.status}>{response ? 'responded' : 'new'}</span>
-                      <Link href={`/artisan-business/opportunity/${invitation.id}`} className={businessStyles.workspaceAction}>
+                      <Link href={`/artisan-business/opportunity/${invitation.id}`} className={businessStyles.workspaceAction} data-gold-action>
                         {response ? 'Update response' : 'Respond here'} <ArrowRight size={14} aria-hidden="true" />
                       </Link>
                     </div>
@@ -334,33 +335,33 @@ export default async function ArtisanBusinessPage() {
               })}
               {!workspaceOpportunities.length && <p className={styles.subtle}>No active or recently responded opportunities right now. New matched jobs will appear here automatically.</p>}
             </div>
-            <div className={businessStyles.consoleHint}>
+            <div className={businessStyles.consoleHint} data-gold-row>
               Respond directly from Business Mode using the button above. Your secure WhatsApp opportunity link remains available as a fallback when you are away from your account.
             </div>
           </div>
 
-          <aside id="provider-profile" className={`${styles.sidePanel} ${businessStyles.profilePanel}`}>
+          <aside id="provider-profile" className={`${styles.sidePanel} ${businessStyles.profilePanel}`} data-gold-card>
             <UserRoundCheck />
             <h2>Provider profile</h2>
             <p className={styles.subtle}>{profile.category || 'Service provider'} · {profile.location || 'Service area not set'}</p>
             <div className={styles.list}>
-              <div className={styles.row}><div><strong>Verification</strong><small>Marketplace profile</small></div><span className={styles.status}>{profile.verified ? 'verified' : 'pending'}</span></div>
-              <div className={styles.row}><div><strong>Availability</strong><small>Last provider setting</small></div><span>{effectiveAvailability(availability).replaceAll('_', ' ')}</span></div>
-              <div className={styles.row}><div><strong>Monthly leads / once-off credits remaining</strong><small>Viewing, declining and editing a reply do not use additional credits.</small></div><span className={styles.amount}>{leadAccess ? (leadAccess.subscriptionRemaining ?? 0)+' / '+(leadAccess.packRemaining ?? 0) : '—'}</span></div><div className={styles.row}><div><strong>Free leads remaining</strong><small>First qualifying reply only · {leadAccess?.freeLeadLimit ?? '—'} complimentary</small></div><span className={styles.amount}>{leadAccess?.freeLeadsRemaining ?? '—'}</span></div>
+              <div className={styles.row} data-gold-row><div><strong>Verification</strong><small>Marketplace profile</small></div><span className={styles.status}>{profile.verified ? 'verified' : 'pending'}</span></div>
+              <div className={styles.row} data-gold-row><div><strong>Availability</strong><small>Last provider setting</small></div><span>{effectiveAvailability(availability).replaceAll('_', ' ')}</span></div>
+              <div className={styles.row} data-gold-row><div><strong>Monthly leads / once-off credits remaining</strong><small>Viewing, declining and editing a reply do not use additional credits.</small></div><span className={styles.amount} data-gold-label>{leadAccess ? (leadAccess.subscriptionRemaining ?? 0)+' / '+(leadAccess.packRemaining ?? 0) : '—'}</span></div><div className={styles.row} data-gold-row><div><strong>Free leads remaining</strong><small>First qualifying reply only · {leadAccess?.freeLeadLimit ?? '—'} complimentary</small></div><span className={styles.amount} data-gold-label>{leadAccess?.freeLeadsRemaining ?? '—'}</span></div>
             </div>
           </aside>
         </section>
 
         <section className={styles.panelGrid} style={{ marginTop: 22 }}>
-          <div id="provider-jobs" className={`${styles.panel} ${businessStyles.jobsPanel}`}>
-            <span className={`${styles.eyebrow} ${businessStyles.panelLabel}`}><CheckCircle2 size={14} aria-hidden="true" /> Won work</span>
+          <div id="provider-jobs" className={`${styles.panel} ${businessStyles.jobsPanel}`} data-gold-card>
+            <span className={`${styles.eyebrow} ${businessStyles.panelLabel}`} data-gold-label><CheckCircle2 size={14} aria-hidden="true" /> Won work</span>
             <h2>Selected & current jobs</h2>
             <div className={styles.list}>
               {selectedJobs.map((match) => {
                 const project = projectById.get(match.project_id);
                 const invitation = invitationByProject.get(match.project_id);
                 return (
-                  <div className={styles.row} key={match.id}>
+                  <div className={styles.row} data-gold-row key={match.id}>
                     <div>
                       <strong>{project?.title ?? 'Selected customer job'}</strong>
                       <small>{[project?.category, project?.location_text, match.status.replaceAll('_', ' ')].filter(Boolean).join(' · ')}</small>
@@ -368,7 +369,7 @@ export default async function ArtisanBusinessPage() {
                     <div className={businessStyles.rowActions}>
                       <CheckCircle2 size={19} />
                       {invitation && (
-                        <Link href={`/artisan-business/opportunity/${invitation.id}`} className={businessStyles.workspaceAction}>
+                        <Link href={`/artisan-business/opportunity/${invitation.id}`} className={businessStyles.workspaceAction} data-gold-action>
                           Open job folder <ArrowRight size={14} aria-hidden="true" />
                         </Link>
                       )}
@@ -380,23 +381,23 @@ export default async function ArtisanBusinessPage() {
             </div>
           </div>
 
-          <aside id="provider-activity" className={`${styles.sidePanel} ${businessStyles.activityPanel}`}>
+          <aside id="provider-activity" className={`${styles.sidePanel} ${businessStyles.activityPanel}`} data-gold-card>
             <MessageSquareText />
             <h2>Business activity</h2>
             <div className={styles.list}>
-              <div className={styles.row}><div><strong>{completedJobs.length}</strong><small>Completed marketplace jobs</small></div><Wrench size={18} /></div>
-              <div className={styles.row}><div><strong>{responses.length}</strong><small>Total responses submitted</small></div><MessageSquareText size={18} /></div>
-              <div className={styles.row}><div><strong>{profile.marketplace_review_count ?? 0}</strong><small>Marketplace reviews</small></div><Sparkles size={18} /></div>
+              <div className={styles.row} data-gold-row><div><strong>{completedJobs.length}</strong><small>Completed marketplace jobs</small></div><Wrench size={18} /></div>
+              <div className={styles.row} data-gold-row><div><strong>{responses.length}</strong><small>Total responses submitted</small></div><MessageSquareText size={18} /></div>
+              <div className={styles.row} data-gold-row><div><strong>{profile.marketplace_review_count ?? 0}</strong><small>Marketplace reviews</small></div><Sparkles size={18} /></div>
             </div>
           </aside>
         </section>
-        <section className={businessStyles.performance} aria-labelledby="provider-performance-heading">
+        <section className={businessStyles.performance} data-gold-card aria-labelledby="provider-performance-heading">
           <div className={businessStyles.performanceHeader}>
-            <div><span className={businessStyles.performanceEyebrow}><Sparkles size={15} aria-hidden="true" /> YOUR BUSINESS MOMENTUM</span><h2 id="provider-performance-heading">Performance dashboard</h2><p>Track your progress from opportunities to completed jobs.</p></div>
+            <div><span className={businessStyles.performanceEyebrow} data-gold-label><Sparkles size={15} aria-hidden="true" /> YOUR BUSINESS MOMENTUM</span><h2 id="provider-performance-heading">Performance dashboard</h2><p>Track your progress from opportunities to completed jobs.</p></div>
             <span className={businessStyles.performancePeriod}>Last 90 days · Private</span>
           </div>
           {performance ? <>
-            <div className={businessStyles.performanceGrid}>
+            <div className={businessStyles.performanceGrid} data-gold-grid>
               <div><BriefcaseBusiness size={19} aria-hidden="true" /><span>Opportunities received</span><strong>{performance.received}</strong><small>Confirmed delivery or reply</small></div>
               <div><MessageSquareText size={19} aria-hidden="true" /><span>Opportunities answered</span><strong>{performance.answered}</strong><small>Includes polite declines</small></div>
               <div><ShieldCheck size={19} aria-hidden="true" /><span>Response rate</span><strong>{performance.responseRate === null ? 'Not yet' : `${performance.responseRate}%`}</strong><small>{performance.observed ? `${performance.answered} of ${performance.observed} assessed` : 'No assessed opportunities yet'}</small></div>
@@ -404,7 +405,7 @@ export default async function ArtisanBusinessPage() {
               <div><UserRoundCheck size={19} aria-hidden="true" /><span>Jobs selected</span><strong>{performance.selected}</strong><small>Customer selections</small></div>
               <div><CheckCircle2 size={19} aria-hidden="true" /><span>Jobs completed</span><strong>{performance.completed}</strong><small>Recorded marketplace completions</small></div>
             </div>
-            <div className={businessStyles.performanceGoal}>
+            <div className={businessStyles.performanceGoal} data-gold-row>
               <div className={businessStyles.goalHeader}><span><Sparkles size={18} aria-hidden="true" /> Response milestone</span><strong>{Math.min(3, performance.answered)} / 3</strong></div>
               <progress max={3} value={Math.min(3, performance.answered)} aria-label="Progress towards three responses in the last 90 days" />
               <p>{performance.answered >= 3 ? 'Milestone reached! Keep responding consistently.' : performance.received === 0 ? 'Your journey starts with your first matched opportunity. No performance rating is assigned yet.' : 'Reply to three opportunities, including those you cannot take on.'}</p>
@@ -413,14 +414,14 @@ export default async function ArtisanBusinessPage() {
             <p className={businessStyles.performanceNote}>Response rate excludes failed or unconfirmed delivery, cancelled requests without replies and invitations still within their response window. These insights are not a public reliability rating.</p>
           </> : <p className={businessStyles.performanceNote} role="status">Performance insights are temporarily unavailable. Your opportunities and jobs remain accessible.</p>}
         </section>
-        <section className={businessStyles.performance} aria-labelledby="provider-achievements-heading">
+        <section className={businessStyles.performance} data-gold-card aria-labelledby="provider-achievements-heading">
           <div className={businessStyles.performanceHeader}>
-            <div><span className={businessStyles.performanceEyebrow}><Award size={16} aria-hidden="true" /> EARNED, NOT PURCHASED</span><h2 id="provider-achievements-heading">Your achievements</h2><p>Build your professional reputation one genuine milestone at a time.</p></div>
+            <div><span className={businessStyles.performanceEyebrow} data-gold-label><Award size={16} aria-hidden="true" /> EARNED, NOT PURCHASED</span><h2 id="provider-achievements-heading">Your achievements</h2><p>Build your professional reputation one genuine milestone at a time.</p></div>
             {achievements && <span className={businessStyles.performancePeriod}>{achievements.filter(badge => badge.earned).length} / {achievements.length} earned</span>}
           </div>
           {achievements ? <>
             <div className={businessStyles.achievementGrid}>
-              {achievements.map(badge => <article key={badge.id} className={businessStyles.achievementCard} data-earned={badge.earned}>
+              {achievements.map(badge => <article key={badge.id} className={businessStyles.achievementCard} data-gold-row data-earned={badge.earned}>
                 <div className={businessStyles.achievementTop}><div className={businessStyles.medallion}>{badge.earned ? <Award size={25} aria-hidden="true" /> : <LockKeyhole size={19} aria-hidden="true" />}</div><span className={businessStyles.achievementStatus}>{badge.earned ? 'Earned' : 'In progress'}</span></div>
                 <h3>{badge.name}</h3><p>{badge.description}</p>
                 <progress max={badge.target} value={badge.progress} aria-label={badge.name + ' activity progress'} />
