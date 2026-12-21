@@ -21,7 +21,11 @@ function money(value: string): number | null {
 }
 function done(message: Notice): never {
   revalidatePath(path);
-  redirect(path + '?notice=' + message);
+  const section: Partial<Record<Notice,string>> = {
+    'customer-added':'customers','quote-added':'quotes','job-added':'jobs','job-finished':'jobs',
+    'invoice-added':'invoices','payment-added':'invoices',
+  };
+  redirect(path + '?notice=' + message + (section[message] ? '#' + section[message] : ''));
 }
 function validId(id: string) { return uuid.test(id); }
 

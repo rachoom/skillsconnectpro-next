@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import '../../suite.css';
 import { notFound } from 'next/navigation';
 import { requireProviderBusinessAccount } from '@/services/providerBusinessAccess';
 import { getProviderBusinessDocumentIssuer } from '@/services/providerBusinessDocuments';
@@ -34,12 +35,12 @@ export default async function ProviderPrintableInvoice({params}:Props){
   const customer=customerResult.data;
   const paid=Number(invoice.paid_cents);
   const due=Math.max(0,Number(invoice.amount_cents)-paid);
-  return <main className="min-h-screen bg-[#101010] px-4 py-6 text-[#1b1b1b] print:bg-white print:p-0">
+  return <main data-provider-document className="min-h-screen bg-[#101010] px-4 py-6 text-[#1b1b1b] print:bg-white print:p-0">
     <div className="mx-auto max-w-3xl space-y-4">
       <nav className="flex flex-wrap items-center justify-between gap-3 text-amber-200 print:hidden">
         <Link href="/artisan-business/tools" className="underline">← Business Tools</Link><PrintDocumentButton/>
       </nav>
-      <article className="rounded-2xl bg-white p-6 shadow-2xl sm:p-10 print:rounded-none print:p-4 print:shadow-none">
+      <article className="rounded-2xl bg-white p-4 shadow-2xl sm:p-10 print:rounded-none print:p-4 print:shadow-none">
         <header className="flex flex-wrap justify-between gap-4 border-b-4 border-[#eac035] pb-6">
           <div><p className="text-sm font-extrabold uppercase tracking-[.18em] text-[#88661c]">Skills Connect Pro</p>
             <h1 className="mt-2 text-3xl font-black">INVOICE</h1><p className="mt-2 font-bold">{providerName}</p>

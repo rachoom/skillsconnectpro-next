@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import {Users, FileText, CalendarCheck, Receipt} from 'lucide-react';
+import '../artisan-business/tools/suite.css';
 
 type Customer = { id: string; name: string; phone: string; email: string; address: string };
 type Quote = { id: string; customer_id: string; title: string; status: string; total_cents: number; created_at: string; description?: string; materials_cents?: number; labour_cents?: number; travel_cents?: number };
@@ -19,11 +21,11 @@ const notices: Record<string, string> = {
   'not-available': 'Record unavailable or no longer eligible for this action.',
   'amount-too-high': 'The amount exceeds the outstanding invoice balance.',
 };
-const card = 'rounded-2xl border border-amber-300/20 bg-[#171614] p-4 sm:p-6 shadow-lg';
+const card = 'min-w-0 rounded-2xl border border-amber-300/20 bg-[#171614] p-4 sm:p-6 shadow-lg';
 const input = 'w-full min-w-0 rounded-xl border border-white/15 bg-[#0c0c0c] px-3 py-3 text-base text-[#f7f1e4] outline-none focus:border-amber-300';
 const label = 'block text-sm font-medium text-[#eee5cf]';
 const button = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-[#ffe14b] px-4 py-2 font-bold text-[#171305] hover:bg-[#ffec8b]';
-const secondary = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-amber-300/50 px-3 py-2 text-sm text-amber-200 hover:bg-amber-300/10';
+const secondary = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-amber-300/50 px-3 py-2 text-sm text-amber-200 hover:bg-amber-300/10';
 const date = () => new Date().toISOString().slice(0, 10);
 const money = (cents: number | string) => new Intl.NumberFormat('en-ZA', {style:'currency',currency:'ZAR'}).format(Number(cents || 0) / 100);
 
@@ -130,7 +132,7 @@ export default function ProviderBusinessDemo() {
     const invoice=doc.kind==='invoice'?invoices.find(i=>i.id===doc.id):undefined;
     const quote=doc.kind==='quote'?quotes.find(q=>q.id===doc.id):quotes.find(q=>q.id===jobs.find(j=>j.id===invoice?.job_id)?.quote_id);
     const customer=customers.find(c=>c.id===quote?.customer_id);
-    return <main className="min-h-screen bg-[#101010] p-4 text-[#1b1b1b] print:bg-white print:p-0" data-workspace-shell data-workspace-content>
+    return <main className="min-h-screen bg-[#101010] p-4 text-[#1b1b1b] print:bg-white print:p-0" data-provider-document data-workspace-shell data-workspace-content>
       <div className="mx-auto max-w-3xl space-y-4">
         <nav className="flex flex-wrap justify-between gap-3 print:hidden">
           <button className={secondary} onClick={()=>setDoc(null)}>← Back to preview</button><button className={button} onClick={()=>window.print()}>Print / save PDF</button>
@@ -154,13 +156,13 @@ export default function ProviderBusinessDemo() {
       </div>
     </main>;
   }
-  return <main className="min-h-screen bg-[#0b0b0b] px-4 py-6 text-[#f5efe0] sm:px-6" data-workspace-shell data-workspace-content>
+  return <main className="min-h-screen bg-[#0b0b0b] px-4 py-6 text-[#f5efe0] sm:px-6" data-provider-suite data-workspace-shell data-workspace-content>
     <div className="mx-auto max-w-6xl space-y-6">
-      <header className="rounded-2xl border border-amber-300/25 bg-gradient-to-br from-[#252015] to-[#11110f] px-5 py-6 sm:p-8">
+      <header className="rounded-2xl border border-amber-300/25 bg-gradient-to-br from-[#252015] to-[#11110f] px-4 py-5 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3"><span className="rounded-lg bg-amber-300 px-3 py-1 text-xs font-bold text-black">INTERACTIVE PREVIEW</span><button className={secondary} onClick={reset}>Reset demo</button></div>
         <p className="mt-5 text-xs font-extrabold uppercase tracking-[.2em] text-amber-300">SCP · Provider Business Suite</p>
-        <h1 className="mt-2 text-3xl font-black tracking-tight text-[#fff2d2] sm:text-4xl">Run your service business</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#d8cdb7]">Manage your own customers and jobs, even when they came from outside the SCP marketplace. Start with a customer, prepare a quotation, then turn accepted work into a job and an invoice.</p>
+        <h1 className="mt-2 text-2xl font-black tracking-tight text-[#fff2d2] sm:text-4xl">Run your service business</h1>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#d8cdb7]">Manage your own customers, quotations, jobs and invoices — including work outside the SCP marketplace.</p>
         <p className="mt-3 text-xs text-[#c4b79d]">All information is fictional and changes stay in this browser tab until you refresh. Demo changes never touch the database, send WhatsApp messages or move money. Use example details only.</p>
       </header>
 
@@ -173,7 +175,9 @@ export default function ProviderBusinessDemo() {
         </section>
 
         <p className="text-xs text-[#c4b79d]">Try accepting the sample quotation, completing a job, issuing an invoice and recording a payment. You can also add your own fictional customer.</p>
-        <nav aria-label="Preview tools" className="flex flex-wrap gap-2">{[['customers','Customers'],['quotes','Quotations'],['jobs','Jobs'],['invoices','Invoices & payments']].map(([id,name])=><a key={id} className={secondary} href={'#'+id}>{name}</a>)}</nav>
+        <nav aria-label="Business tools" className="provider-tool-nav">
+          {[{id:'customers',label:'Customers',Icon:Users},{id:'quotes',label:'Quotations',Icon:FileText},{id:'jobs',label:'Jobs',Icon:CalendarCheck},{id:'invoices',label:'Invoices & payments',Icon:Receipt}].map(({id,label,Icon})=><a key={id} data-tool-link href={'#'+id}><Icon size={20} aria-hidden="true"/><span>{label}</span></a>)}
+        </nav>
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <section className={card} id="customers">
             <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Step 1</p>
@@ -207,7 +211,7 @@ export default function ProviderBusinessDemo() {
               <label className={label}>Scope of work
                 <textarea className={input+' mt-1 min-h-24'} name="description" maxLength={4000} placeholder="Work to be done, materials, assumptions..." />
               </label>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3">
                 <MoneyField name="materials" caption="Materials" />
                 <MoneyField name="labour" caption="Labour" />
                 <MoneyField name="travel" caption="Transport" />
@@ -264,7 +268,7 @@ export default function ProviderBusinessDemo() {
           <section className={card} id="invoices">
             <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Steps 4–5</p>
             <h2 className="mt-1 text-xl font-bold">Invoices & payments</h2>
-            <p className="mb-4 mt-2 text-sm text-[#c7bba7]">Issue an invoice after completing a job, then record payments you actually receive. Payment entries are not gateway transactions.</p>
+            <p className="mb-4 mt-2 text-sm text-[#c7bba7]">Issue an invoice after completing a job, then record payments you actually receive. Check amounts carefully: recorded payments cannot currently be edited.</p>
             <div className="space-y-3">
               {invoices.length ? invoices.slice(0,30).map(i=>{
                 const paid = Number(i.paid_cents);
@@ -275,13 +279,13 @@ export default function ProviderBusinessDemo() {
                   <button type="button" className={secondary+' mt-3'} onClick={()=>setDoc({kind:"invoice",id:i.id})}>View / print invoice</button>
                   {outstanding>0 && <form action={recordProviderPayment} className="mt-3 space-y-2 border-t border-white/10 pt-3">
                     <input type="hidden" name="invoice_id" value={i.id}/>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                       <Field name="amount" type="number" min="0.01" max={(outstanding/100).toFixed(2)} step="0.01">Amount received (R)</Field>
                       <label className={label}>Method <select className={input+' mt-1'} name="method" defaultValue="bank_transfer">
                         <option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="card">Card</option><option value="other">Other</option>
                       </select></label>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                       <Field name="received_on" type="date" defaultValue={date()}>Received on</Field>
                       <Field name="reference" required={false} placeholder="Optional">Reference</Field>
                     </div>

@@ -1,0 +1,62 @@
+/* Scoped because the wider application has light/dark workspace overrides.
+   The business workspace deliberately keeps its high-contrast black/cream palette. */
+html [data-provider-suite][data-workspace-shell] {
+  --workspace-heading:#fff2d2 !important;
+  --workspace-gold:#ffe14b !important;
+  background:#0b0b0b !important;
+  color:#f5efe0 !important;
+  color-scheme:dark;
+  padding-bottom:calc(7.5rem + env(safe-area-inset-bottom, 0px));
+}
+html[data-scp-theme] [data-provider-suite][data-workspace-shell] :is(h1,h2,h3) {
+  color:#fff2d2 !important;
+  font-family:inherit !important;
+  font-weight:750 !important;
+  line-height:1.18;
+}
+html[data-scp-theme] [data-provider-suite][data-workspace-shell] label { color:#eee5cf !important; }
+[data-provider-suite] :is(section,article,header,form,label,div) {min-width:0;}
+[data-provider-suite] section[id] {scroll-margin-top:1rem;}
+[data-provider-suite] :is(input,select,textarea,button,a[data-tool-link]) {max-width:100%;min-height:44px;}
+[data-provider-suite] :is(input,select,textarea) {font-size:16px;}
+[data-provider-suite] :is(p,strong,small,h1,h2) {overflow-wrap:anywhere;}
+[data-provider-suite] :is(button,a):focus-visible {outline:2px solid #ffe14b;outline-offset:3px;}
+[data-provider-suite] button:disabled {opacity:.48;cursor:not-allowed;}
+[data-provider-suite] .provider-tool-nav {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;
+}
+[data-provider-suite] .provider-tool-nav a {
+  display:flex;align-items:center;gap:.55rem;justify-content:flex-start;min-width:0;
+  min-height:58px;padding:.75rem;border-radius:.85rem;border:1px solid #a88b3b;
+  background:#191714;color:#fff2d2;font-weight:700;font-size:.875rem;text-decoration:none;
+}
+[data-provider-suite] .provider-tool-nav a svg {flex-shrink:0;color:#ffe14b;}
+[data-provider-suite] .provider-tool-nav a:hover {border-color:#ffe14b;background:#282215;}
+[data-provider-suite] [data-suite-notice] {scroll-margin-top:1rem;}
+[data-provider-suite] form button[type=submit] {min-width:min(100%,8rem);}
+[data-provider-document] {padding-bottom:calc(7.5rem + env(safe-area-inset-bottom, 0px));}
+html[data-scp-theme] [data-provider-document][data-workspace-shell] article :is(h1,h2,h3,h4) {
+  color:#1b1b1b !important;font-family:inherit !important;font-weight:750 !important;
+}
+[data-provider-document] article {overflow-wrap:anywhere;}
+[data-provider-document] :is(td,th) {overflow-wrap:anywhere;vertical-align:top;}
+[data-provider-document] td:last-child {min-width:6rem;}
+@media (min-width:640px) {
+  [data-provider-suite] .provider-tool-nav {grid-template-columns:repeat(4,minmax(0,1fr));}
+}
+@media (max-width:639px) {
+  [data-provider-suite] {padding-left:12px;padding-right:12px;padding-top:12px;}
+  [data-provider-suite] form button[type=submit] {width:100%;}
+  [data-provider-suite] article form {width:100%;}
+  [data-provider-suite] article form input[type=date], [data-provider-suite] article form label {max-width:100%;}
+  [data-provider-suite] #quotes article form input[type=date] {width:100%;}
+  [data-provider-suite] #jobs article form label {width:100%;}
+  [data-provider-document] {padding-left:12px;padding-right:12px;}
+  [data-provider-document] article {padding:1rem;}
+}
+@media print {
+  [data-provider-document] {padding:0!important;background:white!important;}
+  body:has([data-provider-document]) [data-scp-app-navigation] {display:none!important;}
+  html[data-scp-theme] [data-provider-document][data-workspace-shell] {background:#fff!important;}
+  [data-provider-document] article {box-shadow:none!important;border-radius:0!important;break-inside:avoid;}
+}

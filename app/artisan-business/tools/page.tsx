@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import {Users, FileText, CalendarCheck, Receipt} from 'lucide-react';
+import './suite.css';
 import { requireProviderBusinessAccount } from '@/services/providerBusinessAccess';
 import {
   addProviderCustomer, addProviderQuote, acceptProviderQuote, completeProviderJob,
@@ -26,11 +28,12 @@ const notices: Record<string, string> = {
   'not-available': 'Record unavailable or no longer eligible for this action.',
   'amount-too-high': 'The amount exceeds the outstanding invoice balance.',
 };
-const card = 'rounded-2xl border border-amber-300/20 bg-[#171614] p-4 sm:p-6 shadow-lg';
+const noticeSection: Record<string,string> = {'customer-added':'customers','quote-added':'quotes','job-added':'jobs','job-finished':'jobs','invoice-added':'invoices','payment-added':'invoices'};
+const card = 'min-w-0 rounded-2xl border border-amber-300/20 bg-[#171614] p-4 sm:p-6 shadow-lg';
 const input = 'w-full min-w-0 rounded-xl border border-white/15 bg-[#0c0c0c] px-3 py-3 text-base text-[#f7f1e4] outline-none focus:border-amber-300';
 const label = 'block text-sm font-medium text-[#eee5cf]';
 const button = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-[#ffe14b] px-4 py-2 font-bold text-[#171305] hover:bg-[#ffec8b]';
-const secondary = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-amber-300/50 px-3 py-2 text-sm text-amber-200 hover:bg-amber-300/10';
+const secondary = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-amber-300/50 px-3 py-2 text-sm text-amber-200 hover:bg-amber-300/10';
 const date = () => new Date().toISOString().slice(0, 10);
 const money = (cents: number | string) => new Intl.NumberFormat('en-ZA', {style:'currency',currency:'ZAR'}).format(Number(cents || 0) / 100);
 
@@ -53,6 +56,9 @@ function Empty({text}: {text:string}) {
 export default async function ProviderBusinessTools({ searchParams }:{searchParams:Promise<{notice?:string}>}) {
   const { supabase, providerId } = await requireProviderBusinessAccount();
   const query = await searchParams;
+  const currentNotice = query.notice && notices[query.notice];
+  const targetSection = query.notice ? noticeSection[query.notice] : undefined;
+  const noticeFor = (section?:string) => currentNotice && targetSection === section ? <p role="status" data-suite-notice className="my-3 rounded-xl border border-amber-300/50 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">{currentNotice}</p> : null;
   const [customerResult, quoteResult, jobResult, invoiceResult, summaryResult] = await Promise.all([
     supabase.from('provider_business_customers').select('id,name,phone,email,address').eq('provider_id', providerId).order('created_at', {ascending:false}).limit(200),
     supabase.from('provider_business_quotes').select('id,customer_id,title,status,total_cents,created_at').eq('provider_id', providerId).order('created_at', {ascending:false}).limit(200),
@@ -72,17 +78,17 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
   const invoiceByJob = new Map(invoices.map(i => [i.job_id, i]));
   const jobByQuote = new Map(jobs.map(j => [j.quote_id, j]));
 
-  return <main className="min-h-screen bg-[#0b0b0b] px-4 py-6 text-[#f5efe0] sm:px-6" data-workspace-shell data-workspace-content>
+  return <main className="min-h-screen bg-[#0b0b0b] px-4 py-6 text-[#f5efe0] sm:px-6" data-provider-suite data-workspace-shell data-workspace-content>
     <div className="mx-auto max-w-6xl space-y-6">
-      <header className="rounded-2xl border border-amber-300/25 bg-gradient-to-br from-[#252015] to-[#11110f] px-5 py-6 sm:p-8">
+      <header className="rounded-2xl border border-amber-300/25 bg-gradient-to-br from-[#252015] to-[#11110f] px-4 py-5 sm:p-8">
         <Link className="text-sm font-semibold text-amber-300 underline" href="/artisan-business">← Back to Provider Workspace</Link>
         <p className="mt-5 text-xs font-extrabold uppercase tracking-[.2em] text-amber-300">SCP · Provider Business Suite</p>
-        <h1 className="mt-2 text-3xl font-black tracking-tight text-[#fff2d2] sm:text-4xl">Run your service business</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#d8cdb7]">Manage your own customers and jobs, even when they came from outside the SCP marketplace. Start with a customer, prepare a quotation, then turn accepted work into a job and an invoice.</p>
+        <h1 className="mt-2 text-2xl font-black tracking-tight text-[#fff2d2] sm:text-4xl">Run your service business</h1>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#d8cdb7]">Manage your own customers, quotations, jobs and invoices — including work outside the SCP marketplace.</p>
         <p className="mt-3 text-xs text-[#c4b79d]">Recorded payments are bookkeeping entries only. SCP has not collected, verified or transferred these funds.</p>
       </header>
 
-      {query.notice && notices[query.notice] && <p role="status" className="rounded-xl border border-amber-300/50 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">{notices[query.notice]}</p>}
+      {noticeFor()}
       {error || !summary ? <section className={card}><h2 className="text-xl font-bold">Business tools not ready</h2><p className="mt-3 text-[#d7cab2]">The new business records could not be loaded. The database migration may still need to be applied in this environment. Existing marketplace and property management tools are unaffected.</p></section> :
       <>
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Business summary">
@@ -91,9 +97,13 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
           )}
         </section>
 
+        <nav aria-label="Business tools" className="provider-tool-nav">
+          {[{id:'customers',label:'Customers',Icon:Users},{id:'quotes',label:'Quotations',Icon:FileText},{id:'jobs',label:'Jobs',Icon:CalendarCheck},{id:'invoices',label:'Invoices & payments',Icon:Receipt}].map(({id,label,Icon})=><a key={id} data-tool-link href={'#'+id}><Icon size={20} aria-hidden="true"/><span>{label}</span></a>)}
+        </nav>
         <p className="text-xs text-[#c4b79d]">Totals include all your records. The lists below show recent activity (up to 8 customers, 12 quotations, 30 jobs and 30 invoices); the quotation form includes the latest 200 customers.</p>
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <section className={card} id="customers">
+            {noticeFor('customers')}
             <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Step 1</p>
             <h2 className="mt-1 text-xl font-bold">Your customers</h2>
             <p className="mb-4 mt-2 text-sm text-[#c7bba7]">Add a customer from your own business network or a referral.</p>
@@ -111,6 +121,7 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
           </section>
 
           <section className={card} id="quotes">
+            {noticeFor('quotes')}
             <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Step 2</p>
             <h2 className="mt-1 text-xl font-bold">Quotations</h2>
             <p className="mb-4 mt-2 text-sm text-[#c7bba7]">Enter materials, labour and transport. SCP calculates a transparent total. </p>
@@ -125,7 +136,7 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
               <label className={label}>Scope of work
                 <textarea className={input+' mt-1 min-h-24'} name="description" maxLength={4000} placeholder="Work to be done, materials, assumptions..." />
               </label>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3">
                 <MoneyField name="materials" caption="Materials" />
                 <MoneyField name="labour" caption="Labour" />
                 <MoneyField name="travel" caption="Transport" />
@@ -152,6 +163,7 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
           </section>
 
           <section className={card} id="jobs">
+            {noticeFor('jobs')}
             <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Step 3</p>
             <h2 className="mt-1 text-xl font-bold">Your jobs</h2>
             <p className="mb-4 mt-2 text-sm text-[#c7bba7]">When the customer accepts your quotation, create a job and record its completion.</p>
@@ -180,9 +192,10 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
           </section>
 
           <section className={card} id="invoices">
+            {noticeFor('invoices')}
             <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Steps 4–5</p>
             <h2 className="mt-1 text-xl font-bold">Invoices & payments</h2>
-            <p className="mb-4 mt-2 text-sm text-[#c7bba7]">Issue an invoice after completing a job, then record payments you actually receive. Payment entries are not gateway transactions.</p>
+            <p className="mb-4 mt-2 text-sm text-[#c7bba7]">Issue an invoice after completing a job, then record payments you actually receive. Check amounts carefully: recorded payments cannot currently be edited.</p>
             <div className="space-y-3">
               {invoices.length ? invoices.slice(0,30).map(i=>{
                 const paid = Number(i.paid_cents);
@@ -194,13 +207,13 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
                   {outstanding>0 && <form action={recordProviderPayment} className="mt-3 space-y-2 border-t border-white/10 pt-3">
                     <input type="hidden" name="invoice_id" value={i.id}/>
                     <input type="hidden" name="payment_id" value={crypto.randomUUID()}/>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                       <Field name="amount" type="number" min="0.01" max={(outstanding/100).toFixed(2)} step="0.01">Amount received (R)</Field>
                       <label className={label}>Method <select className={input+' mt-1'} name="method" defaultValue="bank_transfer">
                         <option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="card">Card</option><option value="other">Other</option>
                       </select></label>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                       <Field name="received_on" type="date" defaultValue={date()}>Received on</Field>
                       <Field name="reference" required={false} placeholder="Optional">Reference</Field>
                     </div>
