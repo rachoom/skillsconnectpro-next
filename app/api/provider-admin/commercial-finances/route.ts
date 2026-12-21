@@ -18,7 +18,7 @@ export async function GET(request:Request){
   const ledger=new Map(usage.data.map(x=>[x.month_start,x.settled_cents]));
   const latest=new Map<string,(typeof entries.data)[number]>();
   for(const entry of entries.data)if(!latest.has(entry.month_start))latest.set(entry.month_start,entry);
-  const months=[...latest.values()].sort((a,b)=>b.month_start.localeCompare(a.month_start)).map(x=>({month:x.month_start,reference:x.statement_reference,recordedAt:x.created_at,...calculateFinancialMonth(x,ledger.get(x.month_start)??null)}));
+  const months=[...latest.values()].sort((a,b)=>b.month_start.localeCompare(a.month_start)).map(x=>({month:x.month_start,reference:x.statement_reference,recordedAt:x.created_at,...calculateFinancialMonth(x,Number.isSafeInteger(ledger.get(x.month_start))?Number(ledger.get(x.month_start)):null)}));
   // Revenue is net collected, not checkout attempts, capital, or commitments.
   const cumulative=months.reduce((n,x)=>n+x.net,0);
   return NextResponse.json({months,cumulative,goalCents,goalDate},{headers});

@@ -8,6 +8,7 @@ export function moneyInput(value){
  if(!Number.isSafeInteger(n))throw new RangeError('Invalid amount');
  return n;
 }
+/** @param {Record<string, unknown>} row @param {number|null} ledgerEstimate */
 export function calculateFinancialMonth(row,ledgerEstimate=null){
  const v=Object.fromEntries(fields.map(k=>[k,Number(row[k+'_cents'])]));
  if(Object.values(v).some(n=>!Number.isSafeInteger(n)||n<0))throw new RangeError('Invalid financial record');

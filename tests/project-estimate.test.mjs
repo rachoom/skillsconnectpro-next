@@ -55,6 +55,7 @@ function routeWith({ text, cached } = {}) {
       readAiResponseCache: async () => cached,
       writeAiResponseCache: async () => { calls.writes++; },
       reserveAiUsage: async () => ({ allowed: true, reservation: { id: 'fixture' } }),
+      markAiAttempt: () => {},
       settleAiUsage: async () => { calls.settled++; },
       releaseAiUsage: async () => {},
       withAiUsageCookie: (response) => response,
