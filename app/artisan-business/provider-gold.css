@@ -46,7 +46,7 @@
     border-color: var(--scp-glow-edge) !important;
     box-shadow: inset 0 1px 0 #f7cc8110;
   }
-  html body [data-provider-gold][data-workspace-shell] :is([data-gold-label],[data-gold-card="stat"]>span,[data-gold-row] strong,[data-gold-chip],[data-workspace-menu]>div:first-child>span) {
+  html body [data-provider-gold][data-workspace-shell] :is([data-gold-label],[data-gold-card="stat"]>span,[data-gold-row] strong,[data-gold-chip],[data-workspace-menu]>div:first-child>:is(span,strong)) {
     color: var(--workspace-gold) !important;
   }
   html:not([data-scp-theme='light']) body [data-provider-gold][data-workspace-shell] :is(h2,[data-gold-card="stat"]>span,[data-gold-label]) {
@@ -102,6 +102,23 @@
   html body:has([data-provider-gold]) [data-scp-app-navigation] button[aria-label="Go to parent page"] {
     background:linear-gradient(145deg,#fff0c5,#f9d98e 29%,#edbb58 66%,#d99a3f) !important;color:#211507 !important;
     border:1px solid #e9bd79;
+  }
+  html body [data-provider-gold][data-workspace-shell] [data-workspace-menu] dialog :is([class*="eyebrow"],[class*="groupTitle"],[class*="footer"]) {
+    color:var(--workspace-gold) !important;
+  }
+  html body [data-provider-gold][data-workspace-shell] nav:first-child button[aria-label*="theme"] {
+    color:var(--workspace-gold) !important;
+    background:var(--scp-accent-tint) !important;
+    border:1px solid var(--scp-glow-line) !important;
+  }
+  html[data-scp-theme='light'] body [data-provider-gold][data-workspace-shell] nav:first-child img[alt="Skills Connect Pro"] {
+    background:#1a1611;
+    border:1px solid #c5a46a;
+    border-radius:10px;
+    padding:5px 9px;
+  }
+  html[data-scp-theme='light'] body:has([data-provider-gold]) [data-scp-app-navigation] :is(button[aria-label="Previous visited screen"],a) {
+    color:#68471b !important;
   }
   @media(hover:hover) {
     html body [data-provider-gold][data-workspace-shell] :is([data-gold-action],[data-workspace-menu]>button[aria-haspopup="dialog"]):not(:disabled):hover {
