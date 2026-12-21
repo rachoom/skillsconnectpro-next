@@ -13,6 +13,7 @@ type UsageProfile = {
   imageLimit: number;
   windowSeconds: number;
   accountId?: string;
+  entitledPhotoCode?: string;
 };
 
 export type UsageReservation = {
@@ -20,6 +21,7 @@ export type UsageReservation = {
   cookieValue?: string;
   reserveCents: number;
   settled: boolean;
+  attemptedModel?: string;
 };
 
 type GuardResult =
@@ -57,7 +59,7 @@ function getSession(request: Request) {
 
 function budgetCents() {
   const value = Number(process.env.AI_MONTHLY_BUDGET_CENTS || 50_000);
-  return Number.isFinite(value) ? Math.max(100, Math.min(1_000_000, Math.round(value))) : 50_000;
+  return Number.isFinite(value) ? Math.max(100, Math.min(50_000, Math.round(value))) : 50_000;
 }
 
 function unavailableMigrationError(error: { code?: string; message?: string } | null) {
@@ -115,11 +117,21 @@ export async function writeAiResponseCache(kind: string, source: string, respons
  * reservation is settled with actual token usage or released on failure.
  */
 export async function reserveAiUsage(request: Request, profile: UsageProfile): Promise<GuardResult> {
-  if (!guardEnabled()) return { allowed: true, reservation: null };
+  // Never bypass the ledger for metered requests; a disabled guard pauses AI.
+  if (!guardEnabled()) return { allowed: false, response: NextResponse.json({ error: 'AI service is temporarily paused.' }, { status: 503 }) };
 
   try {
     const session = getSession(request);
-    const { data, error } = await getSupabaseAdmin().rpc('reserve_ai_usage', {
+    const db = getSupabaseAdmin();
+    const { data, error } = profile.entitledPhotoCode && profile.accountId
+      ? await db.rpc('scp_reserve_commercial_photo',{
+        p_account_hash:hash('commercial-photo:'+profile.accountId),
+        p_ip_hash:hash(clientIp(request)),
+        p_plan_code:profile.entitledPhotoCode,
+        p_monthly_budget_cents:budgetCents(),
+        p_reserve_cents:profile.reserveCents,
+      })
+      : await db.rpc('reserve_ai_usage', {
       p_session_hash: hash(profile.accountId ? `live-assistant:${profile.accountId}` : session.value),
       p_ip_hash: hash(clientIp(request)),
       p_usage_kind: profile.kind,
@@ -132,12 +144,7 @@ export async function reserveAiUsage(request: Request, profile: UsageProfile): P
     });
 
     if (error) {
-      // Code may deploy before the migration. Existing IP limits remain active
-      // until the durable ledger is installed, rather than breaking the pilot.
-      if (unavailableMigrationError(error)) {
-        console.warn('AI usage guard migration has not been applied yet.');
-        return { allowed: true, reservation: null };
-      }
+      // Fail closed: paid AI must not bypass the durable budget ledger.
       console.error('AI usage reservation failed:', error.message);
       return { allowed: false, response: NextResponse.json(
         { error: 'AI service is temporarily unavailable. Please try again shortly.' },
@@ -173,6 +180,11 @@ export async function reserveAiUsage(request: Request, profile: UsageProfile): P
   }
 }
 
+function tokenCount(value: unknown) {
+  const n = Number(value ?? 0);
+  return Number.isSafeInteger(n) && n >= 0 && n <= 1_000_000_000 ? n : 0;
+}
+
 function tokensFrom(response: unknown) {
   const responseRecord = response && typeof response === 'object'
     ? response as Record<string, unknown>
@@ -181,12 +193,12 @@ function tokensFrom(response: unknown) {
     ? responseRecord.usageMetadata as Record<string, unknown>
     : {};
   return {
-    input: Math.max(0, Number(usage.promptTokenCount || usage.totalTokenCount || 0)),
-    output: Math.max(0, Number(usage.candidatesTokenCount || 0)),
+    input: tokenCount(usage.promptTokenCount ?? usage.totalTokenCount),
+    output: tokenCount(usage.candidatesTokenCount) + tokenCount(usage.thoughtsTokenCount),
   };
 }
 
-function estimatedCents(model: string, response: unknown, maximum: number) {
+function estimatedCents(model: string, response: unknown) {
   const pricePerMillionUsd = model.includes('flash-lite')
     ? { input: 0.30, output: 2.50 }
     : model === 'gemini-3.8-flash'
@@ -197,31 +209,40 @@ function estimatedCents(model: string, response: unknown, maximum: number) {
   const { input, output } = tokensFrom(response);
   const cents = Math.ceil(((input * pricePerMillionUsd.input + output * pricePerMillionUsd.output) / 1_000_000)
     * (Number.isFinite(zarPerUsd) ? zarPerUsd : 20) * 100);
-  return { cents: Math.max(1, Math.min(maximum, cents)), input, output };
+  return { cents: Math.max(1, cents), input, output };
 }
 
 export async function settleAiUsage(
   reservation: UsageReservation | null, model: string, response: unknown, useReservedAmount = false,
 ) {
   if (!reservation || reservation.settled) return;
+  // Mark uncertain settlements terminal locally; never release an upstream charge
+  // simply because the ledger RPC was unavailable. Leave its hold for reconciliation.
   reservation.settled = true;
-  const amount = estimatedCents(model, response, reservation.reserveCents);
+  const amount = estimatedCents(model, response);
   try {
     const { error } = await getSupabaseAdmin().rpc('settle_ai_usage', {
       p_reservation_id: reservation.id,
-      p_settled_cents: useReservedAmount ? reservation.reserveCents : amount.cents,
+      p_settled_cents: useReservedAmount || (!amount.input && !amount.output) ? Math.max(reservation.reserveCents, amount.cents) : amount.cents,
       p_input_tokens: amount.input,
       p_output_tokens: amount.output,
       p_model: model,
     });
-    if (error && !unavailableMigrationError(error)) console.error('AI usage settlement failed:', error.message);
+    if (error) console.error('AI usage settlement failed:', error.message);
   } catch (error) {
     console.error('AI usage settlement failed:', error);
   }
 }
 
+export function markAiAttempt(reservation: UsageReservation | null, model: string) {
+  if (reservation) reservation.attemptedModel = model;
+}
+
 export async function releaseAiUsage(reservation: UsageReservation | null) {
   if (!reservation || reservation.settled) return;
+  // An upstream timeout may still be billed. Retain conservative estimated cost
+  // after dispatch; only release requests known not to have been dispatched.
+  if (reservation.attemptedModel) return settleAiUsage(reservation, reservation.attemptedModel, null, true);
   reservation.settled = true;
   try {
     const { error } = await getSupabaseAdmin().rpc('release_ai_usage', { p_reservation_id: reservation.id });
@@ -303,3 +324,6 @@ export const assistantChatUsage = (hasImage = false): UsageProfile => ({
   imageLimit: 3,
   windowSeconds: 60 * 60 * 24,
 });
+
+// Staging-only callers must resolve the plan using server-side verified entitlement.
+export const commercialPhotoUsage=(accountId:string,planCode:string):UsageProfile=>({kind:'assistant_chat',hasImage:true,reserveCents:100,sessionLimit:100,imageLimit:100,windowSeconds:86400,accountId,entitledPhotoCode:planCode});

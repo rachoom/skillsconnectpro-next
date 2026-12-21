@@ -16,8 +16,8 @@ export const metadata: Metadata = {
 
 const customerPlans = [
   { code: 'free', name: 'Free', price: 'R0', cadence: 'Free to start', summary: 'Request services whenever needed, track your budget and find suitable providers.', cta: 'Start for free', icon: House, accent: 'green', topFeatures: [2, 5, 6] },
-  { code: 'basic_30', name: 'Basic', price: 'R29', cadence: 'Once-off · 30 days', summary: 'Keep quotes, receipts and work photos together for a focused project.', cta: 'Choose Basic', icon: ClipboardCheck, accent: 'blue', topFeatures: [1, 2, 3] },
-  { code: 'project_pass_90', name: 'Home Project Pass', price: 'R79', cadence: 'Once-off · 90 days', summary: 'Manage longer jobs with more project space and milestone tracking.', cta: 'Choose Project Pass', icon: Layers3, accent: 'gold', topFeatures: [1, 2, 6], featured: true },
+  { code: 'basic_30', name: 'Basic', price: 'R39', cadence: 'Once-off · 30 days', summary: 'Keep quotes, receipts and work photos together for a focused project.', cta: 'Choose Basic', icon: ClipboardCheck, accent: 'blue', topFeatures: [1, 2, 3] },
+  { code: 'project_pass_90', name: 'Home Project Pass', price: 'R99', cadence: 'Once-off · 90 days', summary: 'Manage longer jobs with more project space and milestone tracking.', cta: 'Choose Project Pass', icon: Layers3, accent: 'gold', topFeatures: [1, 2, 6], featured: true },
 ] as const;
 
 const providerAccents = {

@@ -2,21 +2,21 @@ export const PROVIDER_SUBSCRIPTION_PLANS = [
   {
     code: 'starter_monthly',
     name: 'Starter',
-    price: 49,
+    price: 59,
     cadence: 'month',
     description: 'Keep receiving local customer opportunities.',
   },
   {
     code: 'growth_monthly',
     name: 'Growth',
-    price: 99,
+    price: 129,
     cadence: 'month',
     description: 'More visibility for a steadily growing service business.',
   },
   {
     code: 'pro_monthly',
     name: 'Pro',
-    price: 199,
+    price: 249,
     cadence: 'month',
     description: 'Priority positioning for established providers.',
   },
@@ -71,7 +71,7 @@ export function buildProviderLeadAccess({ usedFreeLeads = 0, freeLeadLimit = DEF
     LEAD_PACK_LIMIT: "You've used your available lead-pack credits.",
     SUBSCRIPTION_EXPIRED: "Your previous subscription period has ended.",
   };
-  const limitMessage = reason ? messages[reason] + " Your Business Workspace and previously allocated opportunities remain available, subject to the project's normal access rules. Compare monthly plans from R49 or once-off lead packs from R99." : null;
+  const limitMessage = reason ? messages[reason] + " Your Business Workspace and previously allocated opportunities remain available, subject to the project's normal access rules. Compare monthly plans from R59 or once-off lead packs from R99." : null;
   return {
     freeLeadLimit: normalisedLimit, freeLeadsUsed, freeLeadsRemaining, hasPaidAccess: Boolean(available), locked, allocated,
     limitReason: reason, limitMessage, subscriptionRemaining: subscriptions.reduce((n,e)=>n+remaining(e),0), packRemaining: packs.reduce((n,e)=>n+remaining(e),0),

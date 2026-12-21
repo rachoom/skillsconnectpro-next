@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { getAuthenticatedAccount } from '@/services/supabase/server';
 import { NextResponse } from 'next/server';
 import { getProviderPlan } from '@/app/provider-plans/planCatalog';
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
@@ -56,7 +57,19 @@ export async function POST(request: Request) {
     const plan = getProviderPlan(String(body.plan || ''));
     if (!plan) return NextResponse.json({ error: 'Please choose a valid provider plan.' }, { status: 400 });
 
-    const provider = await findProvider(body);
+    // Recurring payment contracts must belong to the signed-in artisan.
+    // Once-off lead packs retain their existing flow.
+    let provider: Provider | null;
+    if (plan.kind === 'subscription') {
+      const { supabase, user } = await getAuthenticatedAccount();
+      if (!user) return NextResponse.json({ error: 'Sign in with your approved artisan account to subscribe.' }, { status: 401 });
+      if (request.headers.get('origin') !== new URL(request.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
+      const { data: role, error } = await supabase.from('account_roles').select('linked_artisan_id').eq('user_id',user.id).eq('role','artisan').eq('status','active').maybeSingle();
+      if(error || !role?.linked_artisan_id) return NextResponse.json({error:'Approved artisan account required.'},{status:403});
+      provider=await findProvider({providerId:role.linked_artisan_id});
+    } else {
+      provider=await findProvider(body);
+    }
     if (!provider) return NextResponse.json({ error: 'We could not find that provider account. Use the email address or mobile number you used when joining Skills Connect Pro.' }, { status: 404 });
     const config = getPayfastConfig();
     const amount = Number(plan.price.replace(/[^\d.]/g, ''));

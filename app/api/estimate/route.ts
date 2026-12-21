@@ -1,5 +1,5 @@
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
-import { customerProjectUsage, readAiResponseCache, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie, writeAiResponseCache } from '@/services/aiUsageGuard';
+import { customerProjectUsage, readAiResponseCache, markAiAttempt, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie, writeAiResponseCache } from '@/services/aiUsageGuard';
 import { parseProjectEstimate } from '@/services/projectEstimate';
 import { NextResponse } from 'next/server';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
@@ -85,6 +85,7 @@ export async function POST(req: Request) {
     if (imageStr) contents.push({ inlineData: { mimeType: 'image/jpeg', data: imageStr.includes(',') ? imageStr.split(',')[1] : imageStr } });
 
     const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 30_000 } });
+    markAiAttempt(reservation, 'gemini-3.6-flash');
     const response = await ai.models.generateContent({
       model: 'gemini-3.6-flash',
       contents,

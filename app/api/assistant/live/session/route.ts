@@ -1,3 +1,5 @@
+import {commercialSandboxConfig} from '@/services/payments/commercialSandbox';
+import {resolveCommercialEntitlement} from '@/services/intelligence/resolveCommercialEntitlement';
 import { NextResponse } from 'next/server';
 import { liveAssistantUsage, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation } from '@/services/aiUsageGuard';
 import { liveAssistantEnabled, liveAssistantSessionSeconds, liveAssistantSetup } from '@/services/liveAssistant';
@@ -19,6 +21,7 @@ export async function POST(request: Request) {
   try {
     const { user } = await getAuthenticatedAccount();
     if (!user) return NextResponse.json({ error: 'Sign in to start live voice.' }, { status: 401, headers: noStore });
+    if (commercialSandboxConfig() && !await resolveCommercialEntitlement('personal')) return NextResponse.json({error:'A verified Personal Gold subscription is required for commercial sandbox voice.'},{status:403,headers:noStore});
     const limited = await enforcePublicRequestLimit(request, 'live_assistant_session', 10);
     if (limited) return limited;
 

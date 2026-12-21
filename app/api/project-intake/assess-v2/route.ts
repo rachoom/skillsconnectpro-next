@@ -1,5 +1,5 @@
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
-import { customerProjectUsage, readAiResponseCache, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie, writeAiResponseCache } from '@/services/aiUsageGuard';
+import { customerProjectUsage, readAiResponseCache, markAiAttempt, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie, writeAiResponseCache } from '@/services/aiUsageGuard';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
 import {
@@ -541,6 +541,7 @@ Rules:
     }
 
     const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: image ? 25_000 : 15_000 } });
+    markAiAttempt(reservation, 'gemini-3.6-flash');
     const response = await ai.models.generateContent({
       model: 'gemini-3.6-flash',
       contents,
