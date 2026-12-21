@@ -20,6 +20,7 @@ export type UsageReservation = {
   cookieValue?: string;
   reserveCents: number;
   settled: boolean;
+  attemptedModel?: string;
 };
 
 type GuardResult =
@@ -115,7 +116,8 @@ export async function writeAiResponseCache(kind: string, source: string, respons
  * reservation is settled with actual token usage or released on failure.
  */
 export async function reserveAiUsage(request: Request, profile: UsageProfile): Promise<GuardResult> {
-  if (!guardEnabled()) return { allowed: true, reservation: null };
+  // Never bypass the ledger for metered requests; a disabled guard pauses AI.
+  if (!guardEnabled()) return { allowed: false, response: NextResponse.json({ error: 'AI service is temporarily paused.' }, { status: 503 }) };
 
   try {
     const session = getSession(request);
@@ -204,6 +206,8 @@ export async function settleAiUsage(
   reservation: UsageReservation | null, model: string, response: unknown, useReservedAmount = false,
 ) {
   if (!reservation || reservation.settled) return;
+  // Mark uncertain settlements terminal locally; never release an upstream charge
+  // simply because the ledger RPC was unavailable. Leave its hold for reconciliation.
   reservation.settled = true;
   const amount = estimatedCents(model, response);
   try {
@@ -220,8 +224,15 @@ export async function settleAiUsage(
   }
 }
 
+export function markAiAttempt(reservation: UsageReservation | null, model: string) {
+  if (reservation) reservation.attemptedModel = model;
+}
+
 export async function releaseAiUsage(reservation: UsageReservation | null) {
   if (!reservation || reservation.settled) return;
+  // An upstream timeout may still be billed. Retain conservative estimated cost
+  // after dispatch; only release requests known not to have been dispatched.
+  if (reservation.attemptedModel) return settleAiUsage(reservation, reservation.attemptedModel, null, true);
   reservation.settled = true;
   try {
     const { error } = await getSupabaseAdmin().rpc('release_ai_usage', { p_reservation_id: reservation.id });

@@ -435,3 +435,65 @@
   .form *, .form *::after, .receipt *, .receipt *::after { transition: none; animation: none; }
   .receiptIcon::after { display: none; }
 }
+
+
+/* Shared invitation form: premium tile styling for both response journeys. */
+.form, .receipt {
+  --reply-card: #11110f;
+  --reply-surface: #1b1a16;
+  --reply-field: #161512;
+  --reply-subtle: #c4bfaf;
+  --reply-text: #f8f1df;
+  --reply-border: #685833;
+  --reply-field-border: #71613a;
+  --reply-progress: #4c4534;
+  border-color: var(--reply-border);
+  box-shadow: 0 24px 60px -42px #000, inset 0 1px 0 rgba(255,232,170,.06);
+}
+.form { gap: 20px; padding: clamp(16px, 3vw, 25px); }
+.formHeading h2, .receiptBody h2 { color: var(--reply-text); font-family: Georgia, serif; font-weight: 600; letter-spacing: -.02em; }
+.headingIcon { width: 54px; height: 54px; overflow: hidden; background: #18150f; border-color: #806a33; }
+.headingIcon img, .choiceIcon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.choices { gap: 10px; }
+.choice {
+  min-height: 124px; gap: 11px; padding: 12px;
+  border: 1px solid #625533; border-radius: 17px;
+  background: linear-gradient(150deg,#1a1915,#11110f);
+  box-shadow: inset 0 1px 0 rgba(255,229,155,.04);
+}
+.choiceIcon { width: 47px; height: 43px; border: 1px solid #8b7133; border-radius: 11px; overflow: hidden; }
+.choiceTitle { color: inherit; font-size: .94rem; }
+.choiceHint, .choiceTranslation { color: #c8c2b4; }
+.choice[aria-pressed='true'] { background: linear-gradient(135deg,#f7d648,#ffdf22); border-color: #f8dd6c; box-shadow: 0 0 0 2px rgba(247,208,69,.22); color: #201900; }
+.choice[aria-pressed='true'] :is(.choiceHint,.choiceTranslation) { color: #342b09; }
+.choice[data-provider-decline] { min-height: 72px; grid-template-columns: 47px minmax(0,1fr); background: #1a1815; }
+.choice[data-provider-decline] .choiceIndicator { top: 50%; transform: translateY(-50%); }
+.disclosure { border-color: #71613a; border-radius: 14px; }
+.field :is(input,textarea) { border-color: #71613a; border-radius: 12px; }
+.send, .shortcut { border-radius: 12px; box-shadow: 0 5px 18px rgba(238,185,0,.12); }
+.send { min-height: 58px; padding-inline: 17px; }
+.selectionSummary { color: var(--reply-subtle); }
+
+:global(html[data-scp-theme='light']) :is(.form,.receipt) {
+  --reply-card: #fffdf7;
+  --reply-surface: #f8f3e6;
+  --reply-field: #fff;
+  --reply-subtle: #555046;
+  --reply-text: #282419;
+  --reply-border: #cbb98c;
+  --reply-field-border: #aa996d;
+  --reply-progress: #d9ceb4;
+  box-shadow: 0 20px 50px -40px #5d4728;
+}
+:global(html[data-scp-theme='light']) .choice {
+  color: #282419; border-color: #c7b58a; background: linear-gradient(145deg,#fffefa,#f7f2e5);
+}
+:global(html[data-scp-theme='light']) .choice :is(.choiceHint,.choiceTranslation) { color: #514b3e; }
+:global(html[data-scp-theme='light']) .choice[aria-pressed='true'] { background: #ffdc2b; border-color: #ad8300; color: #201900; }
+:global(html[data-scp-theme='light']) .choice[aria-pressed='true'] :is(.choiceHint,.choiceTranslation) { color: #342b09; }
+:global(html[data-scp-theme='light']) .choice[data-provider-decline][aria-pressed='true'] { background: var(--reply-danger-bg); border-color: var(--reply-danger-border); color: var(--reply-danger); }
+:global(html[data-scp-theme='light']) .choice[data-provider-decline][aria-pressed='true'] :is(.choiceHint,.choiceTranslation) { color: var(--reply-danger); }
+@media(max-width:359px) { .form { padding: 13px; } .choice:not([data-provider-decline]) { min-height: 114px; padding: 10px; } }
+
+/* Keep the submit control reachable above the app's floating navigation dock. */
+.actions { position: static; padding-bottom: max(6rem, calc(5rem + env(safe-area-inset-bottom))); }

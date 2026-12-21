@@ -26,7 +26,7 @@ export async function GET(request:Request){
  return {total:rows.length,complete:complete.length,initiated:initiated.length,other:rows.length-complete.length-initiated.length,completeCents:complete.reduce((n,r)=>n+Number(r.amount_cents),0),initiatedCents:initiated.reduce((n,r)=>n+Number(r.amount_cents),0)};
  }
  const [providerPayments,customerPayments]=await Promise.all([payments('payment_transactions'),payments('customer_payment_transactions')]);
- const raw=Number(process.env.AI_MONTHLY_BUDGET_CENTS||50000),budget=Number.isFinite(raw)?Math.max(100,Math.min(1000000,Math.round(raw))):50000;
+ const raw=Number(process.env.AI_MONTHLY_BUDGET_CENTS||50000),budget=Number.isFinite(raw)?Math.max(100,Math.min(50000,Math.round(raw))):50000;
  const reconciliation=await db.rpc('scp_commercial_reconciliation');
  if(reconciliation.error||!reconciliation.data)throw Error('Payment reconciliation unavailable');
  const plans=entitlements.data??[];

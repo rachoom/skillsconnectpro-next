@@ -1,5 +1,5 @@
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
-import { quickIntentUsage, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie } from '@/services/aiUsageGuard';
+import { quickIntentUsage, markAiAttempt, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie } from '@/services/aiUsageGuard';
 import { NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 
@@ -30,6 +30,7 @@ export async function POST(req: Request) {
     if (!guarded.allowed) return guarded.response;
     reservation = guarded.reservation;
 
+    markAiAttempt(reservation, 'gemini-3.5-flash-lite');
     const response = await ai.models.generateContent({
       model: 'gemini-3.5-flash-lite',
       contents: contents,

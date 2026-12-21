@@ -2,7 +2,7 @@ import { GoogleGenAI, ThinkingLevel, type Content } from '@google/genai';
 import { NextResponse } from 'next/server';
 import { assistantPhotoBase64Limit } from '@/services/assistantPhoto';
 import { assistantWorkspaceReply } from '@/services/assistantAccountWorkspace';
-import { assistantChatUsage, releaseAiUsage, reserveAiUsage, settleAiUsage, withAiUsageCookie } from '@/services/aiUsageGuard';
+import { assistantChatUsage, markAiAttempt, releaseAiUsage, reserveAiUsage, settleAiUsage, withAiUsageCookie } from '@/services/aiUsageGuard';
 import {assistantIdentityInstruction,isAssistantIdentityQuestion,assistantIdentityReply} from '@/services/assistantIdentity.mjs';
 import { assistantConversationEnabled, assistantInstructions, marketplaceAssistantFunctions, type AssistantEvent, type AssistantTurn } from '@/services/marketplaceAssistant';
 import { guidedMarketplaceReply, runMarketplaceAssistantTool } from '@/services/marketplaceAssistantTools';
@@ -116,6 +116,7 @@ export async function POST(request: Request) {
     const toolRequest = new Request(request.url, { method: 'POST', headers: toolHeaders, signal });
     let emittedText = false;
     let calledModel = false;
+    let interrupted = false;
     const completedLookups = new Set<string>();
     let input = 0;
     let output = 0;
@@ -127,7 +128,8 @@ export async function POST(request: Request) {
         };
         try {
           if (photo) {
-            const reply = await ai.models.generateContent({
+            markAiAttempt(reservation, model);
+    const reply = await ai.models.generateContent({
               model, contents,
               config: {
                 systemInstruction: [
@@ -157,7 +159,8 @@ export async function POST(request: Request) {
           // At most two tool rounds, followed by an answer without tools.
           for (let round = 0; round < 3 && !signal.aborted; round++) {
             const tools = round < 2 ? [{ functionDeclarations: marketplaceAssistantFunctions }] : undefined;
-            const replies = await ai.models.generateContentStream({
+            markAiAttempt(reservation, model);
+    const replies = await ai.models.generateContentStream({
               model, contents,
               config: { systemInstruction: assistantInstructions, tools, abortSignal: signal,
                 maxOutputTokens: 1400, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } },
@@ -196,13 +199,14 @@ export async function POST(request: Request) {
             contents.push({ role: 'user', parts: results });
           }
         } catch (error) {
+          interrupted = true;
           if (!signal.aborted) {
             logFailure(photo ? 'photo_model' : 'text_model', error);
             if (emittedText) emit({ notice: 'The live reply was interrupted. You can send a follow-up or use the guided tools.' });
           }
         } finally {
           if (calledModel) {
-            await settleAiUsage(reservation, model, { usageMetadata: { promptTokenCount: input, candidatesTokenCount: output } });
+            await settleAiUsage(reservation, model, { usageMetadata: { promptTokenCount: input, candidatesTokenCount: output } }, interrupted || signal.aborted);
           } else {
             await releaseAiUsage(reservation);
           }
