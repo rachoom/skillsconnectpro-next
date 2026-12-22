@@ -1,0 +1,9 @@
+export type Issuer={name:string;address:string;email:string;phone:string;registration_number:string;vat_number:string;payment_instructions:string;accent_color:string;logo_data:string};
+export type DocumentModel={kind:'quotation'|'invoice';number:string;date:string;deadline?:string|null;status:string;issuer:Issuer;customer:{name:string;address?:string|null;phone?:string|null;email?:string|null};title:string;description:string;rows:{label:string;cents:number}[];totalLabel:string;total:number;terms:string};
+export const zar=(cents:number)=>'R '+(Number(cents)/100).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/[\u00a0\u202f]/g,' ');
+export const dateLabel=(value:string)=>new Date(value.slice(0,10)+'T12:00:00Z').toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric',timeZone:'Africa/Johannesburg'});
+export const documentStatus=(status:string)=>status==='sent'?'Finalized':status==='draft'?'DRAFT — not finalized':status.charAt(0).toUpperCase()+status.slice(1);
+export const footer=(kind:DocumentModel['kind'])=>kind==='invoice'?'Payments recorded by the provider are not independently verified. This is not a VAT tax invoice.':'Subject to customer acceptance and agreed terms. VAT treatment is not specified.';
+export function normalizeIssuer(v:Partial<Issuer>):Issuer{
+ return {name:String(v.name||'Service provider'),address:String(v.address||''),email:String(v.email||''),phone:String(v.phone||''),registration_number:String(v.registration_number||''),vat_number:String(v.vat_number||''),payment_instructions:String(v.payment_instructions||''),accent_color:/^#[0-9a-f]{6}$/i.test(v.accent_color||'')?v.accent_color!:'#D5B146',logo_data:typeof v.logo_data==='string'&&v.logo_data.length<=280000&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v.logo_data)?v.logo_data:''};
+}

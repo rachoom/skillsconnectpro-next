@@ -73,7 +73,7 @@ export function BusinessWorkspace({ userId, memberships, organisations, sites, c
   const approve = ['owner','manager','finance'].includes(role);
   const active = requests.filter(r=>!['completed','closed','cancelled'].includes(r.status));
   const urgent = active.filter(r=>['urgent','emergency'].includes(r.priority));
-  const pending = quotes.filter(q=>q.status==='submitted');
+  const pending = quotes.filter(q=>q.status==='submitted' && active.some(r=>r.id===q.request_id));
   const overdue = active.filter(r=>r.due_at && new Date(r.due_at).getTime()<Date.now());
   const finance=businessFinancialSummary(requests);
   const recorded=finance.recordedCents/100;

@@ -67,6 +67,8 @@ export async function POST(request: Request) {
         result = await supabase.rpc('business_decide_quote', { p_org: organisationId, p_quote: id(body.quoteId), p_decision: field(body.decision, 30), p_confirm: true });
         break;
       case 'record_financial':
+        if (typeof body.amount!=='number'||!Number.isFinite(body.amount)||body.amount<0||Math.abs(Math.round(body.amount*100)/100-body.amount)>0.000001)
+          return NextResponse.json({error:'Enter a valid total in rand and cents.'},{status:400});
         if (body.confirm !== true) return NextResponse.json({ error: 'Confirm this financial record before continuing.' }, { status: 400 });
         result = await supabase.rpc('business_record_financial', { p_org: organisationId, p_request: id(body.requestId), p_kind: field(body.kind, 20), p_amount: Number(body.amount), p_confirm: true });
         break;

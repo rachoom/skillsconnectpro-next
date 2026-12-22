@@ -101,6 +101,7 @@ export function OpportunityResponseForm({ urgency, existingReply, workspaceHref,
     setResponse(value);
     setChoiceMade(true);
     setError('');
+    if (value === 'declined') setPricingOpen(false);
     if (value === 'site_visit' || value === 'estimate') setPricingOpen(true);
   }
 
@@ -113,9 +114,11 @@ export function OpportunityResponseForm({ urgency, existingReply, workspaceHref,
       if (!preview) await onReply({
         responseType: response,
         ...arrivalWindow(response, time),
+        ...(response === 'declined' ? {siteVisitFee:null,estimateMin:null,estimateMax:null} : {
         siteVisitFee: amount(siteVisitFee),
         estimateMin: amount(estimateMin),
         estimateMax: amount(estimateMax),
+        }),
         providerMessage,
       });
       setSubmitted(true);
@@ -179,7 +182,7 @@ export function OpportunityResponseForm({ urgency, existingReply, workspaceHref,
           <p className={styles.note}>You can confirm the day once the customer chooses your reply.</p>
         )}
 
-        <div className={styles.detailRow}>
+        {response !== 'declined' && <div className={styles.detailRow}>
           <button className={styles.disclosure} type="button" data-provider-pricing aria-expanded={pricingOpen} aria-controls="provider-reply-pricing" onClick={() => setPricingOpen((open) => !open)}>
             <span><span className={styles.detailLabel}>Add pricing details</span><span className={styles.translation}>Optional · site visit fee or estimate</span></span>
             <ChevronDown size={19} aria-hidden="true" />
@@ -204,7 +207,7 @@ export function OpportunityResponseForm({ urgency, existingReply, workspaceHref,
               </div>
             )}
           </div>
-        </div>
+        </div>}
 
         <label className={styles.field}>
           <span className={styles.fieldLabel}>
