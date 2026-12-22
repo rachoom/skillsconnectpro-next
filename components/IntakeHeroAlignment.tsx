@@ -738,7 +738,7 @@ export const IntakeHeroAlignment = () => (
     body[data-scp-surface='intake'] [data-intake-illustration] { display: none !important; }
     body[data-scp-surface='intake'] [data-intake-quickstart-heading] { grid-template-columns: auto minmax(0,1fr) !important; }
     body[data-scp-surface='intake'] [data-intake-composer]:focus-within {
-      border-color: #f5c518 !important;
+      border-color: var(--scp-glow-mid) !important;
       box-shadow: 0 0 0 3px rgba(245,197,24,.16) !important;
     }
     body[data-scp-surface='intake'] [data-intake-composer] textarea { font-size: 16px !important; min-height: 160px; }
@@ -750,7 +750,7 @@ export const IntakeHeroAlignment = () => (
       text-transform: none !important;
       letter-spacing: 0 !important;
     }
-    body[data-scp-surface='intake'] [data-entry-recommended='true'] { outline: 3px solid #f5c518; outline-offset: 3px; }
+    body[data-scp-surface='intake'] [data-entry-recommended='true'] { outline: 3px solid var(--scp-glow-mid); outline-offset: 3px; }
     @media (prefers-reduced-motion: reduce) {
       body[data-scp-surface='intake'] * {
         animation-duration: .01ms !important;

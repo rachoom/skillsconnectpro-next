@@ -2,7 +2,7 @@
   min-height: 100vh;
   background:
     radial-gradient(circle at 5% 0, rgba(53, 104, 73, 0.22), transparent 30rem),
-    radial-gradient(circle at 95% 20%, rgba(245, 197, 24, 0.08), transparent 24rem),
+    radial-gradient(circle at 95% 20%, rgba(220, 168, 77, 0.08), transparent 24rem),
     #120b07;
   color: #f5f0e3;
 }
@@ -39,7 +39,7 @@
 }
 
 .backLink { color: rgba(245,240,227,.76); }
-.headerCta { background: #f5c518; color: #171006; padding: .7rem .85rem; }
+.headerCta { background: var(--scp-glow-fill); color: #171006; padding: .7rem .85rem; }
 
 .intro {
   width: min(100% - 1.5rem, 75rem);
@@ -162,7 +162,7 @@
 .modalImage img { object-fit: cover; }
 .imageFallback { display:flex; width:100%; height:100%; min-height:220px; align-items:center; justify-content:center; background:linear-gradient(145deg,#173827,#2b1a10); color:#75d39f; }
 .imageShade { position:absolute; inset:0; background:linear-gradient(180deg,transparent 40%,rgba(7,19,14,.88)); }
-.verifiedBadge { position:absolute; left:1rem; bottom:1rem; display:inline-flex; align-items:center; gap:.35rem; border-radius:999px; background:#f5c518; color:#171006; padding:.5rem .7rem; font-size:.66rem; font-weight:900; }
+.verifiedBadge { position:absolute; left:1rem; bottom:1rem; display:inline-flex; align-items:center; gap:.35rem; border-radius:999px; background:var(--scp-glow-fill); color:#171006; padding:.5rem .7rem; font-size:.66rem; font-weight:900; }
 .workBadge { position:absolute; right:1rem; bottom:1rem; display:inline-flex; align-items:center; gap:.35rem; border:1px solid rgba(255,255,255,.16); border-radius:999px; background:rgba(7,19,14,.82); color:#f5f0e3; padding:.48rem .65rem; font-size:.62rem; font-weight:900; backdrop-filter:blur(10px); }
 
 .cardBody { padding: 1.15rem; }
@@ -192,7 +192,7 @@
 .cardActions button { border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.05); color:#f5f0e3; }
 .cardActions a,
 .modalCta,
-.empty a { background:#f5c518; color:#171006; }
+.empty a { background:var(--scp-glow-fill); color:#171006; }
 
 .empty { text-align:center; border:1px dashed rgba(255,255,255,.14); background:rgba(255,255,255,.035); }
 .empty svg { color:#75d39f; }
@@ -257,7 +257,7 @@
 
 /* Customer discovery uses the same restrained gold card finish. */
 .page .searchPanel,.page .card,.page .modalCard { border-color:rgba(234,207,135,.28); border-radius:22px; box-shadow:inset 0 1px 0 rgba(255,240,193,.07); }
-.page .headerCta,.page .modalCta,.page .cardActions a { min-height:48px; border:1px solid #ffe58b; border-radius:13px; background:linear-gradient(135deg,#ffe995,#ffd33c 52%,#edb918); color:#191508; }
+.page .headerCta,.page .modalCta,.page .cardActions a { min-height:48px; border:1px solid #ffe58b; border-radius:13px; background:var(--scp-glow-fill); color:#191508; }
 .page .cardActions button { min-height:48px; border-radius:13px; }
 :global(html[data-scp-theme='light']) .cardActions button {
   background: #f3e7cd;
@@ -403,7 +403,7 @@
   border: 1px solid rgba(234,199,135,.42);
   border-radius: 1rem;
   background:
-    radial-gradient(circle at 100% 0, rgba(245,197,24,.13), transparent 55%),
+    radial-gradient(circle at 100% 0, rgba(220, 168, 77,.13), transparent 55%),
     linear-gradient(145deg, rgba(24,34,28,.88), rgba(18,13,10,.9));
   padding: 1rem;
   box-shadow: inset 0 1px 0 rgba(255,240,193,.06);
@@ -437,7 +437,7 @@
   gap: .45rem;
   border: 1px solid #ffe58b;
   border-radius: .9rem;
-  background: linear-gradient(135deg,#ffe995,#ffd33c 52%,#edb918);
+  background: var(--scp-glow-fill);
   color: #191508;
   font-size: .75rem;
   font-weight: 900;
@@ -543,8 +543,13 @@
 
 .page :is(.headerCta,.cardActions a,.empty a,.modalCta),
 :global(html[data-scp-theme='light']) .page :is(.headerCta,.cardActions a,.empty a,.modalCta) {
-  background: var(--scp-action-yellow);
+  background: var(--scp-glow-fill);
   border-color: var(--scp-action-border);
   color: var(--scp-action-ink);
 }
 .page :is(a,button):focus-visible { outline-color: var(--scp-accent-focus); }
+
+/* Shared SCP Golden Glow edge, without changing layout or status styling. */
+@media screen {
+  :global(html[data-scp-theme]) :is(.searchPanel, .card, .modalCard, .identityPanel, .about, .workSection) { border-color: var(--scp-glow-edge) !important; }
+}

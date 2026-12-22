@@ -9,7 +9,7 @@
 .content p[class*='text-sm'] { font-size:16px; }
 .content p[class*='text-xs'] { font-size:13px; }
 .content section > svg, .content section > div:first-child:has(> svg) { box-sizing:content-box; padding:13px; width:27px; height:27px; border:1px solid #aa8a44; border-radius:17px; color:#ffdf88; background:linear-gradient(145deg,#483d22,#171c12); box-shadow:inset 0 1px 0 rgba(255,240,193,.2); }
-.content [data-customer-payment-action] { min-height:54px; border:1px solid #ffe894; border-radius:14px; color:#191508; background:linear-gradient(135deg,#ffe995,#ffd33c 52%,#edb918); box-shadow:inset 0 1px 0 rgba(255,255,255,.6); }
+.content [data-customer-payment-action] { min-height:54px; border:1px solid #ffe894; border-radius:14px; color:#191508; background:var(--scp-glow-fill); box-shadow:inset 0 1px 0 rgba(255,255,255,.6); }
 .page :is(a,button,input):focus-visible { outline:3px solid #ffda69; outline-offset:4px; }
 @media(max-width:480px) { .page { padding-inline:14px; }.header { padding:10px 12px; }.header img { width:150px; }.home { padding-inline:10px; }.content h1 { font-size:28px; line-height:1.2; }.content section { padding:24px 20px; }.content [class*='grid-cols-[1fr_auto]'] { grid-template-columns:1fr; }.label { font-size:12px; } }
 @media(prefers-reduced-motion:reduce) { .page * { transition:none!important; } }

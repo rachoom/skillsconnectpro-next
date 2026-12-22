@@ -1,15 +1,15 @@
-/* Black workspaces with signature yellow; light mode uses deeper gold for contrast. */
+/* Black workspaces with shared Golden Glow; light mode uses deeper gold for contrast. */
 html:not([data-scp-theme='light']) body:has([data-workspace-shell]) { background:#000; }
 html:not([data-scp-theme='light']) [data-workspace-shell] {
   --workspace-page: #000000;
   --workspace-surface: #111111;
   --workspace-inset: #080808;
-  --workspace-line: #9b7f25;
-  --workspace-heading: var(--scp-action-yellow);
+  --workspace-line: var(--scp-glow-line);
+  --workspace-heading: var(--scp-glow-text);
   --workspace-text: #f4efe2;
   --workspace-muted: #bdc5ba;
-  --workspace-gold: var(--scp-action-yellow);
-  --scp-accent-text: var(--scp-action-yellow);
+  --workspace-gold: var(--scp-glow-text);
+  --scp-accent-text: var(--scp-glow-text);
   --provider-business-surface: var(--workspace-surface) !important;
   --provider-business-inset: var(--workspace-inset) !important;
   --provider-business-line: var(--workspace-line) !important;
@@ -27,7 +27,7 @@ html:not([data-scp-theme='light']) [data-workspace-shell] :is(h1,h2) {
 /* Yellow headings and gold structure across the shared workspace surfaces. */
 html:not([data-scp-theme='light']) [data-workspace-shell] :is(h3,h4,h5,h6,legend,dt) { color:var(--workspace-heading) !important; }
 html:not([data-scp-theme='light']) [data-workspace-shell] label { color:var(--workspace-heading); }
-html[data-scp-theme='light'] [data-workspace-shell] { --workspace-heading:#705300; --workspace-gold:#705300; --workspace-line:#ad8b2e; }
+html[data-scp-theme='light'] [data-workspace-shell] { --workspace-heading:var(--scp-glow-text); --workspace-gold:var(--scp-glow-text); --workspace-line:var(--scp-glow-line); }
 html[data-scp-theme='light'] [data-workspace-shell] :is(h1,h2,h3,h4,h5,h6) { color:var(--workspace-heading) !important; }
 html:not([data-scp-theme='light']) [data-workspace-admin] :is(section,article,header,[class~='border']) { border-color:var(--workspace-line); }
 [data-workspace-content]:focus { outline: none; }

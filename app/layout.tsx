@@ -11,6 +11,7 @@ import { SiteDesignAuditPolish } from '../components/SiteDesignAuditPolish';
 import { AppNavigation } from '../components/AppNavigation';
 import './globals.css';
 import './workspace-design.css';
+import './golden-glow.css';
 
 const themeInitialiser = `
   (function () {

@@ -33,7 +33,7 @@ export const ThemeSurfacePolish = () => {
     html[data-scp-theme='dark'] body[data-scp-surface='intake'] main > div > section:not([class~='overflow-hidden']):not([class~='space-y-5']) {
       border: 1px solid rgba(220, 185, 130, .34) !important;
       background:
-        radial-gradient(circle at 100% 0%, rgba(245, 197, 24, .055), transparent 17rem),
+        radial-gradient(circle at 100% 0%, rgba(220, 168, 77, .055), transparent 17rem),
         linear-gradient(145deg, rgba(27, 20, 16, .94), rgba(13, 27, 19, .92)) !important;
       color: #f5efe3 !important;
       box-shadow:
@@ -79,7 +79,7 @@ export const ThemeSurfacePolish = () => {
     html[data-scp-theme='light'] body[data-scp-surface='intake'] main > div > section:not([class~='overflow-hidden']):not([class~='space-y-5']) {
       border: 2px solid rgba(91, 55, 24, .52) !important;
       background:
-        radial-gradient(circle at 100% 0%, rgba(245, 197, 24, .09), transparent 18rem),
+        radial-gradient(circle at 100% 0%, rgba(220, 168, 77, .09), transparent 18rem),
         linear-gradient(145deg, rgba(255, 252, 243, .96), rgba(245, 236, 217, .93)) !important;
       color: #241b14 !important;
       box-shadow:
@@ -116,14 +116,14 @@ export const ThemeSurfacePolish = () => {
 
     html[data-scp-theme='light'] body[data-scp-surface='intake'] main > div > section[class~='space-y-5'] > div [class*='bg-[#dfe8d6]'] {
       border-color: rgba(118, 80, 25, .62) !important;
-      background: rgba(245, 197, 24, .16) !important;
+      background: rgba(220, 168, 77, .16) !important;
       color: #65400d !important;
     }
 
     /* Customer dashboard light theme: change cards and typography, not only the page background. */
     html[data-scp-theme='light'] body[data-scp-surface='customer'] main {
       background:
-        radial-gradient(circle at 8% 0%, rgba(245, 197, 24, .1), transparent 25rem),
+        radial-gradient(circle at 8% 0%, rgba(220, 168, 77, .1), transparent 25rem),
         radial-gradient(circle at 94% 35%, rgba(46, 104, 72, .09), transparent 30rem),
         #f2ecdf !important;
       color: #241b14 !important;
@@ -152,7 +152,7 @@ export const ThemeSurfacePolish = () => {
 
     html[data-scp-theme='light'] body[data-scp-surface='customer'] main [class*='bg-white/10'] {
       border: 1px solid rgba(118, 80, 25, .24);
-      background: rgba(245, 197, 24, .12) !important;
+      background: rgba(220, 168, 77, .12) !important;
       color: #4d3419 !important;
     }
 

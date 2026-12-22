@@ -29,12 +29,12 @@ export function ProviderBillingControls({ plan, remaining, limit, periodEnd, can
   }
 
   return (
-    <div className={styles.billing}>
+    <div className={styles.billing} data-gold-card>
       <h3 className="text-base font-bold">Your {plan} allowance</h3>
       <p className="mt-2 text-sm">Paid responses remaining: <strong>{remaining} of {limit}</strong>.</p>
       <p className="mt-1 text-xs">Allowance resets after a verified monthly renewal. Access until {end}.</p>
       {cancelled ? <p className="mt-3 text-sm font-bold" data-renewal-status>Future renewals cancelled</p> :
-      <button type="button" disabled={pending} onClick={cancelRenewal}
+      <button type="button" data-gold-outline disabled={pending} onClick={cancelRenewal}
         className="mt-3 rounded-xl border px-4 py-3 text-sm font-semibold disabled:opacity-60">
         {pending ? 'Confirming cancellation…' : 'Cancel future renewals'}
       </button>}

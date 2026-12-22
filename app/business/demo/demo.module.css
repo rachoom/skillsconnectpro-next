@@ -3,7 +3,7 @@
 .headerInner { max-width:1300px; margin:auto; min-height:69px; padding:10px 20px; display:flex; align-items:center; justify-content:space-between; gap:15px; }
 .header a { color:inherit; text-decoration:none; }
 .brand { display:flex; align-items:center; gap:10px; font-weight:850; white-space:nowrap; }
-.mark { width:31px; height:31px; display:grid; place-items:center; border-radius:9px; background:#ffda20; color:#171500; }
+.mark { width:31px; height:31px; display:grid; place-items:center; border-radius:9px; background:var(--scp-glow-fill); color:#171500; }
 .header nav { display:flex; gap:18px; font-size:.85rem; }
 .shell { max-width:1300px; margin:auto; padding:32px 20px 80px; }
 .shell[aria-busy='true'] { opacity:.55; }
@@ -25,13 +25,13 @@
 .navigation,.quickActions { display:flex; flex-wrap:wrap; gap:9px; margin:18px 0; }
 .navigation button,.quickActions button { min-height:44px; border:1px solid #827238; color:#f2d35e; background:#222118; border-radius:9px; padding:10px 12px; font:inherit; cursor:pointer; }
 .navigation button:disabled { opacity:.5; cursor:default; }
-.primary { min-height:47px; display:inline-flex; align-items:center; justify-content:center; border:0; border-radius:10px; padding:11px 16px; background:#ffda20; color:#171500; font:inherit; font-weight:850; text-decoration:none; cursor:pointer; }
+.primary { min-height:47px; display:inline-flex; align-items:center; justify-content:center; border:0; border-radius:10px; padding:11px 16px; background:var(--scp-glow-fill); color:#171500; font:inherit; font-weight:850; text-decoration:none; cursor:pointer; }
 .task { display:grid; gap:13px; padding:19px; border:1px solid #70642f; border-radius:13px; background:#252319; margin:16px 0 22px; }
 .task p { margin:0; }
 .task label { display:grid; gap:7px; font-weight:700; }
 .task input,.task select,.task textarea { width:100%; min-height:47px; border:1px solid #73766a; border-radius:9px; background:#10110e; color:#fff; font:inherit; padding:10px 12px; }
 .task textarea { min-height:95px; }
-.task input:focus,.task select:focus,.task textarea:focus,.navigation button:focus-visible,.stepRow:focus-visible,.recordButton:focus-visible,.quickActions button:focus-visible { outline:2px solid #ffda20; outline-offset:2px; }
+.task input:focus,.task select:focus,.task textarea:focus,.navigation button:focus-visible,.stepRow:focus-visible,.recordButton:focus-visible,.quickActions button:focus-visible { outline:2px solid var(--scp-glow-mid); outline-offset:2px; }
 .sampleBrief { display:grid; gap:7px; }
 .sampleBrief span { color:#e8d17c; }
 .notice,.answer { padding:13px; border:1px solid #827238; border-radius:10px; background:#29251b; color:#f4e4ac !important; }
@@ -98,7 +98,7 @@
   --demo-soft:#e7dac3;
   --demo-muted:#c7bca9;
   --demo-gold:#e7c16c;
-  --demo-bright:#ffdf36;
+  --demo-bright:#f2c879;
   min-height:100vh;
   background:#050505;
   color:var(--demo-cream);
@@ -196,7 +196,7 @@
   font-weight:850;
   line-height:1.5;
 }
-.heroDot {display:inline-block;width:10px;height:10px;flex:none;border-radius:50%;background:#ffdc34;box-shadow:0 0 0 5px #f9d33729;}
+.heroDot {display:inline-block;width:10px;height:10px;flex:none;border-radius:50%;background:var(--scp-glow-fill);box-shadow:0 0 0 5px #f9d33729;}
 .page[data-workspace-shell] .hero h1 {
   max-width:700px;
   margin:22px 0 18px;
@@ -232,7 +232,7 @@
   text-decoration:none;
 }
 .page .primary {
-  background:linear-gradient(120deg,#ffe34c,#f7c82b);
+  background:var(--scp-glow-fill);
   color:#151104;
   border:1px solid #ffdf64;
   border-radius:12px;
@@ -568,3 +568,12 @@
 .page[data-workspace-shell] .recordsPanel h2 .headingAccent {color:var(--demo-gold)!important;}
 :global(html[data-scp-theme='light']) .page[data-workspace-shell] .recordsPanel h2 .headingAccent {color:#966326!important;}
 @media screen and (max-width:760px){.page .stepList {gap:8px}.page .stepRow {min-height:74px}}
+
+/* Shared SCP Golden Glow edge, without changing layout or status styling. */
+@media screen {
+  :global(html[data-scp-theme]) :is(.panel, .stagePanel, .hero) { border-color: var(--scp-glow-edge) !important; box-shadow: var(--scp-glow-shadow); }
+}
+
+@media screen {
+  :global(html[data-scp-theme]) :is(.metricIcon, .stageIcon, .panelIcon, .stepIcon, .recordHeaderIcon) { border-color: var(--scp-glow-edge); }
+}

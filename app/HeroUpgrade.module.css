@@ -1,6 +1,6 @@
 .scope {
-  --hero-gold: #f5c518;
-  --hero-gold-bright: #ffdb35;
+  --hero-gold: #f2c879;
+  --hero-gold-bright: #f2c879;
   --hero-ink: #070807;
   --hero-cream: #fffaf0;
 }
@@ -14,7 +14,7 @@
   min-height: 64px;
   width: min(100%, 78rem);
   padding: .3rem .5rem .3rem .85rem;
-  border: 1px solid rgba(245,197,24,.28);
+  border: 1px solid rgba(220, 168, 77,.28);
   border-radius: 1.35rem;
   background:
     linear-gradient(120deg,rgba(6,8,8,.94),rgba(15,17,15,.84));
@@ -37,17 +37,17 @@
   padding-inline: .9rem;
   border: 1px solid rgba(255,222,81,.92);
   border-radius: .9rem;
-  background: linear-gradient(135deg,#ffdd42,#f5c518 72%,#eab70a);
+  background: var(--scp-glow-fill);
   color: #151108;
   box-shadow:
-    0 14px 30px -20px rgba(245,197,24,.8),
+    0 14px 30px -20px rgba(220, 168, 77,.8),
     inset 0 1px 0 rgba(255,255,255,.55);
 }
 
 .scope :global(nav[aria-label="Primary navigation"] button[aria-label="Toggle navigation"]) {
   width: 43px;
   height: 43px;
-  border: 1px solid rgba(245,197,24,.35);
+  border: 1px solid rgba(220, 168, 77,.35);
   border-radius: .9rem;
   background: rgba(255,255,255,.055);
   color: #fff;
@@ -56,7 +56,7 @@
 
 .scope :global(nav[aria-label="Primary navigation"] > div:nth-child(2)) {
   margin-top: .5rem;
-  border-color: rgba(245,197,24,.26);
+  border-color: rgba(220, 168, 77,.26);
   background: rgba(7,8,7,.97);
   box-shadow: 0 26px 65px -34px rgba(0,0,0,.98);
 }
@@ -92,7 +92,7 @@
   height: 30rem;
   right: -13rem;
   top: 17%;
-  background: rgba(245,197,24,.09) !important;
+  background: rgba(220, 168, 77,.09) !important;
   filter: blur(125px) !important;
 }
 
@@ -107,7 +107,7 @@
 .scope :global(main > section:first-of-type > div:nth-of-type(3) > div > div:first-child) {
   min-height: 35px;
   padding: .6rem .8rem;
-  border-color: rgba(245,197,24,.42);
+  border-color: rgba(220, 168, 77,.42);
   background: rgba(6,7,6,.58);
   color: #ffe477;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
@@ -126,7 +126,7 @@
 
 .scope :global(main > section:first-of-type h1 span) {
   color: var(--hero-gold-bright);
-  text-shadow: 0 10px 26px rgba(245,197,24,.13);
+  text-shadow: 0 10px 26px rgba(220, 168, 77,.13);
 }
 
 .scope :global(main > section:first-of-type h1 + p) {
@@ -159,7 +159,7 @@
   justify-content: center;
   gap: .5rem;
   padding: .85rem 1rem;
-  border: 1px solid rgba(245,197,24,.62);
+  border: 1px solid rgba(220, 168, 77,.62);
   border-radius: 1rem;
   background: rgba(7,8,7,.62);
   color: #fff;
@@ -215,7 +215,7 @@
   width: min(calc(100% - 1.7rem),72rem);
   margin-top: 2.15rem;
   padding: .95rem 1.1rem;
-  border: 1px solid rgba(245,197,24,.2);
+  border: 1px solid rgba(220, 168, 77,.2);
   border-radius: 1.2rem;
   background: linear-gradient(180deg,rgba(9,10,9,.78),rgba(4,5,4,.9));
   box-shadow:
@@ -230,7 +230,7 @@
   height: 34px;
   flex-basis: 34px;
   border-radius: .72rem;
-  background: linear-gradient(135deg,#ffdb3d,#f5c518);
+  background: var(--scp-glow-fill);
 }
 
 @media (hover:hover) {
@@ -241,8 +241,8 @@
 
   .scope :global(nav[aria-label="Primary navigation"] button[aria-label="Toggle navigation"]:hover),
   .scope :global(main > section:first-of-type a[href="#how-it-works"]:hover) {
-    border-color: rgba(245,197,24,.72);
-    background: rgba(245,197,24,.1);
+    border-color: rgba(220, 168, 77,.72);
+    background: rgba(220, 168, 77,.1);
   }
 }
 

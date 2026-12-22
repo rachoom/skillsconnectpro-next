@@ -66,8 +66,8 @@ export const MarketplaceVisualConsistency = () => {
       }
 
       body[data-scp-surface='intake'] [data-entry-recommended='true'] {
-        border-color: #f5c518 !important;
-        box-shadow: 0 0 0 4px rgba(245,197,24,.24), 0 16px 36px -22px rgba(245,197,24,.8) !important;
+        border-color: var(--scp-glow-mid) !important;
+        box-shadow: 0 0 0 4px rgba(220, 168, 77,.24), 0 16px 36px -22px rgba(220, 168, 77,.8) !important;
       }
 
       body[data-scp-surface='intake'] textarea,
@@ -84,7 +84,7 @@ export const MarketplaceVisualConsistency = () => {
       html[data-scp-theme='light'] body[data-scp-surface='home'] main {
         background:
           radial-gradient(circle at 0 22%, rgba(74, 118, 83, .12), transparent 32rem),
-          radial-gradient(circle at 100% 52%, rgba(245, 197, 24, .12), transparent 28rem),
+          radial-gradient(circle at 100% 52%, rgba(220, 168, 77, .12), transparent 28rem),
           #efe8da !important;
         color: #172019 !important;
       }
@@ -120,7 +120,7 @@ export const MarketplaceVisualConsistency = () => {
       }
 
       html[data-scp-theme='light'] body[data-scp-surface='home'] [class*='trustStrip'] {
-        border-color: rgba(245, 197, 24, .3) !important;
+        border-color: rgba(220, 168, 77, .3) !important;
         background: linear-gradient(135deg, #1d5b40, #123f2d) !important;
       }
 
@@ -129,14 +129,14 @@ export const MarketplaceVisualConsistency = () => {
       }
 
       html[data-scp-theme='light'] body[data-scp-surface='home'] [class*='trustStrip'] svg {
-        color: #ffd84d !important;
-        stroke: #ffd84d !important;
+        color: #f2c879 !important;
+        stroke: #f2c879 !important;
       }
 
       html[data-scp-theme='light'] body[data-scp-surface='home'] #support [class*='supportCard'] {
-        border-color: rgba(245, 197, 24, .46) !important;
+        border-color: rgba(220, 168, 77, .46) !important;
         background:
-          radial-gradient(circle at 100% 0, rgba(245, 197, 24, .16), transparent 13rem),
+          radial-gradient(circle at 100% 0, rgba(220, 168, 77, .16), transparent 13rem),
           linear-gradient(145deg, #1b563c, #103825) !important;
         color: #fffdf7 !important;
         box-shadow: 0 26px 58px -36px rgba(18, 63, 44, .52), inset 0 1px 0 rgba(255, 255, 255, .12) !important;
@@ -151,13 +151,13 @@ export const MarketplaceVisualConsistency = () => {
       }
 
       html[data-scp-theme='light'] body[data-scp-surface='home'] #support [class*='supportCard'] > svg {
-        color: #ffd84d !important;
-        stroke: #ffd84d !important;
+        color: #f2c879 !important;
+        stroke: #f2c879 !important;
       }
 
       html[data-scp-theme='light'] body[data-scp-surface='home'] #support [class*='supportCard'] a {
-        border-color: #ffd84d !important;
-        background: #f5c518 !important;
+        border-color: var(--scp-glow-mid) !important;
+        background: var(--scp-glow-fill) !important;
         color: #122016 !important;
       }
 
@@ -178,7 +178,7 @@ export const MarketplaceVisualConsistency = () => {
       html[data-scp-theme='light'] body[data-scp-surface='join'] main {
         background:
           radial-gradient(circle at 10% 0%, rgba(72, 116, 82, .15), transparent 30rem),
-          radial-gradient(circle at 90% 30%, rgba(245, 197, 24, .14), transparent 24rem),
+          radial-gradient(circle at 90% 30%, rgba(220, 168, 77, .14), transparent 24rem),
           #efe8da !important;
       }
 

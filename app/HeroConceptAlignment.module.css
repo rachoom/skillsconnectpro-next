@@ -55,11 +55,11 @@
 .scope :global(nav[aria-label='Primary navigation'] > div:first-child > div:last-child > a[href='/join']) {
   min-height: 38px !important;
   padding-inline: .95rem !important;
-  border: 1px solid #f5c518 !important;
+  border: 1px solid var(--scp-glow-mid) !important;
   border-radius: .62rem !important;
-  background: linear-gradient(135deg,#ffd62e,#f5c518) !important;
+  background: var(--scp-glow-fill) !important;
   color: #171006 !important;
-  box-shadow: 0 10px 24px -18px rgba(245,197,24,.78), inset 0 1px 0 rgba(255,255,255,.34) !important;
+  box-shadow: 0 10px 24px -18px rgba(220, 168, 77,.78), inset 0 1px 0 rgba(255,255,255,.34) !important;
   text-shadow: none !important;
 }
 
@@ -107,8 +107,8 @@
 }
 
 :global(html[data-scp-theme='light']) .scope :global(nav[aria-label='Primary navigation'] > div:first-child > div:last-child > a[href='/join']) {
-  border-color: #f5c518 !important;
-  background: linear-gradient(135deg,#ffd62e,#f5c518) !important;
+  border-color: var(--scp-glow-mid) !important;
+  background: var(--scp-glow-fill) !important;
   color: #171006 !important;
 }
 
@@ -158,7 +158,7 @@
 .scope :global(main > section:first-of-type > div:nth-of-type(3) > div > div:first-child) {
   min-height: 0 !important;
   padding: .46rem .68rem !important;
-  border: 1px solid rgba(245,197,24,.42) !important;
+  border: 1px solid rgba(220, 168, 77,.42) !important;
   border-radius: 999px !important;
   background: rgba(5,7,6,.34) !important;
   color: #f6d85b !important;
@@ -181,7 +181,7 @@
 }
 
 .scope :global(main > section:first-of-type h1 span) {
-  color: #f5c518 !important;
+  color: #f2c879 !important;
   text-shadow: inherit !important;
 }
 
@@ -208,7 +208,7 @@
   min-height: 49px !important;
   padding-inline: 1.1rem !important;
   border-radius: .7rem !important;
-  box-shadow: 0 12px 30px -20px rgba(245,197,24,.75) !important;
+  box-shadow: 0 12px 30px -20px rgba(220, 168, 77,.75) !important;
 }
 
 .scope :global(main > section:first-of-type a[href='/get-help']) {
@@ -216,7 +216,7 @@
   min-width: 10.5rem !important;
   min-height: 49px !important;
   padding: .8rem 1rem !important;
-  border: 1px solid rgba(245,197,24,.48) !important;
+  border: 1px solid rgba(220, 168, 77,.48) !important;
   border-radius: .7rem !important;
   background: rgba(7,9,8,.42) !important;
   color: #fff !important;
@@ -239,7 +239,7 @@
 
   .scope :global(nav[aria-label='Primary navigation'] button[aria-label='Toggle navigation']:hover),
   .scope :global(main > section:first-of-type a[href='/get-help']:hover) {
-    border-color: rgba(245,197,24,.65) !important;
+    border-color: rgba(220, 168, 77,.65) !important;
     background: rgba(7,9,8,.58) !important;
   }
 }

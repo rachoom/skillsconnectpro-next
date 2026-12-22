@@ -7,7 +7,7 @@
 .steps li[aria-current='step'] { font-weight: 800; }
 .steps li[aria-current='step'] .stepIcon {
   border-color: var(--scp-action-border);
-  background: var(--scp-action-yellow);
+  background: var(--scp-glow-fill);
   color: var(--scp-action-ink);
   box-shadow: none;
   outline: 2px solid var(--scp-accent-focus);

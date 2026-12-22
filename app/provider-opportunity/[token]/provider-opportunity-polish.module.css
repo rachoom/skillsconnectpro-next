@@ -3,7 +3,7 @@
   --provider-panel: rgba(17, 17, 15, .96);
   --provider-panel-soft: rgba(25, 25, 21, .92);
   --provider-line: rgba(255,255,255,.12);
-  --provider-line-gold: rgba(245,197,24,.34);
+  --provider-line-gold: rgba(220, 168, 77,.34);
   --provider-gold: var(--scp-accent-text);
   --provider-gold-soft: #ffe274;
   --provider-text: #fff;
@@ -11,8 +11,8 @@
   --provider-success: #57d68d;
   min-height: 100svh;
   background:
-    radial-gradient(circle at 12% -4%, rgba(245,197,24,.11), transparent 25rem),
-    radial-gradient(circle at 92% 36%, rgba(245,197,24,.045), transparent 32rem),
+    radial-gradient(circle at 12% -4%, rgba(220, 168, 77,.11), transparent 25rem),
+    radial-gradient(circle at 92% 36%, rgba(220, 168, 77,.045), transparent 32rem),
     #070706 !important;
   color: var(--provider-text) !important;
 }
@@ -47,7 +47,7 @@
   right: -5rem;
   top: -6rem;
   border-radius: 999px;
-  background: radial-gradient(circle, rgba(245,197,24,.15), rgba(245,197,24,0) 70%);
+  background: radial-gradient(circle, rgba(220, 168, 77,.15), rgba(220, 168, 77,0) 70%);
   pointer-events: none;
 }
 
@@ -73,8 +73,8 @@
 }
 
 .scope header [class*='rounded-full'] {
-  border-color: rgba(245,197,24,.34) !important;
-  background: rgba(245,197,24,.09) !important;
+  border-color: rgba(220, 168, 77,.34) !important;
+  background: rgba(220, 168, 77,.09) !important;
   color: var(--provider-gold-soft) !important;
 }
 
@@ -170,7 +170,7 @@
   --provider-text: #171713;
   --provider-muted: #66665f;
   background:
-    radial-gradient(circle at 12% -4%, rgba(245,197,24,.14), transparent 24rem),
+    radial-gradient(circle at 12% -4%, rgba(220, 168, 77,.14), transparent 24rem),
     #f5f3ed !important;
   color: var(--provider-text) !important;
 }
@@ -214,9 +214,9 @@
 
 /* === Professional business opportunity refinement === */
 .scope [data-provider-header] {
-  border-color: rgba(245,197,24,.30) !important;
+  border-color: rgba(220, 168, 77,.30) !important;
   background:
-    radial-gradient(circle at 92% 10%, rgba(245,197,24,.08), transparent 18rem),
+    radial-gradient(circle at 92% 10%, rgba(220, 168, 77,.08), transparent 18rem),
     linear-gradient(145deg,#171715,#0d0d0c) !important;
 }
 
@@ -234,8 +234,8 @@
 }
 
 .scope [data-opportunity-meta] > span:nth-child(2) {
-  border-color: rgba(245,197,24,.38) !important;
-  background: rgba(245,197,24,.10) !important;
+  border-color: rgba(220, 168, 77,.38) !important;
+  background: rgba(220, 168, 77,.10) !important;
   color: var(--provider-gold-soft) !important;
 }
 
@@ -262,7 +262,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: 2px;
-  background: rgba(245,197,24,.68);
+  background: rgba(220, 168, 77,.68);
 }
 
 .scope [data-job-fact] p:first-child {
@@ -290,14 +290,14 @@
 }
 
 .scope a[href^='tel:'] {
-  border-color: rgba(245,197,24,.34) !important;
-  background: rgba(245,197,24,.10) !important;
+  border-color: rgba(220, 168, 77,.34) !important;
+  background: rgba(220, 168, 77,.10) !important;
   color: var(--provider-gold-soft) !important;
 }
 
 :global(html[data-scp-theme='light']) .scope [data-provider-header] {
   background:
-    radial-gradient(circle at 92% 10%, rgba(245,197,24,.11), transparent 18rem),
+    radial-gradient(circle at 92% 10%, rgba(220, 168, 77,.11), transparent 18rem),
     linear-gradient(145deg,#fff,#f8f6ef) !important;
 }
 
@@ -309,7 +309,7 @@
 
 :global(html[data-scp-theme='light']) .scope [data-opportunity-meta] > span:nth-child(2) {
   border-color: rgba(164,119,0,.30) !important;
-  background: rgba(245,197,24,.15) !important;
+  background: rgba(220, 168, 77,.15) !important;
   color: #694f00 !important;
 }
 
@@ -384,7 +384,7 @@
 
 .scope [data-provider-lead-lock] [data-provider-unlock] {
   border-color: var(--scp-action-border) !important;
-  background: var(--scp-action-yellow) !important;
+  background: var(--scp-glow-fill) !important;
   color: var(--scp-action-ink) !important;
 }
 .scope [data-provider-lead-lock] {

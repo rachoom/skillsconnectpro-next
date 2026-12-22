@@ -5,18 +5,18 @@
 
 /* --- SKILLS CONNECT CUSTOM THEME --- */
 @theme {
-  --color-brand-yellow: #facc15; /* The signature gold */
+  --color-brand-yellow: #f2c879; /* The signature gold */
   --color-brand-black: #0c0906;  /* The rich dark background */
   --color-brand-green: #16a34a;  /* The verified badge green */
 }
 
 :root {
-    --scp-action-yellow: #ffdf00;
-    --scp-action-ink: #171500;
-    --scp-action-border: #ffdf00;
-    --scp-accent-text: #ffe45c;
-    --scp-accent-focus: #ffe45c;
-    --scp-accent-tint: #332b0b;
+    --scp-action-yellow: var(--scp-glow-gold);
+    --scp-action-ink: var(--scp-glow-ink);
+    --scp-action-border: var(--scp-glow-line);
+    --scp-accent-text: var(--scp-glow-text);
+    --scp-accent-focus: var(--scp-glow-highlight);
+    --scp-accent-tint: #21190e;
     --scp-transition-fast: 220ms;
     --scp-transition-base: 300ms;
     --scp-radius-lg: 1rem;
@@ -25,10 +25,10 @@
 }
 
 html[data-scp-theme='light'] {
-    --scp-action-border: #927400;
-    --scp-accent-text: #634d00;
-    --scp-accent-focus: #6c5500;
-    --scp-accent-tint: #fff5b8;
+    --scp-action-border: var(--scp-glow-line);
+    --scp-accent-text: var(--scp-glow-text);
+    --scp-accent-focus: #79501c;
+    --scp-accent-tint: #fff5df;
 }
 
 html,
@@ -58,7 +58,7 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px rgba(7, 5, 3, 0.9), 0 0 0 4px rgba(250, 204, 21, 0.75);
+    box-shadow: 0 0 0 2px rgba(7, 5, 3, 0.9), 0 0 0 4px rgba(220, 168, 77, 0.75);
 }
 
 .tap-target {
@@ -69,7 +69,7 @@ select:focus-visible {
 .scp-shell {
     position: relative;
     min-height: 100vh;
-    background: radial-gradient(circle at 10% 0%, rgba(250, 204, 21, 0.09), transparent 32%),
+    background: radial-gradient(circle at 10% 0%, rgba(220, 168, 77, 0.09), transparent 32%),
                             radial-gradient(circle at 90% 20%, rgba(255, 255, 255, 0.04), transparent 35%),
                             #070503;
 }
@@ -106,7 +106,7 @@ select:focus-visible {
     font-weight: 800;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: rgba(250, 204, 21, 0.9);
+    color: rgba(220, 168, 77, 0.9);
 }
 
 .scp-heading-xl {
@@ -147,7 +147,7 @@ select:focus-visible {
 
 .scp-card-hover:hover {
     transform: translateY(-4px) scale(1.01);
-    border-color: rgba(250, 204, 21, 0.45);
+    border-color: rgba(220, 168, 77, 0.45);
     box-shadow: 0 28px 58px -18px rgba(0, 0, 0, 0.84);
 }
 
@@ -169,14 +169,14 @@ select:focus-visible {
 .scp-input:focus-visible,
 .scp-chip:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px rgba(7, 5, 3, 0.9), 0 0 0 4px rgba(250, 204, 21, 0.75);
+    box-shadow: 0 0 0 2px rgba(7, 5, 3, 0.9), 0 0 0 4px rgba(220, 168, 77, 0.75);
 }
 
 .scp-btn-primary {
     color: #111;
-    border: 1px solid rgba(250, 204, 21, 0.95);
-    background: linear-gradient(135deg, rgba(250, 204, 21, 1), rgba(245, 195, 20, 0.95));
-    box-shadow: 0 16px 35px -16px rgba(250, 204, 21, 0.7);
+    border: 1px solid rgba(220, 168, 77, 0.95);
+    background: linear-gradient(135deg, rgba(220, 168, 77, 1), rgba(245, 195, 20, 0.95));
+    box-shadow: 0 16px 35px -16px rgba(220, 168, 77, 0.7);
 }
 
 .scp-btn-primary:hover {
@@ -193,7 +193,7 @@ select:focus-visible {
 .scp-btn-secondary:hover {
     opacity: 0.92;
     transform: translateY(-2px);
-    border-color: rgba(250, 204, 21, 0.45);
+    border-color: rgba(220, 168, 77, 0.45);
 }
 
 .scp-chip {
@@ -212,8 +212,8 @@ select:focus-visible {
 }
 
 .scp-chip:hover {
-    border-color: rgba(250, 204, 21, 0.45);
-    color: rgba(250, 204, 21, 0.95);
+    border-color: rgba(220, 168, 77, 0.45);
+    color: rgba(220, 168, 77, 0.95);
 }
 
 .scp-input {
@@ -309,8 +309,8 @@ select:focus-visible {
         .perspective-container { perspective: 2000px; }
 
         @keyframes central-glow {
-            0%, 100% { box-shadow: 0 0 15px rgba(250, 204, 21, 0.4), 0 0 40px rgba(250, 204, 21, 0.15); }
-            50% { box-shadow: 0 0 25px rgba(250, 204, 21, 0.7), 0 0 60px rgba(250, 204, 21, 0.4), 0 0 100px rgba(250, 204, 21, 0.2); }
+            0%, 100% { box-shadow: 0 0 15px rgba(220, 168, 77, 0.4), 0 0 40px rgba(220, 168, 77, 0.15); }
+            50% { box-shadow: 0 0 25px rgba(220, 168, 77, 0.7), 0 0 60px rgba(220, 168, 77, 0.4), 0 0 100px rgba(220, 168, 77, 0.2); }
         }
 
         .card-3d {
@@ -327,10 +327,10 @@ select:focus-visible {
         .bg-mudcloth {
             background-color: transparent;
             background-image: 
-                linear-gradient(135deg, rgba(250, 204, 21, 0.25) 25%, transparent 25%), 
-                linear-gradient(225deg, rgba(250, 204, 21, 0.25) 25%, transparent 25%), 
-                linear-gradient(45deg, rgba(250, 204, 21, 0.25) 25%, transparent 25%), 
-                linear-gradient(315deg, rgba(250, 204, 21, 0.25) 25%, transparent 25%);
+                linear-gradient(135deg, rgba(220, 168, 77, 0.25) 25%, transparent 25%), 
+                linear-gradient(225deg, rgba(220, 168, 77, 0.25) 25%, transparent 25%), 
+                linear-gradient(45deg, rgba(220, 168, 77, 0.25) 25%, transparent 25%), 
+                linear-gradient(315deg, rgba(220, 168, 77, 0.25) 25%, transparent 25%);
             background-position: 16px 0, 16px 0, 0 0, 0 0;
             background-size: 32px 32px;
         }
@@ -338,8 +338,8 @@ select:focus-visible {
         .bg-basket-weave {
             background-color: transparent;
             background-image: 
-                repeating-linear-gradient(45deg, rgba(250, 204, 21, 0.1) 0, rgba(250, 204, 21, 0.1) 2px, transparent 2px, transparent 10px),
-                repeating-linear-gradient(-45deg, rgba(250, 204, 21, 0.1) 0, rgba(250, 204, 21, 0.1) 2px, transparent 2px, transparent 10px);
+                repeating-linear-gradient(45deg, rgba(220, 168, 77, 0.1) 0, rgba(220, 168, 77, 0.1) 2px, transparent 2px, transparent 10px),
+                repeating-linear-gradient(-45deg, rgba(220, 168, 77, 0.1) 0, rgba(220, 168, 77, 0.1) 2px, transparent 2px, transparent 10px);
             background-size: 24px 24px;
         }
         .bg-basket-weave {
@@ -361,13 +361,13 @@ select:focus-visible {
         .reveal.active { opacity: 1; transform: translateY(0); }
         .custom-scrollbar::-webkit-scrollbar { width: 8px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); border-radius: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(250, 204, 21, 0.3); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(220, 168, 77, 0.3); border-radius: 4px; }
         /* --- NEW TECH STYLES --- */
 .bg-tech-grid {
     background-size: 50px 50px;
     background-image:
-        linear-gradient(to right, rgba(250, 204, 21, 0.05) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(250, 204, 21, 0.05) 1px, transparent 1px);
+        linear-gradient(to right, rgba(220, 168, 77, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(220, 168, 77, 0.05) 1px, transparent 1px);
     mask-image: radial-gradient(circle at center, black 30%, transparent 90%);
     -webkit-mask-image: radial-gradient(circle at center, black 30%, transparent 90%);
 }
@@ -411,8 +411,8 @@ select:focus-visible {
 }
 
 .glass-mic {
-    background: linear-gradient(135deg, rgba(250, 204, 21, 0.6) 0%, rgba(250, 204, 21, 0.2) 100%);
-    border-color: rgba(250, 204, 21, 0.4);
+    background: linear-gradient(135deg, rgba(220, 168, 77, 0.6) 0%, rgba(220, 168, 77, 0.2) 100%);
+    border-color: rgba(220, 168, 77, 0.4);
 }
 
 .glowing-orb {

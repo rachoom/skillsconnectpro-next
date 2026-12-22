@@ -137,9 +137,9 @@
 @media (hover:hover) {
   .motion :global(main > section:first-of-type > div:nth-of-type(3) > div > div:nth-of-type(3) > span:hover) {
     transform: translateY(-3px);
-    border-color: rgba(245,197,24,.30) !important;
+    border-color: rgba(220, 168, 77,.30) !important;
     background: rgba(10,10,8,.62) !important;
-    box-shadow: 0 16px 34px -28px rgba(245,197,24,.42), inset 0 1px 0 rgba(255,255,255,.08);
+    box-shadow: 0 16px 34px -28px rgba(220, 168, 77,.42), inset 0 1px 0 rgba(255,255,255,.08);
   }
 
   .motion :global(main > section:first-of-type > div:nth-of-type(4) > div:hover) {
@@ -152,8 +152,8 @@
 
   .motion :global(section#services a[href^="/get-help?service="]:hover) {
     transform: translateY(-6px) scale(1.012);
-    border-color: rgba(245,197,24,.34) !important;
-    box-shadow: 0 30px 58px -32px rgba(0,0,0,.72), 0 12px 28px -22px rgba(245,197,24,.38);
+    border-color: rgba(220, 168, 77,.34) !important;
+    box-shadow: 0 30px 58px -32px rgba(0,0,0,.72), 0 12px 28px -22px rgba(220, 168, 77,.38);
   }
 
   .motion :global(section#how-it-works article) {
@@ -162,8 +162,8 @@
 
   .motion :global(section#how-it-works article:hover) {
     transform: translateY(-5px);
-    border-color: rgba(245,197,24,.26) !important;
-    box-shadow: 0 32px 66px -42px rgba(0,0,0,.62), 0 10px 24px -22px rgba(245,197,24,.30);
+    border-color: rgba(220, 168, 77,.26) !important;
+    box-shadow: 0 32px 66px -42px rgba(0,0,0,.62), 0 10px 24px -22px rgba(220, 168, 77,.30);
   }
 
   .motion :global(main > section:nth-of-type(5)),
@@ -174,7 +174,7 @@
   .motion :global(main > section:nth-of-type(5):hover),
   .motion :global(main > section:nth-of-type(6):hover) {
     transform: translateY(-3px);
-    border-color: rgba(245,197,24,.30) !important;
+    border-color: rgba(220, 168, 77,.30) !important;
     box-shadow: 0 28px 58px -42px rgba(0,0,0,.56);
   }
 
@@ -184,7 +184,7 @@
 
   .motion :global(section#support details:hover) {
     transform: translateY(-2px);
-    border-color: rgba(245,197,24,.24) !important;
+    border-color: rgba(220, 168, 77,.24) !important;
   }
 }
 
