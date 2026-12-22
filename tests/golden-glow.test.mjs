@@ -22,3 +22,10 @@ test('the decorative action treatment is screen scoped; provider documents remai
   assert.doesNotMatch(palette,/data-transaction-status|bg-red-|bg-green-/);
   assert.match(read('app/artisan-business/tools/suite.css'),/\[data-provider-document\] article \{box-shadow:none!important/);
 });
+
+test('dark hero islands in light mode retain readable foregrounds',()=>{
+  for(const file of ['app/my-projects/workspace.module.css','app/business/property/property.module.css','app/business/workspace/workspace.module.css']){
+    assert.match(read(file),/color:\s*var\(--scp-glow-highlight\) !important/,file);
+  }
+  assert.match(read('components/AppNavigation.module.css'),/color:#5e411b !important/);
+});

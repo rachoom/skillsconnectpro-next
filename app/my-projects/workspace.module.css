@@ -530,3 +530,17 @@
 @media screen {
   :global(html[data-scp-theme]) :is(.emptyIcon, .statIcon) { border-color: var(--scp-glow-edge); }
 }
+
+/* Keep the charcoal hero readable in the light theme. */
+@media screen {
+  :global(html[data-scp-theme='light']) .page[data-workspace-shell] .hero {
+    --workspace-heading: var(--scp-glow-highlight);
+    --workspace-gold: var(--scp-glow-gold);
+    --scp-accent-text: var(--scp-glow-gold);
+    color:#f6eddb;
+  }
+  :global(html[data-scp-theme='light']) .page[data-workspace-shell] .hero h1 { color:var(--scp-glow-highlight) !important; }
+  :global(html[data-scp-theme='light']) .page[data-workspace-shell] .hero p { color:#ddd5c6 !important; }
+  :global(html[data-scp-theme='light']) .page[data-workspace-shell] .hero .eyebrow { color:var(--scp-glow-gold) !important; }
+  :global(html[data-scp-theme='light']) .page[data-workspace-shell] .hero .primaryLink { background:var(--scp-glow-fill) !important; color:var(--scp-glow-ink) !important; border-color:var(--scp-glow-line) !important; }
+}

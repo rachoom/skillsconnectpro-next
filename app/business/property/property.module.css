@@ -220,3 +220,8 @@
 @media screen {
   :global(html[data-scp-theme]) :is(.recordIcon) { border-color: var(--scp-glow-edge); }
 }
+
+@media screen {
+  :global(html[data-scp-theme='light']) .page .hero { --workspace-heading:var(--scp-glow-highlight); --workspace-gold:var(--scp-glow-gold); }
+  :global(html[data-scp-theme='light']) .page .hero h1 { color:var(--scp-glow-highlight) !important; }
+}

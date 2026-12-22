@@ -15,5 +15,7 @@
 
 @media screen {
   :global(html[data-scp-theme]) .dock { border-color: var(--scp-glow-edge); }
-  :global(html[data-scp-theme]) .dock button { background: var(--scp-glow-fill); color: var(--scp-glow-ink); }
+  :global(html[data-scp-theme]) .dock button[aria-label="Go to parent page"] { background: var(--scp-glow-fill) !important; color: var(--scp-glow-ink) !important; }
+  :global(html[data-scp-theme='light']) .dock :is([aria-label="Previous visited screen"],[aria-label="SCP Home"]) { color:#5e411b !important; }
+  :global(html:not([data-scp-theme='light'])) .dock :is([aria-label="Previous visited screen"],[aria-label="SCP Home"]) { color:#f4e5b1 !important; }
 }
