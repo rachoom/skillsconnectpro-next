@@ -1,3 +1,4 @@
+import {canStartHomeownerCheckout} from '@/services/publicPlanOffers.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getAuthenticatedAccount } from '@/services/supabase/server';
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     const { user } = await getAuthenticatedAccount();
     const body = await readBoundedJson(request, 4_000) as Record<string, unknown>;
     const planCode = String(body.plan || '');
-    if (!['basic_30', 'project_pass_90'].includes(planCode)) {
+    if (!canStartHomeownerCheckout(planCode)) {
       return NextResponse.json({ error: 'Please choose a valid homeowner plan.' }, { status: 400 });
     }
 
@@ -47,6 +48,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'That homeowner plan is not available.' }, { status: 400 });
     }
 
+    if (body.expectedCents !== plan.price_cents) {
+      return NextResponse.json({ error: 'Refresh checkout to review the current price before paying.' }, { status: 409 });
+    }
     const config = getPayfastConfig();
     const paymentReference = randomUUID();
     const baseUrl = siteUrl();
