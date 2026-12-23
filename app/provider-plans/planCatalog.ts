@@ -1,3 +1,4 @@
+import { planRand } from '@/services/planPrices.mjs';
 export type ProviderPlan = {
   slug: string;
   code: string;
@@ -14,7 +15,7 @@ export type ProviderPlan = {
 
 export const providerPlans: ProviderPlan[] = [
   {
-    slug: 'starter', code: 'starter_monthly', name: 'Starter', price: 'R49', cadence: 'per month', kind: 'subscription',
+    slug: 'starter', code: 'starter_monthly', name: 'Starter', price: 'R'+planRand.starter_monthly, cadence: 'per month', kind: 'subscription',
     audience: 'For providers building momentum', headline: 'Keep your next customer opportunity within reach.',
     summary: 'Starter is the simple step from trying the marketplace to using it as a dependable channel for new work.',
     benefits: [
@@ -25,7 +26,7 @@ export const providerPlans: ProviderPlan[] = [
     included: ['15 qualifying leads per billing period', 'Full opportunity briefs', 'Structured response tools', 'Monthly access, cancel any time'],
   },
   {
-    slug: 'growth', code: 'growth_monthly', name: 'Growth', price: 'R99', cadence: 'per month', kind: 'subscription',
+    slug: 'growth', code: 'growth_monthly', name: 'Growth', price: 'R'+planRand.growth_monthly, cadence: 'per month', kind: 'subscription',
     audience: 'For providers ready for a steadier pipeline', headline: 'Turn good work into a more consistent flow of work.',
     summary: 'Growth is for the provider who wants Skills Connect Pro to become part of the weekly rhythm, not just a once-off source of work.',
     benefits: [
@@ -36,7 +37,7 @@ export const providerPlans: ProviderPlan[] = [
     included: ['Everything in Starter', '40 qualifying leads per billing period', 'Full job-response workspace', 'Built for regular local work'],
   },
   {
-    slug: 'pro', code: 'pro_monthly', name: 'Pro', price: 'R199', cadence: 'per month', kind: 'subscription',
+    slug: 'pro', code: 'pro_monthly', name: 'Pro', price: 'R'+planRand.pro_monthly, cadence: 'per month', kind: 'subscription',
     audience: 'For established service businesses', headline: 'Give your business a serious home in the local skills economy.',
     summary: 'Pro is for teams and established independents who want a reliable digital front door for the work they are best at.',
     benefits: [

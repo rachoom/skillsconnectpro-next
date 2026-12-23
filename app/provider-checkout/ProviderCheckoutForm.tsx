@@ -14,7 +14,7 @@ export function ProviderCheckoutForm({ plan, providerId }: { plan: Plan; provide
   async function startPayment() {
     setError(null); setLoading(true);
     try {
-      const response = await fetch('/api/payments/payfast/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ plan: plan.slug, providerId, providerIdentity: identity }) });
+      const response = await fetch('/api/payments/payfast/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ plan: plan.slug, expectedPrice: plan.price, providerId, providerIdentity: identity }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'Unable to start secure checkout.');
       const form = document.createElement('form'); form.method = 'POST'; form.action = payload.paymentUrl;

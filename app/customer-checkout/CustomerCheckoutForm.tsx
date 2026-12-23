@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { LockKeyhole, LoaderCircle } from 'lucide-react';
 
-export function CustomerCheckoutForm({ planCode, price }: { planCode: string; price: string }) {
+export function CustomerCheckoutForm({ planCode, price, expectedCents }: { planCode: string; expectedCents: number; price: string }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -15,7 +15,7 @@ export function CustomerCheckoutForm({ planCode, price }: { planCode: string; pr
       const response = await fetch('/api/payments/payfast/customer-checkout', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ plan: planCode }),
+        body: JSON.stringify({ plan: planCode, expectedCents }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'Unable to start secure checkout.');

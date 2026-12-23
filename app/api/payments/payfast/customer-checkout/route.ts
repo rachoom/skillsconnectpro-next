@@ -47,6 +47,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'That homeowner plan is not available.' }, { status: 400 });
     }
 
+    if (body.expectedCents !== plan.price_cents) {
+      return NextResponse.json({ error: 'Refresh checkout to review the current price before paying.' }, { status: 409 });
+    }
     const config = getPayfastConfig();
     const paymentReference = randomUUID();
     const baseUrl = siteUrl();

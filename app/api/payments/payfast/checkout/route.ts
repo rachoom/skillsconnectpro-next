@@ -56,6 +56,9 @@ export async function POST(request: Request) {
     const plan = getProviderPlan(String(body.plan || ''));
     if (!plan) return NextResponse.json({ error: 'Please choose a valid provider plan.' }, { status: 400 });
 
+    if (body.expectedPrice !== plan.price) {
+      return NextResponse.json({ error: 'Refresh checkout to review the current price before paying.' }, { status: 409 });
+    }
     const provider = await findProvider(body);
     if (!provider) return NextResponse.json({ error: 'We could not find that provider account. Use the email address or mobile number you used when joining Skills Connect Pro.' }, { status: 404 });
     const config = getPayfastConfig();
