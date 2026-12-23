@@ -1,41 +1,39 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Check, Clock3, ShieldCheck } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import {getUpcomingPlan} from '@/services/publicPlanOffers.mjs';
-import {ThemeModeToggle} from '@/components/ThemeModeToggle';
+import { PlanDetailLayout, PlanNotice } from '../PlanDetailLayout';
 import styles from '../plans-hero.module.css';
+import {commercialSandboxConfig} from '@/services/payments/commercialSandbox';
+import {getAuthenticatedAccount} from '@/services/supabase/server';
+import {CommercialSandboxForm} from '../CommercialSandboxForm';
+export const dynamic='force-dynamic';
 
-type Props={params:Promise<{plan:string}>};
+type Props={params:Promise<{plan:string}>;searchParams:Promise<{returned?:string;cancelled?:string}>};
 export async function generateMetadata({params}:Props){
   const offer=getUpcomingPlan((await params).plan);
   return {title:offer?offer.name+' | Skills Connect Pro':'Plans | Skills Connect Pro'};
 }
-export default async function PlanDetails({params}:Props){
-  const offer=getUpcomingPlan((await params).plan);
+export default async function PlanDetails({params,searchParams}:Props){
+  const code=(await params).plan;
+  const offer=getUpcomingPlan(code);
   if(!offer)notFound();
-  return <main className={styles.page}>
-    <div className={styles.shell}>
-      <header className={styles.detailNav}>
-        <Link href={'/plans?audience='+offer.audience}><ArrowLeft size={18} aria-hidden="true"/> Compare plans</Link>
-        <ThemeModeToggle inline/>
-      </header>
-      <section className={styles.detailOffer}>
-        <div className={styles.detailStatus}><Clock3 size={17} aria-hidden="true"/> Online subscription coming soon</div>
-        <h1>{offer.name}</h1>
-        <p className={styles.detailPrice}><strong>R{offer.price}</strong> per month</p>
-        <p>{offer.summary}</p>
-        <h2>What this plan is designed for</h2>
-        <ul className={styles.features}>
-          {offer.highlights.map(feature=><li key={feature}><Check size={16} aria-hidden="true"/><span>{feature}</span></li>)}
-        </ul>
-        <aside className={styles.detailNotice}>
-          <ShieldCheck size={22} aria-hidden="true"/>
-          <div><h2>Payment availability</h2>
-            <p>Recurring payment and account activation checks are still in progress. You can explore the existing workspace now without subscribing. Final plan benefits and limits will be shown before purchase.</p>
-          </div>
-        </aside>
-        <Link className={styles.detailAction} href={offer.workspace}>{offer.workspaceLabel}<ArrowRight size={18} aria-hidden="true"/></Link>
-      </section>
-    </div>
-  </main>;
+  const enabled=Boolean(commercialSandboxConfig());
+  const account=enabled?await getAuthenticatedAccount():null;
+  const property=offer.audience==='property';
+  const owners=enabled&&account?.user&&property?await account.supabase.from('business_memberships').select('organisation_id,business_organisations(name)').eq('user_id',account.user.id).eq('role','owner'):null;
+  const organisations=(owners?.data??[]).map(x=>({id:String(x.organisation_id),name:String((x.business_organisations as unknown as {name?:string})?.name??'Property workspace')}));
+  const result=await searchParams;
+  return <PlanDetailLayout backHref={'/plans?audience='+offer.audience} title={offer.name}
+    price={'R'+offer.price} cadence="per month" status={enabled?"Sandbox subscription testing":"Online subscription coming soon"} upcoming={!enabled}
+    description={offer.summary} features={offer.highlights}>
+    {enabled ? <>
+      {(result.returned==='1'||result.cancelled==='1')&&<PlanNotice title="Sandbox checkout returned"><p>A browser return does not verify payment or cancellation. The test ledger must receive verified PayFast confirmation. Do not start a second payment if the first is unresolved.</p></PlanNotice>}
+      {account?.user?<CommercialSandboxForm code={code} price={offer.price} property={property} organisations={organisations}/>:<Link href={'/sign-in?next='+encodeURIComponent('/plans/'+code)} className={styles.detailAction}>Sign in to test checkout</Link>}
+      <PlanNotice title="Sandbox only"><p>Live subscription checkout is not yet released. Test payment records do not activate production entitlements.</p></PlanNotice>
+    </>:<PlanNotice title="Payment availability">
+      <p>Recurring payment and account activation checks are still in progress. You can explore the existing workspace now without subscribing. Final plan benefits and limits will be shown before purchase.</p>
+    </PlanNotice>}
+    <Link className={styles.detailAction} href={offer.workspace}>{offer.workspaceLabel}<ArrowRight size={18} aria-hidden="true"/></Link>
+  </PlanDetailLayout>;
 }

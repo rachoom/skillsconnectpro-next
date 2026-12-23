@@ -587,3 +587,18 @@
 .card[id='property_essential'] { --plan-border: #789edc; --plan-border-light: #4971b4; }
 .card[id='property_executive'] { --plan-border: #b49be2; --plan-border-light: #7959ae; }
 .extraOffers[open] > p { margin: .4rem 0 .85rem; color: var(--muted); }
+
+/* Consistent plan information and secure checkout across audiences. */
+.planForm { display: grid; gap: 1rem; margin: 1.5rem 0; }
+.planForm label { display: grid; gap: .5rem; font-weight: 650; color: var(--ink); }
+.planInput { width: 100%; min-height: 3rem; padding: .75rem; background: var(--inset); color: var(--ink); border: 1px solid var(--gold-line); border-radius: .75rem; font: inherit; }
+.planInput::placeholder { color: var(--muted); font-weight: 400; }
+.planInput:focus-visible, .planSecondary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.planTerms { color: var(--muted); line-height: 1.55; font-size: .85rem; }
+.planTerms a { color: var(--gold-ink); font-weight: 700; text-decoration: underline; }
+.planError { border: 1px solid #c45c50; color: #ffb6ac; padding: .8rem; border-radius: .75rem; font-size: .9rem; }
+:global(html[data-scp-theme='light']) .page .planError { color: #922e27; background: #fff5f3; }
+.detailAction { width: 100%; border: 0; cursor: pointer; }
+.detailAction:disabled { opacity: .6; cursor: not-allowed; }
+.planSecondary { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; margin: .85rem 0; padding: .65rem; border: 1px solid var(--gold-line); border-radius: .8rem; color: var(--gold-ink); font-weight: 750; text-align:center; }
+.detailNotice > div { min-width: 0; flex: 1; }
