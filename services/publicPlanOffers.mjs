@@ -8,6 +8,8 @@ export function canStartHomeownerCheckout(code) {
   return code==='basic_30';
 }
 
+/** @typedef {{audience:'homeowners'|'property',name:string,price:number,summary:string,highlights:string[],workspace:string,workspaceLabel:string}} UpcomingPlan */
+/** @type {Readonly<Record<string,UpcomingPlan>>} */
 export const upcomingPlans = Object.freeze({
   personal_gold_monthly: {
     audience:'homeowners', name:'Personal Gold', price:planRand.personal_gold_monthly,
@@ -34,6 +36,7 @@ export const upcomingPlans = Object.freeze({
     workspace:'/business/property', workspaceLabel:'Explore Property Management',
   },
 });
+/** @param {unknown} code @returns {UpcomingPlan|null} */
 export function getUpcomingPlan(code) {
   return typeof code==='string'&&Object.hasOwn(upcomingPlans,code)?upcomingPlans[code]:null;
 }
