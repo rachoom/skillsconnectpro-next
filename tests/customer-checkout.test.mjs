@@ -106,7 +106,7 @@ test('guest claim consumes token and reconciles a verified complete purchase', a
 });
 test('optional sign-in preserves either selected plan while guest payment remains visible', async () => {
   for (const code of ['basic_30', 'project_pass_90']) {
-    const plan = { code, name: 'Homeowner plan', price_cents: code === 'basic_30' ? 2900 : 7900, duration_days: 30 };
+    const plan = { code, name: 'Homeowner plan', price_cents: code === 'basic_30' ? 3900 : 9900, duration_days: 30 };
     const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: plan, error: null }) };
     const page = load('../app/customer-checkout/page.tsx', {
       'next/link': 'a', 'next/navigation': { redirect: () => { throw Error('unexpected redirect'); } }, 'lucide-react': icons,
@@ -124,7 +124,7 @@ test('optional sign-in preserves either selected plan while guest payment remain
 });
 test('checkout server chooses amount and identity; guests receive only a hashed claim token in storage', async () => {
   let inserted;
-  const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: { code: 'basic_30', name: 'Basic', price_cents: 2900, duration_days: 30 } }), insert: async value => { inserted = value; return { error: null }; } };
+  const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: { code: 'basic_30', name: 'Basic', price_cents: 3900, duration_days: 30 } }), insert: async value => { inserted = value; return { error: null }; } };
   const route = load('../app/api/payments/payfast/customer-checkout/route.ts', {
     'next/server': { NextResponse: Response },
     '@/services/supabase/server': { getAuthenticatedAccount: async () => ({ user: null }) },
@@ -133,12 +133,16 @@ test('checkout server chooses amount and identity; guests receive only a hashed 
     '@/services/supabaseAdmin': { getSupabaseAdmin: () => ({ from: () => query }) },
   });
   const request = body => new Request('https://www.skillsconnectpro.co.za/api/payments/payfast/customer-checkout', { method: 'POST', headers: { origin: 'https://www.skillsconnectpro.co.za', host: 'www.skillsconnectpro.co.za' }, body: JSON.stringify(body) });
-  const response = await route.POST(request({ plan: 'basic_30', amount: '0.01', user_id: 'attacker-selected' }));
+  for (const expectedCents of [undefined,2900]) {
+    assert.equal((await route.POST(request({plan:'basic_30',expectedCents}))).status,409);
+    assert.equal(inserted,undefined);
+  }
+  const response = await route.POST(request({ plan: 'basic_30', expectedCents:3900, amount: '0.01', user_id: 'attacker-selected' }));
   const payload = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(payload.fields.amount, '29.00');
+  assert.equal(payload.fields.amount, '39.00');
   assert.equal(inserted.user_id, null);
-  assert.equal(inserted.amount_cents, 2900);
+  assert.equal(inserted.amount_cents, 3900);
   const claim = new URL(payload.fields.return_url).searchParams.get('claim');
   assert.equal(inserted.claim_token_hash, createHash('sha256').update(claim).digest('hex'));
   assert.equal(JSON.stringify(inserted).includes(claim), false);

@@ -1,3 +1,4 @@
+import { planRand } from '@/services/planPrices.mjs';
 import type { ComponentType, ReactNode } from 'react';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -11,14 +12,20 @@ import styles from './plans-hero.module.css';
 
 export const metadata: Metadata = {
   title: 'Plans | Skills Connect Pro',
-  description: 'Compare once-off homeowner passes, monthly provider subscriptions and flexible lead credits on Skills Connect Pro.',
+  description: 'Compare homeowner, provider and property management plans on Skills Connect Pro.',
 };
 
 const customerPlans = [
   { code: 'free', name: 'Free', price: 'R0', cadence: 'Free to start', summary: 'Request services whenever needed, track your budget and find suitable providers.', cta: 'Start for free', icon: House, accent: 'green', topFeatures: [2, 5, 6] },
-  { code: 'basic_30', name: 'Basic', price: 'R29', cadence: 'Once-off · 30 days', summary: 'Keep quotes, receipts and work photos together for a focused project.', cta: 'Choose Basic', icon: ClipboardCheck, accent: 'blue', topFeatures: [1, 2, 3] },
-  { code: 'project_pass_90', name: 'Home Project Pass', price: 'R79', cadence: 'Once-off · 90 days', summary: 'Manage longer jobs with more project space and milestone tracking.', cta: 'Choose Project Pass', icon: Layers3, accent: 'gold', topFeatures: [1, 2, 6], featured: true },
+  { code: 'basic_30', name: 'Basic', price: 'R'+planRand.basic_30, cadence: 'Once-off · 30 days', summary: 'Keep quotes, receipts and work photos together for a focused project.', cta: 'Choose Basic', icon: ClipboardCheck, accent: 'blue', topFeatures: [1, 2, 3] },
+  { code: 'project_pass_90', name: 'Home Project Pass', price: 'R'+planRand.project_pass_90, cadence: 'Once-off · 90 days', summary: 'Manage longer jobs with more project space and milestone tracking.', cta: 'Choose Project Pass', icon: Layers3, accent: 'gold', topFeatures: [1, 2, 6], featured: true },
 ] as const;
+
+const propertyPlans = [
+  {name:'Property Essential', price:planRand.property_essential, summary:'For a landlord organising units, tenants and day-to-day repairs.'},
+  {name:'Property Gold', price:planRand.property_gold, summary:'For teams coordinating contractors, approvals and maintenance across properties.'},
+  {name:'Property Executive', price:planRand.property_executive, summary:'For managers overseeing larger portfolios and multiple teams.'},
+];
 
 const providerAccents = {
   starter: { icon: HardHat, accent: 'blue' },
@@ -148,7 +155,8 @@ function PlanSection({ id, title, note, children }: { id: string; title: string;
 export default async function PlansPage({ searchParams }: { searchParams: Promise<{ provider?: string; audience?: string }> }) {
   const params = await searchParams;
   const providerId = params.provider && /^\d+$/.test(params.provider) ? params.provider : '';
-  const audience = params.audience === 'providers' ? 'providers' : 'homeowners';
+  const propertyView = params.audience === 'property';
+  const audience = propertyView ? 'property' : params.audience === 'providers' ? 'providers' : 'homeowners';
   const providerView = audience === 'providers';
   const providerParam = providerId ? `&provider=${encodeURIComponent(providerId)}` : '';
   const providerCheckoutHref = (slug: string) => `/provider-checkout?plan=${encodeURIComponent(slug)}${providerParam}`;
@@ -170,14 +178,15 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
         <section className={styles.hero} aria-labelledby="plans-title">
           <div className={styles.heroCopy}>
             <nav className={styles.audiences} aria-label="Choose a plan audience">
-              <Link aria-current={!providerView ? 'page' : undefined} href={`/plans?audience=homeowners${providerParam}`}><House size={17} aria-hidden="true" />Homeowner</Link>
+              <Link aria-current={audience === 'homeowners' ? 'page' : undefined} href={`/plans?audience=homeowners${providerParam}`}><House size={17} aria-hidden="true" />Homeowner</Link>
               <Link aria-current={providerView ? 'page' : undefined} href={`/plans?audience=providers${providerParam}`}><HardHat size={17} aria-hidden="true" />Provider</Link>
+              <Link aria-current={propertyView ? 'page' : undefined} href={`/plans?audience=property${providerParam}`}><Layers3 size={17} aria-hidden="true" />Property</Link>
             </nav>
-            <h1 id="plans-title">{providerView ? 'Provider plans' : 'Homeowner plans'}</h1>
-            <p>{providerView ? 'Start with your free Business Workspace. Choose monthly access or buy lead credits when you need more opportunities.' : 'Start free or choose a once-off pass for more project tools and storage.'}</p>
+            <h1 id="plans-title">{propertyView ? 'Property management plans' : providerView ? 'Provider plans' : 'Homeowner plans'}</h1>
+            <p>{propertyView ? 'Compare monthly pricing for your portfolio. These plans are coming soon.' : providerView ? 'Start with your free Business Workspace. Choose monthly access or buy lead credits when you need more opportunities.' : 'Start free or choose a once-off pass for more project tools and storage.'}</p>
             <div className={styles.heroActions}>
               <a href={`#${audience}`} className={styles.primaryJump}>See {providerView ? 'monthly plans' : 'plans'}<ArrowDown size={16} aria-hidden="true" /></a>
-              <a href={providerView ? '#lead-packs' : '#compare-homeowner'} className={styles.secondaryJump}>{providerView ? 'View lead packs' : 'Compare features'}</a>
+              <a href={propertyView ? '#larger-portfolios' : providerView ? '#lead-packs' : '#compare-homeowner'} className={styles.secondaryJump}>{propertyView ? 'Larger portfolios' : providerView ? 'View lead packs' : 'Compare features'}</a>
             </div>
           </div>
           <div className={styles.heroArt} aria-hidden="true">
@@ -185,7 +194,26 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
           </div>
         </section>
 
-        {providerView ? (
+        {propertyView ? (
+          <>
+            <PlanSection id="property" title="Monthly plans" note="Pricing preview only. Online subscriptions are not open yet.">
+              <div className={styles.cardGrid}>
+                {propertyPlans.map(plan => <article key={plan.name} className={styles.upcoming}>
+                  <h3>{plan.name}</h3>
+                  <p><strong>R{plan.price}</strong> per month</p>
+                  <p>{plan.summary}</p>
+                </article>)}
+              </div>
+            </PlanSection>
+            <PlanSection id="larger-portfolios" title="Larger portfolios" note="These options are priced separately and are not available for online purchase.">
+              <div className={styles.cardGrid}>
+                <article className={styles.upcoming}><h3>Enterprise</h3><p>From <strong>R{planRand.enterprise.toLocaleString('en-ZA')}</strong> per month</p></article>
+                <article className={styles.upcoming}><h3>Managed Maintenance</h3><p>From <strong>R{planRand.managed_maintenance.toLocaleString('en-ZA')}</strong></p></article>
+                <article className={styles.upcoming}><h3>Developer Partnership</h3><p>By agreement</p></article>
+              </div>
+            </PlanSection>
+          </>
+        ) : providerView ? (
           <>
             <PlanSection id="providers" title="Monthly subscriptions" note="Your free workspace includes business insights, availability controls and achievement tracking. Complimentary leads are limited; paid plans extend access to new opportunities, not guaranteed jobs.">
               <PlanShortcuts plans={subscriptions.map(plan => ({ id: plan.slug, name: plan.name, price: plan.price, accent: subscriptionAccent(plan.slug).accent }))} />
@@ -221,12 +249,16 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
                 })}
               </div>
             </PlanSection>
+            <article className={styles.upcoming} id="personal-gold">
+              <h3>Personal Gold</h3><p><strong>R{planRand.personal_gold_monthly}</strong> per month</p>
+              <p>Coming soon. Monthly checkout is not open yet.</p>
+            </article>
             <Comparison id="compare-homeowner" title="Compare homeowner plan features" rows={hardware ? [...customerComparison, ['Hardware quote requests', '1', '3', '10']] : customerComparison} />
           </>
         )}
 
         <footer className={styles.footer}>
-          <p><ShieldCheck size={17} aria-hidden="true" /> {providerView ? 'Paid provider access activates after PayFast confirms payment.' : 'Paid passes cover planning and workspace access. Your provider quotes separately for the work.'}</p>
+          <p><ShieldCheck size={17} aria-hidden="true" /> {propertyView ? 'Viewing these plans does not change your property workspace.' : providerView ? 'Paid provider access activates after PayFast confirms payment.' : 'Paid passes cover planning and workspace access. Your provider quotes separately for the work.'}</p>
           <div><Link href="/terms">Terms</Link><Link href="/privacy-policy">Privacy</Link></div>
         </footer>
       </div>

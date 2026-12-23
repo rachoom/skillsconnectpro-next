@@ -67,7 +67,7 @@ export default async function CustomerCheckoutPage({
             </div>
           </div>
 
-          <CustomerCheckoutForm planCode={plan.code} price={price} />
+          <CustomerCheckoutForm planCode={plan.code} expectedCents={plan.price_cents} price={price} />
 
           <div data-transaction-panel="details" className="mt-5 rounded-2xl border border-white/12 bg-black/25 p-5 backdrop-blur-xl">
             <div className="flex gap-3">
