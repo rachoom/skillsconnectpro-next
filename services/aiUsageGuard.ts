@@ -1,3 +1,4 @@
+import { monthlyLimitCents, requiresUsageLedger } from './usagePolicy.mjs';
 import { createHmac, randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from './supabaseAdmin';
@@ -27,7 +28,7 @@ type GuardResult =
   | { allowed: false; response: NextResponse };
 
 function guardEnabled() {
-  return process.env.AI_USAGE_GUARD_ENABLED !== 'false';
+  return requiresUsageLedger(process.env.NODE_ENV, process.env.VERCEL_ENV, process.env.AI_USAGE_GUARD_ENABLED);
 }
 
 function serverSecret() {
@@ -53,11 +54,6 @@ function getSession(request: Request) {
     return { value: match[1], isNew: false };
   }
   return { value: randomBytes(32).toString('base64url'), isNew: true };
-}
-
-function budgetCents() {
-  const value = Number(process.env.AI_MONTHLY_BUDGET_CENTS || 50_000);
-  return Number.isFinite(value) ? Math.max(100, Math.min(50_000, Math.round(value))) : 50_000;
 }
 
 function unavailableMigrationError(error: { code?: string; message?: string } | null) {
@@ -116,6 +112,10 @@ export async function writeAiResponseCache(kind: string, source: string, respons
  */
 export async function reserveAiUsage(request: Request, profile: UsageProfile): Promise<GuardResult> {
   if (!guardEnabled()) return { allowed: true, reservation: null };
+  const limit = monthlyLimitCents(process.env.AI_MONTHLY_BUDGET_CENTS);
+  if (!limit || profile.reserveCents > limit) return { allowed:false, response:NextResponse.json(
+    { error:'AI usage is paused for this budget.',code:'AI_PLATFORM_BUDGET' }, {status:429}
+  ) };
 
   try {
     const session = getSession(request);
@@ -127,13 +127,12 @@ export async function reserveAiUsage(request: Request, profile: UsageProfile): P
       p_session_limit: profile.sessionLimit,
       p_image_limit: profile.imageLimit,
       p_window_seconds: profile.windowSeconds,
-      p_monthly_budget_cents: budgetCents(),
+      p_monthly_budget_cents: limit,
       p_reserve_cents: profile.reserveCents,
     });
 
     if (error) {
-      // Code may deploy before the migration. Existing IP limits remain active
-      // until the durable ledger is installed, rather than breaking the pilot.
+      // Never start a metered operation without a durable reservation.
       console.error('AI usage reservation failed:', error.message);
       return { allowed: false, response: NextResponse.json(
         { error: 'AI service is temporarily unavailable. Please try again shortly.' },

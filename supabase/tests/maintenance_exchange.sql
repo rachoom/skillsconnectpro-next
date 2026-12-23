@@ -1,0 +1,77 @@
+-- Isolated acceptance tests. Every fictional record is rolled back.
+begin;
+-- The staging directory is a minimal stub. Match only the production columns used here.
+-- Existing stubs receive no active status or approval. Never apply this as a migration.
+alter table public.artisans add column if not exists name text,
+ add column if not exists status text, add column if not exists approval_status text;
+
+select set_config('pm.owner',gen_random_uuid()::text,true),set_config('pm.other',gen_random_uuid()::text,true),set_config('pm.tenant',gen_random_uuid()::text,true);
+insert into auth.users(id,email,email_confirmed_at)values(current_setting('pm.owner')::uuid,'pm-'||current_setting('pm.owner')||'@example.invalid',now()),(current_setting('pm.other')::uuid,'pm-'||current_setting('pm.other')||'@example.invalid',now()),(current_setting('pm.tenant')::uuid,'pm-'||current_setting('pm.tenant')||'@example.invalid',now());
+set local role authenticated;
+select set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
+select set_config('pm.org',public.business_create('Rollback Property Company','Property management')::text,true);
+select public.pm_mutate(current_setting('pm.org')::uuid,'activate','{}');
+select set_config('pm.site',(public.pm_mutate(current_setting('pm.org')::uuid,'site','{"name":"Test Court"}')->>'id'),true);
+select set_config('pm.unit',(public.pm_mutate(current_setting('pm.org')::uuid,'unit',jsonb_build_object('siteId',current_setting('pm.site'),'name','Unit 1','rentCents',500000))->>'id'),true);
+select set_config('pm.person',(public.pm_mutate(current_setting('pm.org')::uuid,'tenant','{"name":"Fictional Tenant","notes":"Private landlord note"}')->>'id'),true);
+select set_config('pm.lease',(public.pm_mutate(current_setting('pm.org')::uuid,'tenancy',jsonb_build_object('unitId',current_setting('pm.unit'),'tenantId',current_setting('pm.person'),'startsOn','2026-12-01','rentCents',500000,'dueDay',1))->>'id'),true);
+reset role;
+insert into public.artisans(id,first_name,last_name,phone,status,approval_status) overriding system value
+ values(2147483602,'QA','Plumbing','TEST-EXCHANGE','active','approved');
+insert into public.account_roles(user_id,role,status,linked_artisan_id)
+ values(current_setting('pm.other')::uuid,'artisan','active',2147483602);
+set local role authenticated;
+do $$
+declare
+ o uuid:=current_setting('pm.org')::uuid; r uuid; x uuid; q uuid; j uuid; doc uuid; item jsonb;
+ details jsonb:='{"provider":2147483602,"scope":"Synthetic tap repair"}';
+ costs jsonb:='{"materials":12550,"labour":70000,"travel":0,"terms":"Example terms"}';
+begin
+ r:=(public.pm_create_maintenance_with_contractor(o,jsonb_build_object('unitId',current_setting('pm.unit'),'tenancyId',current_setting('pm.lease'),'title','Synthetic repair','description','PRIVATE MANAGEMENT NOTE','priority','urgent','coordination','assisted'),null,2147483602)->>'id')::uuid;
+ x:=public.maintenance_exchange_action('invite',r,true,details);
+ begin
+   perform public.maintenance_exchange_action('invite',r,true,details);
+   raise exception 'Duplicate accepted';
+ exception when raise_exception then if sqlerrm<>'Quotation already requested' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.tenant'),true);
+ if exists(select 1 from public.maintenance_exchange_list(r,null)) or exists(select 1 from public.maintenance_exchange_list(null,2147483602)) then raise exception 'Unrelated account saw exchange';end if;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
+ select * into item from public.maintenance_exchange_list(null,2147483602);
+ if item is null or item::text like '%PRIVATE MANAGEMENT NOTE%' or item->>'scope'<>'Synthetic tap repair' then raise exception 'Scope boundary';end if;
+ perform public.maintenance_exchange_action('offer',x,true,costs);
+ select * into item from public.maintenance_exchange_list(null,2147483602);
+ doc:=(item->>'quoteId')::uuid;
+ begin
+   perform public.provider_business_accept_quote(2147483602,doc,null);
+   raise exception 'Job accepted before approval';
+ exception when raise_exception then if sqlerrm<>'Linked manager approval required' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
+ select id into strict q from public.business_quotes where request_id=r and amount=825.50 and status='submitted';
+ perform public.business_decide_quote(o,q,'approved',true);
+ perform public.business_set_request_status(o,r,'scheduled');
+ perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
+ select * into item from public.maintenance_exchange_list(null,2147483602);
+ if item->>'status' is distinct from 'approved' then raise exception 'Missing supplier confirmation';end if;
+ j:=public.provider_business_accept_quote(2147483602,doc,current_date);
+ update public.provider_business_jobs set status='completed',completed_at=now() where id=j;
+ insert into public.provider_business_invoices(provider_id,job_id,amount_cents,invoice_number) values(2147483602,j,82550,'QA-2026-1');
+ set constraints all immediate;
+ perform public.maintenance_exchange_action('invoice',x,true);
+ begin
+   perform public.maintenance_exchange_action('invoice',x,true);
+   raise exception 'Duplicate invoice accepted';
+ exception when raise_exception then if sqlerrm<>'Invoice already submitted' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
+ select * into item from public.maintenance_exchange_list(r,null);
+ if item->>'invoiceNumber' is distinct from 'QA-2026-1' or item->>'jobStatus' is distinct from 'completed' then raise exception 'Missing submitted invoice';end if;
+ perform public.business_set_request_status(o,r,'completed');
+ begin
+   perform public.business_set_request_status(o,r,'closed');
+   raise exception 'Unreviewed invoice bypassed';
+ exception when raise_exception then if sqlerrm<>'Review the submitted invoice before closing' then raise;end if;end;
+ perform public.maintenance_exchange_action('review',x,true);
+ perform public.business_set_request_status(o,r,'closed');
+ if not exists(select 1 from public.business_requests where id=r and invoice_cost=825.50 and recorded_payment is null and status='closed') then raise exception 'Wrong total or unintended payment';end if;
+end $$;
+reset role;
+rollback;

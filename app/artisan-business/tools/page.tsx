@@ -1,3 +1,4 @@
+import {Exchange,type ExchangeItem} from '@/components/maintenance/Exchange';
 import { readById, pageOf } from '@/services/recordPages.mjs';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -61,11 +62,12 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
   const currentNotice = query.notice && notices[query.notice];
   const targetSection = query.notice ? noticeSection[query.notice] : undefined;
   const noticeFor = (section?:string) => currentNotice && targetSection === section ? <p role="status" data-suite-notice className="my-3 rounded-xl border border-amber-300/50 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">{currentNotice}</p> : null;
-  const [customerResult, quoteResult, jobResult, invoiceResult, summaryResult] = await Promise.all([
-    readById(() => supabase.from('provider_business_customers').select('id,name,phone,email,address').eq('provider_id', providerId)),
+  const [customerResult, quoteResult, jobResult, invoiceResult, exchange, summaryResult] = await Promise.all([
+    readById(() => supabase.from('provider_business_customers').select('id,name,phone,email,address,created_at').eq('provider_id', providerId)),
     readById(() => supabase.from('provider_business_quotes').select('id,customer_id,title,status,quote_number,total_cents,created_at').eq('provider_id', providerId)),
-    readById(() => supabase.from('provider_business_jobs').select('id,quote_id,status,scheduled_for').eq('provider_id', providerId)),
-    readById(() => supabase.from('provider_business_invoices').select('id,job_id,invoice_number,amount_cents,paid_cents,due_on').eq('provider_id', providerId)),
+    readById(() => supabase.from('provider_business_jobs').select('id,quote_id,status,scheduled_for,created_at').eq('provider_id', providerId)),
+    readById(() => supabase.from('provider_business_invoices').select('id,job_id,invoice_number,amount_cents,paid_cents,due_on,issued_at').eq('provider_id', providerId)),
+    supabase.rpc('maintenance_exchange_list',{p_request:null,p_provider:providerId}),
     supabase.rpc('provider_business_summary', {p_provider_id: providerId}),
   ]);
 
@@ -80,6 +82,8 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
   const invoices = (invoiceResult.data ?? []) as Invoice[];
   invoices.sort((a,b)=>Date.parse(b.issued_at)-Date.parse(a.issued_at));
   const summary = summaryResult.data?.[0];
+  const linked:ExchangeItem[]=Array.isArray(exchange.data)?exchange.data:[];
+  const exchangeByQuote=new Map(linked.filter(x=>x.quoteId).map(x=>[x.quoteId,x]));
   const customerName = new Map(customers.map(c => [c.id, c.name]));
   const quoteById = new Map(quotes.map(q => [q.id, q]));
   const invoiceByJob = new Map(invoices.map(i => [i.job_id, i]));
@@ -115,6 +119,7 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
       </header>
 
       {noticeFor()}
+      <Exchange items={linked} providerView unavailable={!!exchange.error}/>
       {error || !summary ? <section className={card}><h2 className="text-xl font-bold">Business tools not ready</h2><p className="mt-3 text-[#d7cab2]">The new business records could not be loaded. The database migration may still need to be applied in this environment. Existing marketplace and property management tools are unaffected.</p></section> :
       <>
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Business summary">
@@ -180,15 +185,17 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
             <div className="mt-5 space-y-3">
               {quotePage.rows.length ? quotePage.rows.map(q=>{
                 const already = jobByQuote.get(q.id);
+                const shared=exchangeByQuote.get(q.id);
                 return <article className="rounded-xl border border-white/10 bg-black/25 p-3" key={q.id}>
                   <div className="flex flex-wrap items-center justify-between gap-2"><strong>{q.title}</strong><span className="text-amber-200">{money(q.total_cents)}</span></div>
                   <p className="mt-1 text-xs text-[#c3b7a6]">{customerName.get(q.customer_id) || 'Customer'} · {q.quote_number} · {q.status==='sent'?'Finalized':q.status}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Link className={secondary} href={'/artisan-business/tools/quote/'+q.id}>View / share quotation</Link>{q.status==='draft'&&<Link className={secondary} href={'/artisan-business/tools/quote/'+q.id+'/edit'}>Edit draft</Link>}
-                    {!already && q.status!=='declined' && <form className="flex flex-wrap items-center gap-2" action={acceptProviderQuote}>
+                    {shared&&<a className={secondary} href="#linked-quotations">Manager decision · {shared.status.replaceAll('_',' ')}</a>}
+                    {!already && (!shared||shared.status==='approved') && q.status!=='declined' && <form className="flex flex-wrap items-center gap-2" action={acceptProviderQuote}>
                       <input type="hidden" name="quote_id" value={q.id}/>
                       <input type="date" name="scheduled_for" aria-label="Optional job date" className={input+' max-w-44'} />
-                      <button className={secondary} type="submit">Record acceptance + create job</button>
+                      <button className={secondary} type="submit">{shared?'Create approved job':'Record acceptance + create job'}</button>
                     </form>}
                   </div>
                 </article>;

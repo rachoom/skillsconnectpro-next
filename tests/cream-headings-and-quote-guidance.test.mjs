@@ -28,7 +28,8 @@ test('quotations interface never implies that contacting a contractor automatica
  assert.match(property,/Contact contractors for a quote/);
  assert.match(property,/Record & approve quotations/);
  assert.match(property,/does not automatically send formal requests for quotation/);
- assert.match(business,/Sending a formal quotation request automatically is not yet supported/);
+ assert.match(business,/choose Request quotation/);
+ assert.match(business,/private contractor, contact them directly/);
  assert.match(business,/Contact a contractor for a price/);
  assert.match(business,/switchTab\("contractors","records"\)/);
 });
