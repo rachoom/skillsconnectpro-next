@@ -1,8 +1,8 @@
-import { ProviderStatImage } from './provider-stat-image';
 import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 import {ProviderReferralCard} from '@/components/ProviderReferralCard';
 import type { Metadata } from 'next';
 import Image from 'next/image';
+import { ProviderStatImage } from './provider-stat-image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
