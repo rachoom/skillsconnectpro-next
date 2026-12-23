@@ -565,3 +565,25 @@
   .audiences { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .audiences a { padding: .4rem .1rem; flex-direction: column; white-space: normal; font-size: .78rem; overflow-wrap: anywhere; }
 }
+
+.detailNav { max-width: 45rem; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .75rem; padding: 1rem 0; }
+.detailNav a { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; font-weight: 700; color: var(--gold-ink); }
+.detailOffer { max-width: 45rem; margin: .5rem auto 3rem; border: 1.5px solid var(--gold-line); border-radius: 1.5rem; background: var(--panel); padding: clamp(1.15rem, 4vw, 2.5rem); color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.detailOffer h1 { font-size: clamp(1.8rem, 6vw, 2.8rem); font-weight: 760; line-height: 1.15; margin: 1rem 0 .5rem; }
+.detailOffer > p { margin: .65rem 0 1.35rem; color: var(--muted); line-height: 1.6; }
+.detailOffer .detailPrice { color: var(--gold-ink); font-weight: 600; }
+.detailPrice strong { font-size: clamp(2rem, 8vw, 3rem); font-weight: 850; }
+.detailOffer h2 { font-size: 1.1rem; font-weight: 750; }
+.detailOffer > .features { margin: 1rem 0; }
+.detailStatus { color: var(--gold-ink); display: flex; align-items: center; gap: .5rem; font-weight: 700; font-size: .88rem; }
+.detailNotice { display: flex; align-items: flex-start; gap: .75rem; border: 1px solid var(--gold-line); padding: 1rem; border-radius: 1rem; margin: 1.5rem 0; color: var(--gold-ink); }
+.detailNotice svg, .detailAction svg { flex-shrink: 0; }
+.detailNotice p { margin-top: .35rem; color: var(--muted); line-height: 1.55; font-size: .9rem; }
+.detailAction { display: flex; align-items: center; justify-content: center; gap: .7rem; min-height: 3rem; border-radius: .85rem; padding: .65rem 1rem; color: #191208; background: linear-gradient(140deg, #ffe7a6, #d8aa49); font-weight: 800; text-align: center; }
+.extraOffers { margin-top: 1rem; border: 1px solid var(--gold-line); border-radius: 1rem; padding: 1rem; }
+.extraOffers > summary { cursor: pointer; font-weight: 750; color: var(--gold-ink); min-height: 2.75rem; padding: .5rem 0; }
+.extraOffers > summary:focus-visible, .detailAction:focus-visible, .detailNav a:focus-visible { outline: 2px solid var(--gold-ink); outline-offset: 4px; }
+.card[id='personal_gold_monthly'], .shortcuts a[href='#personal_gold_monthly'], .card[id='property_gold'] { --plan-border: #e9ce8c; --plan-border-light: #a78337; }
+.card[id='property_essential'] { --plan-border: #789edc; --plan-border-light: #4971b4; }
+.card[id='property_executive'] { --plan-border: #b49be2; --plan-border-light: #7959ae; }
+.extraOffers[open] > p { margin: .4rem 0 .85rem; color: var(--muted); }

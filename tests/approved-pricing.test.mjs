@@ -18,7 +18,7 @@ function load(file, overrides) {
 }
 const catalog=load('app/provider-plans/planCatalog.ts',{'@/services/planPrices.mjs':{planRand}});
 test('approved new prices and unchanged lead credits agree across the catalogue',()=>{
-  assert.deepEqual(Object.values(planRand),[39,99,69,59,129,249,199,399,799,1499,2499]);
+  assert.deepEqual(Object.values(planRand),[59,99,69,59,129,249,199,399,799,1499,2499]);
   for(const item of [...PROVIDER_SUBSCRIPTION_PLANS,...PROVIDER_LEAD_PACKS]){
     assert.equal(catalog.providerPlans.find(p=>p.code===item.code).price,'R'+item.price);
   }
