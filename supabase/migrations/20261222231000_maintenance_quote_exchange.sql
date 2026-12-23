@@ -35,6 +35,7 @@ returns setof jsonb language sql stable security definer set search_path='' as $
       else coalesce(b.status,'requested') end,
    'offerId',case when p_provider is null then b.id end,'quoteId',case when p_provider is not null then q.id end,'quoteNumber',q.quote_number,'materials',q.materials_cents,
    'labour',q.labour_cents,'travel',q.travel_cents,'total',q.total_cents,'terms',q.terms,
+   'confirmedVisit',case when b.status='approved' and r.status<>'cancelled' then visit.day end,
    'jobId',case when p_provider is not null then j.id end,'jobStatus',j.status,'invoiceNumber',i.invoice_number,'due',i.due_on,
    'invoiceDate',i.document_date,'invoiceTerms',i.terms,
    'canSendInvoice',p_provider is not null and j.status='completed' and x.invoice_id is null
@@ -46,6 +47,13 @@ returns setof jsonb language sql stable security definer set search_path='' as $
  join lateral (select coalesce(nullif(trim(to_jsonb(art)->>'name'),''),nullif(trim(concat_ws(' ',art.first_name,art.last_name)),''),'SCP provider') display_name
    from public.artisans art where art.id=x.provider_id) a on true
  left join public.business_quotes b on b.id=x.offer_id
+ left join lateral (
+   select (v.starts_at at time zone 'Africa/Johannesburg')::date as day
+   from public.business_bookings v
+   where v.request_id=x.request_id and v.organisation_id=x.organisation_id
+     and v.marketplace_provider_id=x.provider_id and v.status='confirmed'
+   order by v.starts_at desc limit 1
+ ) visit on true
  left join public.provider_business_quotes q on q.id=x.document_id
  left join public.provider_business_jobs j on j.quote_id=q.id and j.provider_id=x.provider_id
  left join public.provider_business_invoices i on i.id=x.invoice_id
@@ -178,11 +186,29 @@ begin
      where e.request_id=old.id and b.status in ('submitted','approved')) then
    raise exception 'Resolve the linked quotation before reassigning';
  end if;
+ if new.invoice_cost is distinct from old.invoice_cost and exists(
+   select 1 from public.maintenance_quote_exchange e join public.provider_business_invoices i on i.id=e.invoice_id
+   where e.request_id=old.id and e.reviewed_at is not null and new.invoice_cost is distinct from i.amount_cents/100.0
+ ) then raise exception 'The reviewed provider invoice fixes this amount';end if;
  if new.status='closed' and old.status is distinct from new.status and exists(
    select 1 from public.maintenance_quote_exchange e where e.request_id=old.id and e.invoice_id is not null and e.reviewed_at is null
  ) then raise exception 'Review the submitted invoice before closing';end if;
  return new;
 end $$;
-create trigger exchange_request_transition before update of status,preferred_marketplace_provider_id on public.business_requests
+create trigger exchange_request_transition before update of status,preferred_marketplace_provider_id,invoice_cost on public.business_requests
  for each row execute function public.check_exchange_request();
 revoke all on function public.check_exchange_request() from public,anon,authenticated;
+
+-- The same approved provider must be named on a new invitation or confirmation.
+create function public.check_exchange_booking() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if new.status not in ('pending','confirmed','proposed') then return new;end if;
+ perform 1 from public.business_requests where id=new.request_id and organisation_id=new.organisation_id for update;
+ if exists(select 1 from public.maintenance_quote_exchange e join public.business_quotes b on b.id=e.offer_id
+    where e.request_id=new.request_id and b.status='approved' and new.marketplace_provider_id is distinct from e.provider_id)
+   then raise exception 'Choose the provider on the approved quotation';end if;
+ return new;
+end $$;
+create trigger exchange_booking_recipient before insert or update of status,marketplace_provider_id,contractor_id
+ on public.business_bookings for each row execute function public.check_exchange_booking();
+revoke all on function public.check_exchange_booking() from public,anon,authenticated;

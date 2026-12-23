@@ -49,9 +49,32 @@ begin
  select id into strict q from public.business_quotes where request_id=r and amount=825.50 and status='submitted';
  perform public.business_decide_quote(o,q,'approved',true);
  perform public.business_set_request_status(o,r,'scheduled');
+ perform set_config('pm.request',r::text,true);
+ perform set_config('pm.link',x::text,true);
+ perform set_config('pm.doc',doc::text,true);
+end $$;
+reset role;
+-- Model an existing confirmed booking without sending an invitation or making an HTTP call.
+do $$
+declare r uuid:=current_setting('pm.request')::uuid; o uuid:=current_setting('pm.org')::uuid;
+begin
+ begin
+  insert into public.business_bookings(organisation_id,request_id,marketplace_provider_id,marketplace_provider_name,starts_at,ends_at,status,created_by)
+    values(o,r,2147483604,'Wrong supplier',now(),now()+interval '1 hour','confirmed',auth.uid());
+  raise exception 'Wrong provider booked';
+ exception when raise_exception then if sqlerrm<>'Choose the provider on the approved quotation' then raise;end if;end;
+ insert into public.business_bookings(organisation_id,request_id,marketplace_provider_id,marketplace_provider_name,starts_at,ends_at,status,created_by,notes)
+    values(o,r,2147483602,'QA Plumbing','2027-01-10 22:30:00+00','2027-01-10 23:30:00+00','confirmed',auth.uid(),'PRIVATE APPOINTMENT NOTE');
+end $$;
+set local role authenticated;
+do $$
+declare r uuid:=current_setting('pm.request')::uuid; o uuid:=current_setting('pm.org')::uuid; x uuid:=current_setting('pm.link')::uuid;
+ doc uuid:=current_setting('pm.doc')::uuid; j uuid; item jsonb;
+begin
  perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
  select * into item from public.maintenance_exchange_list(null,2147483602);
  if item->>'status' is distinct from 'approved' then raise exception 'Missing supplier confirmation';end if;
+ if item->>'confirmedVisit' is distinct from '2027-01-11' or item::text like '%PRIVATE APPOINTMENT NOTE%' then raise exception 'Booking projection';end if;
  j:=public.provider_business_accept_quote(2147483602,doc,current_date);
  update public.provider_business_jobs set status='completed',completed_at=now() where id=j;
  insert into public.provider_business_invoices(provider_id,job_id,amount_cents,invoice_number) values(2147483602,j,82550,'QA-2026-1');
@@ -70,6 +93,10 @@ begin
    raise exception 'Unreviewed invoice bypassed';
  exception when raise_exception then if sqlerrm<>'Review the submitted invoice before closing' then raise;end if;end;
  perform public.maintenance_exchange_action('review',x,true);
+ begin
+   perform public.business_record_financial(o,r,'invoice',900,true);
+   raise exception 'Reviewed invoice replaced';
+ exception when raise_exception then if sqlerrm<>'The reviewed provider invoice fixes this amount' then raise;end if;end;
  perform public.business_set_request_status(o,r,'closed');
  if not exists(select 1 from public.business_requests where id=r and invoice_cost=825.50 and recorded_payment is null and status='closed') then raise exception 'Wrong total or unintended payment';end if;
 end $$;

@@ -1,0 +1,22 @@
+# Day Zero release checks
+
+This branch needs both application code and database changes. Keep it off production until the following checks pass on a release candidate.
+
+## Prepare an isolated candidate
+
+1. Confirm the preview uses an isolated Supabase project for both user and server access. Disable external invitation dispatch, customer email, paid AI and live checkout. Use separate synthetic manager, finance, tenant and approved provider accounts.
+2. Check migration history before applying changes. The provider document migration 20261222001000 is shared with PR #125. Reconcile existing installations and apply it once. Apply 20261222230000 for request, financial and AI integrity, then 20261222231000 for in-app quotations. Review existing subscription work separately before integrating billing changes.
+3. Run supabase/tests/day_zero_release_preflight.sql. Any CHECK REQUIRED result needs investigation. PRESENT checks prerequisites only. Compare the actual deployed payment and AI routines with the intended release. The verified payment function is defined by migration 20261213070526. A recurring sandbox handler alone does not cover it.
+4. Confirm the provider directory schema against the real release contract. The exchange test supplies three fields temporarily on the staging stub. It does not repair that directory. Confirm the columns exist independently before acceptance.
+
+## Verify the release
+
+Run npm test and npm run build with the locked dependencies. Run the following SQL files individually in isolated staging with stop-on-error enabled. Each test opens a transaction and rolls it back. Clear a failed transaction before continuing.
+
+- supabase/tests/day_zero_integrity.sql covers cancellation, approval queue, invoice and payment totals and AI settlement.
+- supabase/tests/maintenance_exchange.sql checks role visibility, duplicate actions, an approved provider, a seeded booking, completion, invoice review and closure.
+- supabase/tests/day_zero_payment.sql exercises a synthetic lead pack at the database boundary. Separately test the signed PayFast sandbox callback, replay, renewals and entitlements using sandbox-only accounts.
+
+Verify with two independent browser sessions on desktop and mobile. In Property Management select an approved SCP provider on a new maintenance request. Open the request and choose Request quotation. Enter only the scope intended for the provider. Refresh the provider's Business Tools inbox, submit an itemised quote and approve it in the manager session. Verify the appointment date after a confirmed booking. Verify rejected offers cannot create jobs. Complete the approved job, prepare and submit an invoice, review it as owner or finance and close the repair. Check both sessions after reload. Confirm no payment is created by invoice review.
+
+A quote request updates the SCP inbox only. Appointment invitations are a separate delivery flow. Use a controlled recipient and sandbox channel for delivery tests. PDF sharing uses the device share sheet or a download. Verify the recipient actually receives a readable PDF, including long text, on a phone. Check navigation, keyboard overlap, theme contrast and screen-reader labels. Confirm staging and production change approvals separately.

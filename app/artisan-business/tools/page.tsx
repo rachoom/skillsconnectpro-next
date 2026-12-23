@@ -194,7 +194,7 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
                     {shared&&<a className={secondary} href="#linked-quotations">Manager decision · {shared.status.replaceAll('_',' ')}</a>}
                     {!already && (!shared||shared.status==='approved') && q.status!=='declined' && <form className="flex flex-wrap items-center gap-2" action={acceptProviderQuote}>
                       <input type="hidden" name="quote_id" value={q.id}/>
-                      <input type="date" name="scheduled_for" aria-label="Optional job date" className={input+' max-w-44'} />
+                      <input type="date" name="scheduled_for" defaultValue={shared?.confirmedVisit||undefined} aria-label="Optional job date" className={input+' max-w-44'} />
                       <button className={secondary} type="submit">{shared?'Create approved job':'Record acceptance + create job'}</button>
                     </form>}
                   </div>

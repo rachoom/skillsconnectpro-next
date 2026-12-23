@@ -9,7 +9,7 @@ export type ExchangeItem={
   id:string;organisation:string;provider:string;scope:string;status:string;
   quoteId:string|null;quoteNumber:string|null;offerId:string|null;terms:string|null;
   materials:number;labour:number;travel:number;total:number;
-  jobId:string|null;jobStatus:string|null;invoiceNumber:string|null;invoiceDate:string|null;
+  confirmedVisit:string|null;jobId:string|null;jobStatus:string|null;invoiceNumber:string|null;invoiceDate:string|null;
   due:string|null;invoiceTerms:string|null;canSendInvoice:boolean;
 };
 type Target={id:string;provider:number;name:string};
@@ -93,6 +93,7 @@ export function Exchange({items,target,providerView=false,review=false,unavailab
           {x.terms&&<p className="whitespace-pre-wrap text-sm">Quote terms — {x.terms}</p>}
           {providerView&&<Link className={actionStyle} href={'/artisan-business/tools/quote/'+x.quoteId}>View quotation</Link>}
         </>}
+        {x.confirmedVisit&&<p>Latest confirmed visit · {x.confirmedVisit} (South Africa)</p>}
         {x.jobStatus&&<p>Provider job · {x.jobStatus.replaceAll('_',' ')}</p>}
         {x.invoiceNumber&&<><p>Invoice {x.invoiceNumber} · {money(x.total)} · Issued {x.invoiceDate}{x.due?' · Due '+x.due:''}</p>
           {x.invoiceTerms&&<p>Invoice terms — {x.invoiceTerms}</p>}</>}

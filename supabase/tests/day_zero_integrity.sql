@@ -13,7 +13,7 @@ select set_config('pm.lease',(public.pm_mutate(current_setting('pm.org')::uuid,'
 do $$
 declare
  o uuid:=current_setting('pm.org')::uuid;
- r uuid; q uuid; alt uuid; h text:=replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-','');
+ r uuid; q uuid; alt uuid;
  payload jsonb:=jsonb_build_object('unitId',current_setting('pm.unit'),'tenancyId',current_setting('pm.lease'),'title','QA synthetic repair','description','QA plumbing','priority','urgent','coordination','assisted');
 begin
  r:=(public.pm_mutate(o,'maintenance',payload)->>'id')::uuid;
