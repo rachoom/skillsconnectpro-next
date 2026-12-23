@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {runInNewContext} from 'node:vm';
+import ts from 'typescript';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {createElement} from 'react';
+
+const require=createRequire(import.meta.url);
+const id='00000000-0000-4000-8000-000000000001';
+function load(file,dependencies={}) {
+  const code=ts.transpileModule(readFileSync(new URL('../'+file,import.meta.url),'utf8'),{
+    fileName:file,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}
+  }).outputText;
+  const exports={};
+  runInNewContext(code,{exports,URL,require:name=>Object.hasOwn(dependencies,name)?dependencies[name]:require(name)});
+  return exports;
+}
+
+test('quoted amount is validated before calling the records RPC',async()=>{
+  const calls=[];
+  const {POST}=load('app/api/business/records/route.ts',{
+    'next/server':{NextResponse:Response},
+    '@/services/publicRequestGuard':{readBoundedJson:req=>req.json()},
+    '@/services/maintenanceContractorSelection.mjs':{},
+    '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:{id},supabase:{
+      rpc:async(name,args)=>{calls.push([name,args.p_amount]);return {data:id};}
+    }})}
+  });
+  const send=amount=>POST(new Request('https://qa.invalid/api/business/records',{method:'POST',
+    body:JSON.stringify({action:'record_quote',requestId:id,organisationId:id,contractorName:'QA Plumbing',amount})}));
+  for(const invalid of [null,'',false,'825.509',825.509,'1e2',-1])assert.equal((await send(invalid)).status,400);
+  assert.equal(calls.length,0);
+  assert.equal((await send('825.50')).status,200);
+  assert.deepEqual(calls,[['business_record_quote',825.50]]);
+});
+
+test('provider form requires confirmation and submits integer cents to the exchange',async()=>{
+  const calls=[];
+  const {exchangeAction}=load('components/maintenance/action.ts',{
+    '@/services/supabase/server':{},
+    '@/services/providerBusinessAccess':{requireProviderBusinessAccount:async()=>({user:{id},supabase:{
+      rpc:async(name,args)=>{calls.push([name,args]);return {data:id};}
+    }})}
+  });
+  const f=new FormData();
+  for(const [k,v] of Object.entries({action:'offer',id,materials:'125,50',labour:'700',travel:'0'}))f.set(k,v);
+  assert.ok((await exchangeAction(f)).error);
+  f.set('confirm','yes');f.set('labour','700.001');
+  assert.ok((await exchangeAction(f)).error);
+  assert.equal(calls.length,0);
+  f.set('labour','700');
+  assert.equal((await exchangeAction(f)).error,null);
+  assert.equal(calls.length,1);
+  const [[name,args]]=calls;
+  assert.equal(name,'maintenance_exchange_action');
+  assert.equal(args.p_confirm,true);
+  assert.deepEqual({...args.p_details},{materials:12550,labour:70000,travel:0,terms:''});
+});
+
+test('rendered inbox presents the right action for each side of the repair',()=>{
+  const {Exchange}=load('components/maintenance/Exchange.tsx',{
+    'next/link':{default:'a'},'next/navigation':{useRouter:()=>({})},'./action':{}
+  });
+  function screen(status,providerView=false,review=false){
+    return renderToStaticMarkup(createElement(Exchange,{providerView,review,items:[
+      {id,provider:'QA Plumbing',organisation:'QA Court',scope:'Synthetic tap repair',status,
+       canSendInvoice:true,invoiceNumber:'QA-1',invoiceDate:'2027-01-11',total:82550}
+    ]}));
+  }
+  assert.match(screen('approved'),/Review the invoice before closing/);
+  assert.match(screen('approved',true),/Send invoice for review/);
+  assert.doesNotMatch(screen('invoice submitted'),/Record reviewed invoice/);
+  assert.match(screen('invoice submitted',false,true),/Record reviewed invoice/);
+  for(const status of ['closed','cancelled']){
+    const markup=screen(status,true);
+    assert.match(markup,/QA-1/);
+    assert.doesNotMatch(markup,/<form|Prepare invoice|Open job/);
+  }
+});

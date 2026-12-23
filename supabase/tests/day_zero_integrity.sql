@@ -13,11 +13,17 @@ select set_config('pm.lease',(public.pm_mutate(current_setting('pm.org')::uuid,'
 do $$
 declare
  o uuid:=current_setting('pm.org')::uuid;
- r uuid; q uuid; alt uuid;
+ r uuid; q uuid; alt uuid; invalid_amount numeric;
  payload jsonb:=jsonb_build_object('unitId',current_setting('pm.unit'),'tenancyId',current_setting('pm.lease'),'title','QA synthetic repair','description','QA plumbing','priority','urgent','coordination','assisted');
 begin
  r:=(public.pm_mutate(o,'maintenance',payload)->>'id')::uuid;
  q:=public.business_record_quote(o,r,'QA Plumber',825.50,'');
+ foreach invalid_amount in array array[825.509,'NaN'::numeric,'Infinity'::numeric] loop
+   begin
+     perform public.business_record_quote(o,r,'QA Plumber',invalid_amount,'');
+     raise exception 'Invalid quote accepted';
+   exception when raise_exception then if sqlerrm<>'Valid contractor name and amount required' then raise;end if;end;
+ end loop;
  perform public.business_set_request_status(o,r,'cancelled');
  begin
   perform public.business_decide_quote(o,q,'approved',true);

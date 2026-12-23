@@ -106,6 +106,7 @@ export function Exchange({items,target,providerView=false,review=false,unavailab
             x.jobStatus==='completed'?<Link className={actionStyle} href={'/artisan-business/tools/job/'+x.jobId+'/invoice'}>Prepare invoice</Link>:
             <Link className={actionStyle} href={'/artisan-business/tools?find='+encodeURIComponent(x.quoteNumber||'')+(x.jobId?'#jobs':'#quotes')}>{x.jobId?'Open job':'Create approved job'}</Link>}
         </>}
+        {!providerView&&x.status==='approved'&&<p>After completing the work, the provider must send an invoice through Business Tools. Review the invoice before closing this repair.</p>}
         {!providerView&&x.status==='invoice submitted'&&<p>The owner or finance team must review this invoice before closing the repair.</p>}
         {!providerView&&review&&x.status==='invoice submitted'&&<ExchangeForm kind="review" id={x.id} recipient={x.provider} total={x.total}/>}
         {!providerView&&x.status==='submitted'&&<p className="text-sm">Use the matching quotation below to approve, reject or request a revision.</p>}

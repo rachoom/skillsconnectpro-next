@@ -49,22 +49,51 @@ begin
  select id into strict q from public.business_quotes where request_id=r and amount=825.50 and status='submitted';
  perform public.business_decide_quote(o,q,'approved',true);
  perform public.business_set_request_status(o,r,'scheduled');
+ begin
+   perform public.business_set_request_status(o,r,'completed');
+   perform public.business_set_request_status(o,r,'closed');
+   raise exception 'Closed before the provider could invoice';
+ exception when raise_exception then
+   if sqlerrm<>'Wait for the approved provider to submit an invoice before closing' then raise;end if;
+ end;
  perform set_config('pm.request',r::text,true);
  perform set_config('pm.link',x::text,true);
  perform set_config('pm.doc',doc::text,true);
 end $$;
 reset role;
--- Model an existing confirmed booking without sending an invitation or making an HTTP call.
+-- Exercise the service-side pending and one-use reply writes. No dispatch or HTTP.
 do $$
 declare r uuid:=current_setting('pm.request')::uuid; o uuid:=current_setting('pm.org')::uuid;
+ visit uuid; reply_key text:=gen_random_uuid()::text;
 begin
  begin
   insert into public.business_bookings(organisation_id,request_id,marketplace_provider_id,marketplace_provider_name,starts_at,ends_at,status,created_by)
     values(o,r,2147483604,'Wrong supplier',now(),now()+interval '1 hour','confirmed',auth.uid());
   raise exception 'Wrong provider booked';
  exception when raise_exception then if sqlerrm<>'Choose the provider on the approved quotation' then raise;end if;end;
- insert into public.business_bookings(organisation_id,request_id,marketplace_provider_id,marketplace_provider_name,starts_at,ends_at,status,created_by,notes)
-    values(o,r,2147483602,'QA Plumbing','2027-01-10 22:30:00+00','2027-01-10 23:30:00+00','confirmed',auth.uid(),'PRIVATE APPOINTMENT NOTE');
+ insert into public.business_bookings(organisation_id,request_id,marketplace_provider_id,marketplace_provider_name,starts_at,ends_at,status,created_by,notes,response_token_hash,token_expires_at)
+    values(o,r,2147483602,'QA Plumbing','2027-01-10 22:30:00+00','2027-01-10 23:30:00+00','pending',auth.uid(),'PRIVATE APPOINTMENT NOTE',reply_key,now()+interval '1 day')
+    returning id into visit;
+ -- Roll back this alternate path only so the same request can exercise success.
+ begin
+   perform public.business_set_request_status(o,r,'cancelled');
+   if not exists(select 1 from public.business_bookings where id=visit and status='cancelled'
+      and response_token_hash is null and token_expires_at is null) then raise exception 'Booking still actionable';end if;
+   update public.business_bookings set status='confirmed',response_token_hash=null
+      where id=visit and status='pending' and response_token_hash=reply_key;
+   if found then raise exception 'Stale reply accepted';end if;
+   begin
+     update public.business_bookings set status='confirmed' where id=visit;
+     raise exception 'Cancelled booking reopened';
+   exception when raise_exception then if sqlerrm<>'This request is no longer open for bookings' then raise;end if;end;
+   raise exception 'rollback alternate path' using errcode='ZX001';
+ exception when sqlstate 'ZX001' then null;end;
+ update public.business_bookings set status='confirmed',response_token_hash=null,responded_at=now()
+   where id=visit and status='pending' and response_token_hash=reply_key;
+ if not found then raise exception 'Booking reply failed';end if;
+ update public.business_bookings set status='declined',response_token_hash=null
+   where id=visit and status='pending' and response_token_hash=reply_key;
+ if found then raise exception 'Duplicate reply accepted';end if;
 end $$;
 set local role authenticated;
 do $$
@@ -76,6 +105,20 @@ begin
  if item->>'status' is distinct from 'approved' then raise exception 'Missing supplier confirmation';end if;
  if item->>'confirmedVisit' is distinct from '2027-01-11' or item::text like '%PRIVATE APPOINTMENT NOTE%' then raise exception 'Booking projection';end if;
  j:=public.provider_business_accept_quote(2147483602,doc,current_date);
+ begin
+   perform set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
+   perform public.business_set_request_status(o,r,'cancelled');
+   perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
+   select * into strict item from public.maintenance_exchange_list(null,2147483602);
+   if item->>'status' is distinct from 'cancelled' or item->>'confirmedVisit' is not null
+     then raise exception 'Provider still sees an active visit';end if;
+   begin
+     update public.provider_business_jobs set status='in_progress' where id=j;
+     raise exception 'Cancelled job advanced';
+   exception when raise_exception then if sqlerrm<>'Linked manager approval required' then raise;end if;end;
+   raise exception 'rollback alternate path' using errcode='ZX001';
+ exception when sqlstate 'ZX001' then null;end;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
  update public.provider_business_jobs set status='completed',completed_at=now() where id=j;
  insert into public.provider_business_invoices(provider_id,job_id,amount_cents,invoice_number) values(2147483602,j,82550,'QA-2026-1');
  set constraints all immediate;
@@ -92,13 +135,25 @@ begin
    perform public.business_set_request_status(o,r,'closed');
    raise exception 'Unreviewed invoice bypassed';
  exception when raise_exception then if sqlerrm<>'Review the submitted invoice before closing' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
+ begin
+   perform public.maintenance_exchange_action('review',x,true);
+   raise exception 'Provider reviewed own invoice';
+ exception when raise_exception then if sqlerrm<>'Exchange unavailable' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
  perform public.maintenance_exchange_action('review',x,true);
+ select * into strict item from public.maintenance_exchange_list(r,null);
+ if item->>'status' is distinct from 'reviewed' then raise exception 'Missing review';end if;
  begin
    perform public.business_record_financial(o,r,'invoice',900,true);
    raise exception 'Reviewed invoice replaced';
  exception when raise_exception then if sqlerrm<>'The reviewed provider invoice fixes this amount' then raise;end if;end;
  perform public.business_set_request_status(o,r,'closed');
  if not exists(select 1 from public.business_requests where id=r and invoice_cost=825.50 and recorded_payment is null and status='closed') then raise exception 'Wrong total or unintended payment';end if;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
+ select * into strict item from public.maintenance_exchange_list(null,2147483602);
+ if item->>'status' is distinct from 'closed' or item->>'invoiceNumber' is distinct from 'QA-2026-1'
+    or (item->>'canSendInvoice')::boolean is distinct from false then raise exception 'Provider did not see closure';end if;
 end $$;
 reset role;
 rollback;

@@ -25,8 +25,8 @@ create function public.maintenance_exchange_list(p_request uuid,p_provider integ
 returns setof jsonb language sql stable security definer set search_path='' as $$
  select jsonb_build_object(
    'id',x.id,'organisation',o.name,'scope',x.scope,'provider',a.display_name,
-   'status',case when x.declined then 'declined' when x.reviewed_at is not null then 'reviewed'
-      when r.status in ('closed','cancelled') then r.status
+   'status',case when r.status in ('closed','cancelled') then r.status
+      when x.declined then 'declined' when x.reviewed_at is not null then 'reviewed'
       when x.invoice_id is not null then 'invoice submitted'
       when r.status='completed' and b.status is distinct from 'approved' then 'completed'
       when b.status in ('rejected','revision_requested') then b.status
@@ -38,7 +38,8 @@ returns setof jsonb language sql stable security definer set search_path='' as $
    'confirmedVisit',case when b.status='approved' and r.status<>'cancelled' then visit.day end,
    'jobId',case when p_provider is not null then j.id end,'jobStatus',j.status,'invoiceNumber',i.invoice_number,'due',i.due_on,
    'invoiceDate',i.document_date,'invoiceTerms',i.terms,
-   'canSendInvoice',p_provider is not null and j.status='completed' and x.invoice_id is null
+   'canSendInvoice',p_provider is not null and r.status not in ('closed','cancelled')
+     and j.status='completed' and x.invoice_id is null
      and exists(select 1 from public.provider_business_invoices inv where inv.job_id=j.id and inv.provider_id=x.provider_id)
  )
  from public.maintenance_quote_exchange x
@@ -170,7 +171,7 @@ begin
  end if;
  return new;
 end $$;
-create trigger exchange_approved_job before insert on public.provider_business_jobs
+create trigger exchange_approved_job before insert or update of status,scheduled_for,quote_id on public.provider_business_jobs
   for each row execute function public.check_exchange_job();
 revoke all on function public.check_exchange_job() from public,anon,authenticated;
 revoke all on function public.maintenance_exchange_list(uuid,integer) from public,anon;
@@ -193,6 +194,19 @@ begin
  if new.status='closed' and old.status is distinct from new.status and exists(
    select 1 from public.maintenance_quote_exchange e where e.request_id=old.id and e.invoice_id is not null and e.reviewed_at is null
  ) then raise exception 'Review the submitted invoice before closing';end if;
+ if new.status='closed' and old.status is distinct from new.status and exists(
+   select 1 from public.maintenance_quote_exchange e join public.business_quotes b on b.id=e.offer_id
+   where e.request_id=old.id and b.status='approved' and e.invoice_id is null
+ ) then raise exception 'Wait for the approved provider to submit an invoice before closing';end if;
+
+ -- Revoke outstanding replies in the same transaction. Keep historical visits.
+ if new.status in ('cancelled','completed','closed') and old.status is distinct from new.status then
+   update public.business_bookings set status='cancelled',response_token_hash=null,
+     token_expires_at=null,updated_at=now()
+   where request_id=old.id and organisation_id=old.organisation_id
+     and (status in ('pending','proposed') or
+       (new.status in ('cancelled','closed') and status in ('confirmed','diary') and starts_at>now()));
+ end if;
  return new;
 end $$;
 create trigger exchange_request_transition before update of status,preferred_marketplace_provider_id,invoice_cost on public.business_requests
@@ -202,8 +216,13 @@ revoke all on function public.check_exchange_request() from public,anon,authenti
 -- The same approved provider must be named on a new invitation or confirmation.
 create function public.check_exchange_booking() returns trigger language plpgsql security definer set search_path='' as $$
 begin
- if new.status not in ('pending','confirmed','proposed') then return new;end if;
- perform 1 from public.business_requests where id=new.request_id and organisation_id=new.organisation_id for update;
+ if new.status not in ('pending','confirmed','proposed','diary') then return new;end if;
+ -- A reply already holds the booking row. Do not wait behind a cancellation
+ -- that holds the request row and needs to retire this same booking.
+ perform 1 from public.business_requests where id=new.request_id and organisation_id=new.organisation_id
+   and status not in ('closed','cancelled','completed') for update nowait;
+ if not found then raise exception 'This request is no longer open for bookings';end if;
+ if new.status='diary' then return new;end if;
  if exists(select 1 from public.maintenance_quote_exchange e join public.business_quotes b on b.id=e.offer_id
     where e.request_id=new.request_id and b.status='approved' and new.marketplace_provider_id is distinct from e.provider_id)
    then raise exception 'Choose the provider on the approved quotation';end if;

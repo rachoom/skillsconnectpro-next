@@ -60,6 +60,9 @@ export async function POST(request: Request) {
         result = await supabase.rpc('business_assign_contractor', { p_org: organisationId, p_request: id(body.requestId), p_contractor: id(body.contractorId) });
         break;
       case 'record_quote':
+        if ((typeof body.amount!=='string' && typeof body.amount!=='number') ||
+            !/^\d+(?:[.]\d{1,2})?$/.test(String(body.amount).trim()) || !Number.isFinite(Number(body.amount)))
+          return NextResponse.json({error:'Enter a non-negative quotation in rand with up to two decimal places.'},{status:400});
         result = await supabase.rpc('business_record_quote', { p_org: organisationId, p_request: id(body.requestId), p_contractor_name: field(body.contractorName, 140), p_amount: Number(body.amount), p_notes: field(body.notes, 2000) });
         break;
       case 'decide_quote':

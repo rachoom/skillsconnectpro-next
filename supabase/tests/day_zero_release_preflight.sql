@@ -4,6 +4,8 @@ with checks(label,ready) as (
  values
  ('provider directory', (select count(*)=5 from information_schema.columns where table_schema='public'
   and table_name='artisans' and column_name in ('name','first_name','last_name','status','approval_status'))),
+ ('booking directory', (select count(*)=3 from information_schema.columns where table_schema='public'
+  and table_name='artisans' and column_name in ('category','phone','id'))),
  ('document settings',to_regclass('public.provider_business_document_settings') is not null),
  ('verified payment RPC', to_regprocedure('public.scp_apply_verified_payment(text,text,text,integer,jsonb)') is not null),
  ('usage accounting',exists(select 1 from pg_proc where pronamespace='public'::regnamespace and proname='settle_ai_usage'

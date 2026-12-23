@@ -44,6 +44,7 @@ begin
   if exists(select 1 from public.business_quotes where request_id=p_request and organisation_id=p_org and status='approved')
     then raise exception 'This request already has an approved quotation'; end if;
   if length(trim(coalesce(p_contractor_name,''))) not between 2 and 140 or p_amount is null or p_amount < 0
+    or p_amount <> round(p_amount,2) or p_amount::text in ('NaN','Infinity','-Infinity')
     then raise exception 'Valid contractor name and amount required'; end if;
   insert into public.business_quotes(organisation_id,request_id,contractor_name,amount,notes,recorded_by)
     values(p_org,p_request,trim(p_contractor_name),p_amount,left(coalesce(p_notes,''),2000),auth.uid()) returning id into v_id;
