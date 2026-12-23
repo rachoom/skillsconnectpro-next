@@ -1,3 +1,4 @@
+import {canStartHomeownerCheckout} from '@/services/publicPlanOffers.mjs';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, CreditCard, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
@@ -15,7 +16,7 @@ export default async function CustomerCheckoutPage({
 }) {
   const { plan: planCode } = await searchParams;
   const code = typeof planCode === 'string' ? planCode : '';
-  if (!['basic_30', 'project_pass_90'].includes(code)) {
+  if (!canStartHomeownerCheckout(code)) {
     redirect('/plans?audience=homeowners');
   }
 
