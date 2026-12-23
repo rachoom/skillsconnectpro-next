@@ -115,7 +115,7 @@ test('optional sign-in preserves either selected plan while guest payment remain
       '@/services/supabaseAdmin': { getSupabaseAdmin: () => ({ from: () => query }) },
       './CustomerCheckoutForm': { CustomerCheckoutForm: 'checkout-form' },
       '../plans/PlanDetailLayout': {PlanDetailLayout:'plan-layout',PlanNotice:'plan-notice'},
-      '../plans/plans-hero.module.css': {planSecondary:'secondary'},
+      '../plans/plans-hero.module.css': {default:{planSecondary:'secondary'}},
       '@/components/CustomerTransactionShell': { CustomerTransactionShell: 'customer-shell' },
     }).default;
     const tree = await page({ searchParams: Promise.resolve({ plan: code }) });
