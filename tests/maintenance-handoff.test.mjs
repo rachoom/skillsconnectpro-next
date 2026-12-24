@@ -107,7 +107,7 @@ test('an agreed SCP visit requires explicit confirmation and uses the scoped RPC
     '@/services/publicRequestGuard':{readBoundedJson:req=>req.json()},
     '@/services/maintenanceContractorSelection.mjs':{},
     '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:{id},supabase:{
-      rpc:async(name,args)=>{calls.push([name,args]);return {data:id};}
+      rpc:async(name,args)=>{calls.push([name,{...args}]);return {data:id};}
     }})}
   });
   const send=(confirm,visitDate)=>POST(new Request('https://qa.invalid/api/business/records',{method:'POST',
