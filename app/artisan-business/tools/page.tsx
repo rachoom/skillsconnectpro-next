@@ -5,14 +5,14 @@ import './suite.css';
 import { requireProviderBusinessAccount } from '@/services/providerBusinessAccess';
 import {
   addProviderCustomer, addProviderQuote, acceptProviderQuote, completeProviderJob,
-  issueProviderInvoice, recordProviderPayment,
+  recordProviderPayment,
 } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Provider Business Tools | Skills Connect Pro' };
 
 type Customer = { id: string; name: string; phone: string; email: string; address: string };
-type Quote = { id: string; customer_id: string; title: string; status: string; total_cents: number; created_at: string };
+type Quote = { id: string; customer_id: string; title: string; status: string; quote_number:string; total_cents: number; created_at: string };
 type Job = { id: string; quote_id: string; status: string; scheduled_for: string | null };
 type Invoice = { id: string; job_id: string; invoice_number: string; amount_cents: number; paid_cents: number; due_on: string | null };
 
@@ -23,6 +23,7 @@ const notices: Record<string, string> = {
   'job-finished': 'Job marked complete.',
   'invoice-added': 'Invoice created.',
   'payment-added': 'Payment recorded. This is a manual record, not a verified online payment.',
+  'duplicate-number': 'That document number is already in use. Choose a different one.',
   'invalid-input': 'Please check the details and try again.',
   'save-failed': 'Unable to save. Please try again; no payment was charged.',
   'not-available': 'Record unavailable or no longer eligible for this action.',
@@ -34,7 +35,7 @@ const input = 'w-full min-w-0 rounded-xl border border-white/15 bg-[#0c0c0c] px-
 const label = 'block text-sm font-medium text-[#eee5cf]';
 const button = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-[#ffe14b] px-4 py-2 font-bold text-[#171305] hover:bg-[#ffec8b]';
 const secondary = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-amber-300/50 px-3 py-2 text-sm text-amber-200 hover:bg-amber-300/10';
-const date = () => new Date().toISOString().slice(0, 10);
+const date = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Johannesburg',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const money = (cents: number | string) => new Intl.NumberFormat('en-ZA', {style:'currency',currency:'ZAR'}).format(Number(cents || 0) / 100);
 
 function Field({name,children,required=true,type='text',placeholder='',min,max,step,defaultValue}: {
@@ -61,7 +62,7 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
   const noticeFor = (section?:string) => currentNotice && targetSection === section ? <p role="status" data-suite-notice className="my-3 rounded-xl border border-amber-300/50 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">{currentNotice}</p> : null;
   const [customerResult, quoteResult, jobResult, invoiceResult, summaryResult] = await Promise.all([
     supabase.from('provider_business_customers').select('id,name,phone,email,address').eq('provider_id', providerId).order('created_at', {ascending:false}).limit(200),
-    supabase.from('provider_business_quotes').select('id,customer_id,title,status,total_cents,created_at').eq('provider_id', providerId).order('created_at', {ascending:false}).limit(200),
+    supabase.from('provider_business_quotes').select('id,customer_id,title,status,quote_number,total_cents,created_at').eq('provider_id', providerId).order('created_at', {ascending:false}).limit(200),
     supabase.from('provider_business_jobs').select('id,quote_id,status,scheduled_for').eq('provider_id', providerId).order('created_at', {ascending:false}).limit(200),
     supabase.from('provider_business_invoices').select('id,job_id,invoice_number,amount_cents,paid_cents,due_on').eq('provider_id', providerId).order('issued_at', {ascending:false}).limit(200),
     supabase.rpc('provider_business_summary', {p_provider_id: providerId}),
@@ -85,7 +86,7 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
         <p className="mt-5 text-xs font-extrabold uppercase tracking-[.2em] text-amber-300">SCP · Provider Business Suite</p>
         <h1 className="mt-2 text-2xl font-black tracking-tight text-[#fff2d2] sm:text-4xl">Run your service business</h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#d8cdb7]">Manage your own customers, quotations, jobs and invoices — including work outside the SCP marketplace.</p>
-        <p className="mt-3 text-xs text-[#c4b79d]">Recorded payments are bookkeeping entries only. SCP has not collected, verified or transferred these funds.</p>
+        <Link href="/artisan-business/tools/settings" className={button+" mt-4"}>⚙ Document & business settings</Link><p className="mt-3 text-xs text-[#c4b79d]">Recorded payments are bookkeeping entries only. SCP has not collected, verified or transferred these funds.</p>
       </header>
 
       {noticeFor()}
@@ -141,16 +142,16 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
                 <MoneyField name="labour" caption="Labour" />
                 <MoneyField name="travel" caption="Transport" />
               </div>
-              <button className={button} type="submit" disabled={!customers.length}>Create quotation</button>
+              <details className="rounded-xl border border-white/15 p-3"><summary className="cursor-pointer text-sm font-semibold text-amber-200">Quotation number, date & validity</summary><div className="mt-3 space-y-3"><Field name="quote_number" required={false} placeholder="Automatic if blank">Quotation number</Field><Field name="document_date" type="date" defaultValue={date()}>Quotation date</Field><Field name="valid_until" type="date" required={false}>Valid until</Field><p className="text-xs text-[#c4b79d]">Default terms are applied from business settings. You can edit them in the draft.</p></div></details><button className={button} type="submit" disabled={!customers.length}>Create draft quotation</button>
             </form>
             <div className="mt-5 space-y-3">
               {quotes.length ? quotes.slice(0,12).map(q=>{
                 const already = jobByQuote.get(q.id);
                 return <article className="rounded-xl border border-white/10 bg-black/25 p-3" key={q.id}>
                   <div className="flex flex-wrap items-center justify-between gap-2"><strong>{q.title}</strong><span className="text-amber-200">{money(q.total_cents)}</span></div>
-                  <p className="mt-1 text-xs text-[#c3b7a6]">{customerName.get(q.customer_id) || 'Customer'} · {q.status}</p>
+                  <p className="mt-1 text-xs text-[#c3b7a6]">{customerName.get(q.customer_id) || 'Customer'} · {q.quote_number} · {q.status==='sent'?'Finalized':q.status}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Link className={secondary} href={'/artisan-business/tools/quote/'+q.id}>View / print quotation</Link>
+                    <Link className={secondary} href={'/artisan-business/tools/quote/'+q.id}>View / share quotation</Link>{q.status==='draft'&&<Link className={secondary} href={'/artisan-business/tools/quote/'+q.id+'/edit'}>Edit draft</Link>}
                     {!already && q.status!=='declined' && <form className="flex flex-wrap items-center gap-2" action={acceptProviderQuote}>
                       <input type="hidden" name="quote_id" value={q.id}/>
                       <input type="date" name="scheduled_for" aria-label="Optional job date" className={input+' max-w-44'} />
@@ -179,11 +180,7 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
                       <input type="hidden" name="job_id" value={j.id}/>
                       <button className={secondary} type="submit">Mark completed</button>
                     </form>}
-                    {j.status==='completed' && !invoiced && <form action={issueProviderInvoice} className="flex flex-wrap items-center gap-2">
-                      <input type="hidden" name="job_id" value={j.id}/>
-                      <label className="text-xs">Invoice due <input className={input+' mt-1 max-w-44'} name="due_on" type="date" defaultValue={date()}/></label>
-                      <button className={secondary} type="submit">Issue invoice</button>
-                    </form>}
+                    {j.status==='completed' && !invoiced && <Link className={secondary} href={'/artisan-business/tools/job/'+j.id+'/invoice'}>Prepare invoice</Link>}
                     {invoiced && <Link className={secondary} href={'/artisan-business/tools/invoice/'+invoiced.id}>View invoice</Link>}
                   </div>
                 </article>;
@@ -203,7 +200,7 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
                 return <article className="rounded-xl border border-white/10 bg-black/25 p-3" key={i.id}>
                   <strong className="break-all text-sm text-amber-100">{i.invoice_number}</strong>
                   <p className="mt-1 text-xs text-[#c3b7a6]">Total {money(i.amount_cents)} · Recorded {money(paid)} · <span className="text-amber-200">Outstanding {money(outstanding)}</span></p>
-                  <Link className={secondary+' mt-3'} href={'/artisan-business/tools/invoice/'+i.id}>View / print invoice</Link>
+                  <Link className={secondary+' mt-3'} href={'/artisan-business/tools/invoice/'+i.id}>View / share invoice</Link>
                   {outstanding>0 && <form action={recordProviderPayment} className="mt-3 space-y-2 border-t border-white/10 pt-3">
                     <input type="hidden" name="invoice_id" value={i.id}/>
                     <input type="hidden" name="payment_id" value={crypto.randomUUID()}/>
