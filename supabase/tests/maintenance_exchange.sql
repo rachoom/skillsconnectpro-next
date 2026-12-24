@@ -190,7 +190,7 @@ begin
    perform public.business_set_request_status(o,r,'cancelled');
    perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
    select * into strict item from public.maintenance_exchange_list(null,2147483602);
-   if item->>'status' is distinct from 'cancelled' or item->>'confirmedVisit' is not null
+   if item->>'jobStatus' is distinct from 'cancelled' or item->>'status' is distinct from 'cancelled' or item->>'confirmedVisit' is not null
      then raise exception 'Provider still sees an active visit';end if;
    begin
      update public.provider_business_jobs set status='in_progress' where id=j;
@@ -214,6 +214,11 @@ begin
  update public.business_bookings set status='cancelled' where request_id=r and status='confirmed';
  perform public.business_record_agreed_visit(o,r,2147483602,d,true);
  if not exists(select 1 from public.provider_business_jobs where id=j and scheduled_for=d) then raise exception 'Visit change not applied';end if;
+ begin
+   perform public.business_set_request_status(o,r,'cancelled');
+   if exists(select 1 from public.business_bookings where request_id=r and status='confirmed') then raise exception 'Cancelled same-day visit is still confirmed';end if;
+   raise exception 'rollback alternate path' using errcode='ZX001';
+ exception when sqlstate 'ZX001' then null;end;
 end $$;
 set local role authenticated;
 do $$
@@ -251,6 +256,7 @@ begin
    raise exception 'Reviewed invoice replaced';
  exception when raise_exception then if sqlerrm<>'The reviewed provider invoice fixes this amount' then raise;end if;end;
  perform public.business_set_request_status(o,r,'closed');
+ if not exists(select 1 from public.business_bookings where request_id=r and status='confirmed') then raise exception 'Same-day visit history missing';end if;
  if not exists(select 1 from public.business_requests where id=r and invoice_cost=825.50 and recorded_payment is null and status='closed') then raise exception 'Wrong total or unintended payment';end if;
  perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
  select * into strict item from public.maintenance_exchange_list(null,2147483602);

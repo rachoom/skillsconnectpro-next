@@ -118,3 +118,33 @@ test('an agreed SCP visit requires explicit confirmation and uses the scoped RPC
   assert.equal((await send(true,'2027-01-11')).status,200);
   assert.deepEqual(calls,[['business_record_agreed_visit',{p_org:id,p_request:id,p_provider:42,p_day:'2027-01-11',p_confirm:true}]]);
 });
+
+test('approved SCP work offers an agreed visit instead of private contractor confirmation',()=>{
+  const {BookingPanel}=load('app/business/workspace/requests/[id]/booking-panel.tsx',{
+    'next/navigation':{useRouter:()=>({})}, 'next/link':{default:'a'},
+    '../../workspace.module.css':{default:{}}, '../../business-record-tile':{BusinessRecordTile:()=>null},
+    '@/services/businessProviderBooking.mjs':{businessProviderBookingHref:()=>'/visit',businessProviderDirectoryHref:()=>'/directory'},
+    '@/services/businessBookingDate.mjs':{businessToday:()=>'2027-01-11'}
+  });
+  const render=(linkedApproval,canManage=true)=>renderToStaticMarkup(createElement(BookingPanel,{
+    organisationId:id, requestId:id, contractors:[], bookings:[], preferredProviderId:42,
+    preferredProviderName:'QA Plumbing',canManage,linkedApproval,
+  }));
+  assert.match(render(true),/Record agreed SCP visit/);
+  assert.doesNotMatch(render(true),/Already Confirmed|Send Booking Request/);
+  assert.match(render(false),/Already Confirmed/);
+  assert.doesNotMatch(render(true,false),/Record agreed SCP visit|<form/);
+});
+
+test('the manager sees why completion is blocked until the provider finishes',()=>{
+  const {RequestActions}=load('app/business/workspace/requests/[id]/request-actions.tsx',{
+    'next/navigation':{useRouter:()=>({})}, '../../workspace.module.css':{default:{}},
+    '../../workspace':{RecordForm:()=>null}
+  });
+  const render=waitingForProvider=>renderToStaticMarkup(createElement(RequestActions,{
+    organisationId:id, requestId:id, role:'manager', waitingForProvider
+  }));
+  assert.match(render(true),/approved provider marks the job completed/);
+  assert.match(render(true),/<button[^>]*disabled[^>]*>Completed<\/button>/);
+  assert.doesNotMatch(render(false),/<button[^>]*disabled[^>]*>Completed<\/button>/);
+});
