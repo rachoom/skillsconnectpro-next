@@ -1,3 +1,4 @@
+import {businessToday} from '@/services/businessBookingDate.mjs';
 import {Exchange,type ExchangeItem} from '@/components/maintenance/Exchange';
 import { readById, pageOf } from '@/services/recordPages.mjs';
 import type { Metadata } from 'next';
@@ -194,7 +195,8 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
                     {shared&&<a className={secondary} href="#linked-quotations">Manager decision · {shared.status.replaceAll('_',' ')}</a>}
                     {!already && (!shared||shared.status==='approved') && q.status!=='declined' && <form className="flex flex-wrap items-center gap-2" action={acceptProviderQuote}>
                       <input type="hidden" name="quote_id" value={q.id}/>
-                      <input type="date" name="scheduled_for" defaultValue={shared?.confirmedVisit||undefined} aria-label="Optional job date" className={input+' max-w-44'} />
+                       {shared ? <span className="text-sm">{shared.confirmedVisit?'Confirmed visit · '+shared.confirmedVisit:'The manager will confirm the visit date.'}</span>
+                        : <input type="date" name="scheduled_for" aria-label="Optional job date" className={input+' max-w-44'} />}
                       <button className={secondary} type="submit">{shared?'Create approved job':'Record acceptance + create job'}</button>
                     </form>}
                   </div>
@@ -213,11 +215,15 @@ export default async function ProviderBusinessTools({ searchParams }:{searchPara
               {jobPage.rows.length ? jobPage.rows.map(j=>{
                 const q=quoteById.get(j.quote_id);
                 const invoiced=invoiceByJob.get(j.id);
+                const link=exchangeByQuote.get(j.quote_id);
+                const active=['planned','in_progress'].includes(j.status)&&link?.status!=='cancelled';
+                const futureVisit=!!link?.confirmedVisit&&link.confirmedVisit>businessToday();
                 return <article className="rounded-xl border border-white/10 bg-black/25 p-3" key={j.id}>
                   <strong className="block">{q?.title ?? 'Service job'}</strong>
                   <p className="mt-1 text-xs text-[#c3b7a6]">{j.status.replaceAll('_',' ')}{j.scheduled_for ? ' · '+j.scheduled_for : ''}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {j.status!=='completed' && <form action={completeProviderJob}>
+                    {active && futureVisit && <p className="text-sm text-amber-100">Complete this job on or after the visit. Ask the manager to correct the date if it changed.</p>}
+                    {active && !futureVisit && <form action={completeProviderJob}>
                       <input type="hidden" name="job_id" value={j.id}/>
                       <button className={secondary} type="submit">Mark completed</button>
                     </form>}

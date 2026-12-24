@@ -135,7 +135,7 @@ export async function completeProviderJob(data: FormData) {
   if (!validId(jobId)) done('invalid-input');
   const { data: job, error } = await supabase.from('provider_business_jobs')
     .update({ status: 'completed', completed_at: new Date().toISOString() })
-    .eq('provider_id', providerId).eq('id', jobId).neq('status', 'completed')
+    .eq('provider_id', providerId).eq('id', jobId).in('status', ['planned','in_progress'])
     .select('id').maybeSingle();
   if (error || !job) done('not-available');
   done('job-finished');

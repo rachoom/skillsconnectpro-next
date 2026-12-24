@@ -1,3 +1,4 @@
+import {withVisitDays} from './repairVisits.mjs';
 import {readById} from './recordPages.mjs';
 import {getAuthenticatedAccount} from './supabase/server';
 export type Row={id:string;[key:string]:any}; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -13,5 +14,11 @@ export async function loadPropertyWorkspace(org:string):Promise<{data?:PropertyD
   if(result.error || !result.data)throw Error('Records unavailable.');
   return result.data;
  }
- try{const [sites,units,tenants,tenancies,ledger,meters,readings,expenses,requests,quotes,documents,audit]=await Promise.all([read('business_sites'),read('pm_units'),read('pm_tenants'),read('pm_tenancies'),read('pm_ledger','rent'),read('pm_meters','utilities'),read('pm_readings','utilities'),read('pm_expenses','expenses'),read('business_requests'),read('business_quotes'),read('pm_documents','documents'),read('pm_audit')]);return {data:{workspace:w.data as Row,role:m.data.role,sites,units,tenants,tenancies,ledger,meters,readings,expenses,requests,quotes,documents,audit},status:200};}catch{return {error:'Unable to load the complete portfolio. Please try again.',status:503};}
+ async function visits(){
+   const result=await readById(()=>supabase.from('business_bookings')
+     .select('id,request_id,status,starts_at').eq('organisation_id',org).eq('status','confirmed'));
+   if(result.error)throw result.error;
+   return result.data;
+ }
+ try{const [sites,units,tenants,tenancies,ledger,meters,readings,expenses,requests,quotes,documents,audit,bookings]=await Promise.all([read('business_sites'),read('pm_units'),read('pm_tenants'),read('pm_tenancies'),read('pm_ledger','rent'),read('pm_meters','utilities'),read('pm_readings','utilities'),read('pm_expenses','expenses'),read('business_requests'),read('business_quotes'),read('pm_documents','documents'),read('pm_audit'),visits()]);return {data:{workspace:w.data as Row,role:m.data.role,sites,units,tenants,tenancies,ledger,meters,readings,expenses,requests:withVisitDays(requests,bookings),quotes,documents,audit},status:200};}catch{return {error:'Unable to load the complete portfolio. Please try again.',status:503};}
 }

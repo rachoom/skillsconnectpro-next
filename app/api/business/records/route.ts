@@ -76,6 +76,18 @@ export async function POST(request: Request) {
         if (body.confirm !== true) return NextResponse.json({ error: 'Confirm this financial decision before continuing.' }, { status: 400 });
         result = await supabase.rpc('business_decide_quote', { p_org: organisationId, p_quote: id(body.quoteId), p_decision: field(body.decision, 30), p_confirm: true });
         break;
+      case 'agreed_visit': {
+        const requestId = id(body.requestId);
+        const day = field(body.visitDate, 11);
+        if (!requestId || !Number.isSafeInteger(body.providerId) || Number(body.providerId) < 1 ||
+            body.confirm !== true || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+            !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0,10) !== day)
+          return NextResponse.json({error:'Confirm the provider and agreed visit date.'},{status:400});
+        result = await supabase.rpc('business_record_agreed_visit', {
+          p_org:organisationId, p_request:requestId, p_provider:body.providerId, p_day:day, p_confirm:true,
+        });
+        break;
+      }
       case 'record_financial':
         if (typeof body.amount!=='number'||!Number.isFinite(body.amount)||body.amount<0||Math.abs(Math.round(body.amount*100)/100-body.amount)>0.000001)
           return NextResponse.json({error:'Enter a valid total in rand and cents.'},{status:400});

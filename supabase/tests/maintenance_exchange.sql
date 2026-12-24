@@ -67,22 +67,76 @@ begin
    raise exception 'Submitted quote reassigned';
  exception when raise_exception then if sqlerrm<>'Resolve the existing quotation before changing contractor' then raise;end if;end;
  perform public.business_decide_quote(o,q,'approved',true);
- perform public.business_set_request_status(o,r,'scheduled');
+
  begin
    perform public.business_set_request_status(o,r,'completed');
-   perform public.business_set_request_status(o,r,'closed');
-   raise exception 'Closed before the provider could invoice';
+   raise exception 'Completed before the provider';
  exception when raise_exception then
-   if sqlerrm<>'Wait for the approved provider to submit an invoice before closing' then raise;end if;
+   if sqlerrm<>'Wait for the approved provider to mark the job completed' then raise;end if;
  end;
  perform set_config('pm.request',r::text,true);
  perform set_config('pm.link',x::text,true);
  perform set_config('pm.doc',doc::text,true);
 end $$;
 reset role;
+-- Record an externally agreed visit and test the full cancellation without delivery.
+set local role authenticated;
+do $$
+declare r uuid:=current_setting('pm.request')::uuid; o uuid:=current_setting('pm.org')::uuid;
+ doc uuid:=current_setting('pm.doc')::uuid; d date:=(now() at time zone 'Africa/Johannesburg')::date+1;
+ v uuid; j uuid; item jsonb;
+begin
+ begin
+   perform public.business_record_agreed_visit(o,r,2147483602,d,false);
+   raise exception 'No explicit agreement';
+ exception when raise_exception then if sqlerrm<>'Confirm the agreed date within the next year' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.tenant'),true);
+ begin
+   perform public.business_record_agreed_visit(o,r,2147483602,d,true);
+   raise exception 'Tenant recorded a visit';
+ exception when raise_exception then if sqlerrm<>'Permission denied' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
+ begin
+   v:=public.business_record_agreed_visit(o,r,2147483602,d,true);
+   begin
+     perform public.business_record_agreed_visit(o,r,2147483602,d,true);
+     raise exception 'Duplicate agreement';
+   exception when raise_exception then if sqlerrm not like 'Already booked.%' then raise;end if;end;
+   if not exists(select 1 from public.business_bookings where id=v and status='confirmed'
+     and delivery_status='not_requested' and response_token_hash is null) then raise exception 'Agreement did not persist safely';end if;
+   perform set_config('request.jwt.claim.sub',current_setting('pm.tenant'),true);
+   item:=public.pm_tenant_snapshot(o)->'requests'->0;
+   if item->'visit_days' is distinct from jsonb_build_array(d) or item::text like '%QA Plumbing%' then raise exception 'Tenant appointment';end if;
+   perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
+   begin
+     perform public.provider_business_accept_quote(2147483602,doc,d+1);
+     raise exception 'Conflicting date accepted';
+   exception when raise_exception then if sqlerrm<>'Use the confirmed visit date on the repair' then raise;end if;end;
+   j:=public.provider_business_accept_quote(2147483602,doc,null);
+   if not exists(select 1 from public.provider_business_jobs where id=j and scheduled_for=d) then raise exception 'Missing agreed date';end if;
+   begin
+     update public.provider_business_jobs set status='completed',completed_at=now() where id=j;
+     raise exception 'Future job completed';
+   exception when raise_exception then if sqlerrm not like 'A future visit is still confirmed.%' then raise;end if;end;
+   perform set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
+   begin
+     perform public.business_set_request_status(o,r,'completed');
+     raise exception 'Planned job completed by manager';
+   exception when raise_exception then if sqlerrm<>'Wait for the approved provider to mark the job completed' then raise;end if;end;
+   perform public.business_set_request_status(o,r,'cancelled');
+   if not exists(select 1 from public.business_bookings where id=v and status='cancelled') then raise exception 'Visit still active';end if;
+   perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
+   if not exists(select 1 from public.provider_business_jobs where id=j and status='cancelled' and scheduled_for is null) then raise exception 'Job still active';end if;
+   perform set_config('request.jwt.claim.sub',current_setting('pm.tenant'),true);
+   if public.pm_tenant_snapshot(o)->'requests'->0->'visit_days' is distinct from '[]'::jsonb then raise exception 'Tenant still sees cancelled visit';end if;
+   raise exception 'rollback alternate path' using errcode='ZX001';
+ exception when sqlstate 'ZX001' then null;end;
+end $$;
+reset role;
 -- Exercise the service-side pending and one-use reply writes. No dispatch or HTTP.
 do $$
 declare r uuid:=current_setting('pm.request')::uuid; o uuid:=current_setting('pm.org')::uuid;
+ today date:=(now() at time zone 'Africa/Johannesburg')::date;
  visit uuid; reply_key text:=gen_random_uuid()::text;
 begin
  begin
@@ -91,7 +145,7 @@ begin
   raise exception 'Wrong provider booked';
  exception when raise_exception then if sqlerrm<>'Choose the provider on the approved quotation' then raise;end if;end;
  insert into public.business_bookings(organisation_id,request_id,marketplace_provider_id,marketplace_provider_name,starts_at,ends_at,status,created_by,notes,response_token_hash,token_expires_at)
-    values(o,r,2147483602,'QA Plumbing','2027-01-10 22:30:00+00','2027-01-10 23:30:00+00','pending',auth.uid(),'PRIVATE APPOINTMENT NOTE',reply_key,now()+interval '1 day')
+    values(o,r,2147483602,'QA Plumbing',today::timestamp at time zone 'Africa/Johannesburg',(today+1)::timestamp at time zone 'Africa/Johannesburg','pending',auth.uid(),'PRIVATE APPOINTMENT NOTE',reply_key,now()+interval '1 day')
     returning id into visit;
  -- Roll back this alternate path only so the same request can exercise success.
  begin
@@ -122,8 +176,15 @@ begin
  perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
  select * into item from public.maintenance_exchange_list(null,2147483602);
  if item->>'status' is distinct from 'approved' then raise exception 'Missing supplier confirmation';end if;
- if item->>'confirmedVisit' is distinct from '2027-01-11' or item::text like '%PRIVATE APPOINTMENT NOTE%' then raise exception 'Booking projection';end if;
- j:=public.provider_business_accept_quote(2147483602,doc,current_date);
+ if item->>'confirmedVisit' is distinct from ((now() at time zone 'Africa/Johannesburg')::date)::text or item::text like '%PRIVATE APPOINTMENT NOTE%' then raise exception 'Booking projection';end if;
+ j:=public.provider_business_accept_quote(2147483602,doc,null);
+ begin
+   perform set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
+   perform public.business_set_request_status(o,r,'closed');
+   raise exception 'Closed before the provider could invoice';
+ exception when raise_exception then
+   if sqlerrm<>'Wait for the approved provider to submit an invoice before closing' then raise;end if;
+ end;
  begin
    perform set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
    perform public.business_set_request_status(o,r,'cancelled');
@@ -137,6 +198,28 @@ begin
    exception when raise_exception then if sqlerrm<>'Linked manager approval required' then raise;end if;end;
    raise exception 'rollback alternate path' using errcode='ZX001';
  exception when sqlstate 'ZX001' then null;end;
+ perform set_config('pm.job',j::text,true);
+end $$;
+reset role;
+-- Replace a confirmed visit while a job already exists. Return to today to finish.
+do $$
+declare r uuid:=current_setting('pm.request')::uuid; o uuid:=current_setting('pm.org')::uuid;
+ j uuid:=current_setting('pm.job')::uuid; d date:=(now() at time zone 'Africa/Johannesburg')::date;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
+ update public.business_bookings set status='cancelled' where request_id=r and status='confirmed';
+ if not exists(select 1 from public.provider_business_jobs where id=j and scheduled_for is null) then raise exception 'Stale date';end if;
+ perform public.business_record_agreed_visit(o,r,2147483602,d+2,true);
+ if not exists(select 1 from public.provider_business_jobs where id=j and scheduled_for=d+2) then raise exception 'Reschedule failed';end if;
+ update public.business_bookings set status='cancelled' where request_id=r and status='confirmed';
+ perform public.business_record_agreed_visit(o,r,2147483602,d,true);
+ if not exists(select 1 from public.provider_business_jobs where id=j and scheduled_for=d) then raise exception 'Visit change not applied';end if;
+end $$;
+set local role authenticated;
+do $$
+declare r uuid:=current_setting('pm.request')::uuid; o uuid:=current_setting('pm.org')::uuid; x uuid:=current_setting('pm.link')::uuid;
+ j uuid:=current_setting('pm.job')::uuid; item jsonb;
+begin
  perform set_config('request.jwt.claim.sub',current_setting('pm.other'),true);
  update public.provider_business_jobs set status='completed',completed_at=now() where id=j;
  insert into public.provider_business_invoices(provider_id,job_id,amount_cents,invoice_number) values(2147483602,j,82550,'QA-2026-1');
