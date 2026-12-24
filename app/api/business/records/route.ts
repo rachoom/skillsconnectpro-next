@@ -56,6 +56,13 @@ export async function POST(request: Request) {
       case 'set_status':
         result = await supabase.rpc('business_set_request_status', { p_org: organisationId, p_request: id(body.requestId), p_status: field(body.status, 40) });
         break;
+      case 'select_contractor': {
+        const selection=maintenanceContractorSelection(body);
+        if(!id(body.requestId)||!selection||(!selection.contractorId&&!selection.providerId))
+          return NextResponse.json({error:'Choose a contractor for this request.'},{status:400});
+        result=await supabase.rpc('business_select_request_contractor',{p_org:organisationId,p_request:id(body.requestId),p_contractor:selection.contractorId,p_provider:selection.providerId});
+        break;
+      }
       case 'assign_contractor':
         result = await supabase.rpc('business_assign_contractor', { p_org: organisationId, p_request: id(body.requestId), p_contractor: id(body.contractorId) });
         break;

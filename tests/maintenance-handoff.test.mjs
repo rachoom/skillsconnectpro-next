@@ -6,6 +6,7 @@ import {runInNewContext} from 'node:vm';
 import ts from 'typescript';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
+import {maintenanceContractorSelection} from '../services/maintenanceContractorSelection.mjs';
 
 const require=createRequire(import.meta.url);
 const id='00000000-0000-4000-8000-000000000001';
@@ -78,4 +79,23 @@ test('rendered inbox presents the right action for each side of the repair',()=>
     assert.match(markup,/QA-1/);
     assert.doesNotMatch(markup,/<form|Prepare invoice|Open job/);
   }
+});
+
+test('an existing tenant request can select a provider without sending an invitation',async()=>{
+ const calls=[];
+ const {POST}=load('app/api/business/records/route.ts',{
+    'next/server':{NextResponse:Response},
+    '@/services/publicRequestGuard':{readBoundedJson:req=>req.json()},
+    '@/services/maintenanceContractorSelection.mjs':{maintenanceContractorSelection},
+    '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:{id},supabase:{
+      rpc:async(name,args)=>{calls.push([name,{...args}]);return {data:null};}
+    }})}
+ });
+ const send=selection=>POST(new Request('https://qa.invalid/api/business/records',{method:'POST',
+    body:JSON.stringify({action:'select_contractor',requestId:id,organisationId:id,...selection})}));
+ assert.equal((await send({contractorSource:'none'})).status,400);
+ assert.equal((await send({contractorSource:'scp',scpProviderId:'42',ownContractorId:id})).status,400);
+ assert.equal(calls.length,0);
+ assert.equal((await send({contractorSource:'scp',scpProviderId:'42'})).status,200);
+ assert.deepEqual(calls,[['business_select_request_contractor',{p_org:id,p_request:id,p_contractor:null,p_provider:42}]]);
 });

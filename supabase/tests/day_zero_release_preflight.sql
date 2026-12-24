@@ -10,6 +10,8 @@ with checks(label,ready) as (
  ('verified payment RPC', to_regprocedure('public.scp_apply_verified_payment(text,text,text,integer,jsonb)') is not null),
  ('usage accounting',exists(select 1 from pg_proc where pronamespace='public'::regnamespace and proname='settle_ai_usage'
    and prosrc ilike '%v_actual := p_settled_cents;%')),
+ ('existing request selection',exists(select 1 from pg_proc where oid=to_regprocedure('public.business_select_request_contractor(uuid,uuid,uuid,integer)')
+   and has_function_privilege('authenticated',oid,'EXECUTE') and not has_function_privilege('anon',oid,'EXECUTE'))),
  ('exchange table',exists(select 1 from pg_class where oid=to_regclass('public.maintenance_quote_exchange') and relrowsecurity
     and not has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE')
     and not has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE'))),

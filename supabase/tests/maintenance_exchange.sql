@@ -15,6 +15,12 @@ select set_config('pm.site',(public.pm_mutate(current_setting('pm.org')::uuid,'s
 select set_config('pm.unit',(public.pm_mutate(current_setting('pm.org')::uuid,'unit',jsonb_build_object('siteId',current_setting('pm.site'),'name','Unit 1','rentCents',500000))->>'id'),true);
 select set_config('pm.person',(public.pm_mutate(current_setting('pm.org')::uuid,'tenant','{"name":"Fictional Tenant","notes":"Private landlord note"}')->>'id'),true);
 select set_config('pm.lease',(public.pm_mutate(current_setting('pm.org')::uuid,'tenancy',jsonb_build_object('unitId',current_setting('pm.unit'),'tenantId',current_setting('pm.person'),'startsOn','2026-12-01','rentCents',500000,'dueDay',1))->>'id'),true);
+-- Link the fictional tenant via the same owner-authorised portal RPC.
+select public.pm_mutate(current_setting('pm.org')::uuid,'settings','{"name":"Rollback Property Company","slug":"qa-rollback-court","accent":"#d4af37","modules":["property","rent","tenant_portal"]}');
+select public.pm_mutate(current_setting('pm.org')::uuid,'portal_link',jsonb_build_object('tenantId',current_setting('pm.person'),'email','pm-'||current_setting('pm.tenant')||'@example.invalid','confirm',true));
+select set_config('request.jwt.claim.sub',current_setting('pm.tenant'),true);
+select set_config('pm.tenant_request',(public.pm_mutate(current_setting('pm.org')::uuid,'tenant_request',jsonb_build_object('tenancyId',current_setting('pm.lease'),'title','Synthetic repair','description','PRIVATE MANAGEMENT NOTE','priority','urgent'))->>'id'),true);
+select set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
 reset role;
 insert into public.artisans(id,first_name,last_name,phone,status,approval_status) overriding system value
  values(2147483602,'QA','Plumbing','TEST-EXCHANGE','active','approved');
@@ -27,7 +33,16 @@ declare
  details jsonb:='{"provider":2147483602,"scope":"Synthetic tap repair"}';
  costs jsonb:='{"materials":12550,"labour":70000,"travel":0,"terms":"Example terms"}';
 begin
- r:=(public.pm_create_maintenance_with_contractor(o,jsonb_build_object('unitId',current_setting('pm.unit'),'tenancyId',current_setting('pm.lease'),'title','Synthetic repair','description','PRIVATE MANAGEMENT NOTE','priority','urgent','coordination','assisted'),null,2147483602)->>'id')::uuid;
+ r:=current_setting('pm.tenant_request')::uuid;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.tenant'),true);
+ begin
+   perform public.business_select_request_contractor(o,r,null,2147483602);
+   raise exception 'Tenant assigned provider';
+ exception when raise_exception then if sqlerrm<>'Permission denied' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
+ perform public.business_select_request_contractor(o,r,null,2147483602);
+ if not exists(select 1 from public.business_requests where id=r and preferred_marketplace_provider_id=2147483602 and tenancy_id=current_setting('pm.lease')::uuid)
+   then raise exception 'Provider choice lost the tenant request';end if;
  x:=public.maintenance_exchange_action('invite',r,true,details);
  begin
    perform public.maintenance_exchange_action('invite',r,true,details);
@@ -47,6 +62,10 @@ begin
  exception when raise_exception then if sqlerrm<>'Linked manager approval required' then raise;end if;end;
  perform set_config('request.jwt.claim.sub',current_setting('pm.owner'),true);
  select id into strict q from public.business_quotes where request_id=r and amount=825.50 and status='submitted';
+ begin
+   perform public.business_select_request_contractor(o,r,null,2147483602);
+   raise exception 'Submitted quote reassigned';
+ exception when raise_exception then if sqlerrm<>'Resolve the existing quotation before changing contractor' then raise;end if;end;
  perform public.business_decide_quote(o,q,'approved',true);
  perform public.business_set_request_status(o,r,'scheduled');
  begin
