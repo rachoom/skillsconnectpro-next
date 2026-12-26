@@ -517,3 +517,19 @@
 @media screen {
   :global(html[data-scp-theme]) :is(.assistantCard, .composer) { border-color: var(--scp-glow-edge) !important; }
 }
+
+/* Full-screen conversation: portal escapes hero clipping and uses safe-area padding. */
+.assistantToolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.assistantToolbar label { display:flex; align-items:center; gap:6px; font-size:.82rem; }
+.assistantToolbar select, .assistantToolbar button { min-height:44px; border:1px solid var(--assistant-line,#777); border-radius:9px; padding:6px 10px; background:transparent; color:inherit; font-size:.85rem; }
+.assistantToolbar select option { background:#161616; color:#fff; }
+.assistantToolbar button { display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:700; }
+.assistantAudio { width:100%; min-height:44px; }
+.expandedAssistant { position:fixed; inset:0; z-index:10000; display:flex; flex-direction:column; gap:12px; width:100%; height:100dvh; max-height:100dvh; margin:0; border:0; border-radius:0; padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); background:#161b16; color:#f8f6ed; --assistant-line:#70664d; --assistant-muted:#d2d2d2; --scp-glow-fill:#edcb67; --scp-glow-mid:#d4a21c; }
+.expandedAssistant .liveTranscript { flex:1 1 0; min-height:0; max-height:none; align-content:start; overscroll-behavior:contain; padding:14px; }
+.expandedAssistant .liveTranscript p { font-size:1.05rem; line-height:1.65; }
+.expandedAssistant .liveControls { flex-shrink:0; }
+.expandedAssistant > :not(.liveTranscript) { flex-shrink:0; }
+.expandedAssistant .assistantPrivacy { font-size:.76rem; }
+:global(html[data-scp-theme='light']) .expandedAssistant { background:#f8f8f2; color:#23352a; --assistant-line:#b4c3ba; --assistant-muted:#4f6657; }
+@media(max-width:640px) { .liveTranscript p { font-size:.95rem; } .assistantToolbar button { padding:6px 8px; } .expandedAssistant { gap:8px; } }

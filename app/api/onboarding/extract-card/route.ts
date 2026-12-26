@@ -1,6 +1,7 @@
+import { routeAi, withRoutingBudget } from '@/services/aiModelRouter.mjs';
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
 import { providerOnboardingUsage, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie } from '@/services/aiUsageGuard';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -25,21 +26,22 @@ export async function POST(request: Request) {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) return NextResponse.json({ error: 'Gemini is not configured.' }, { status: 503 });
 
-    const guarded = await reserveAiUsage(request, providerOnboardingUsage());
+    const decision = routeAi('card', { hasImage: true });
+    const guarded = await reserveAiUsage(request, withRoutingBudget(providerOnboardingUsage(), decision));
     if (!guarded.allowed) return guarded.response;
     reservation = guarded.reservation;
 
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash-lite',
+      model: decision.model,
       contents: [{ parts: [
         { text: prompt },
         { inlineData: { mimeType: String(mimeType), data: data.includes(',') ? data.split(',').pop() ?? '' : data } },
       ] }],
-      config: { responseMimeType: 'application/json', maxOutputTokens: 260 },
+      config: { responseMimeType: 'application/json', maxOutputTokens: decision.maxOutputTokens, thinkingConfig: { thinkingLevel: ThinkingLevel[decision.thinking] } },
     });
 
-    await settleAiUsage(reservation, 'gemini-3.5-flash-lite', response);
+    await settleAiUsage(reservation, decision.model, response);
     return withAiUsageCookie(NextResponse.json(JSON.parse((response.text ?? '{}').replace(/^```json\s*|\s*```$/gi, '').trim())), reservation);
   } catch (error) {
     await releaseAiUsage(reservation);

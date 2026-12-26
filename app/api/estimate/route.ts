@@ -1,3 +1,4 @@
+import { AI_ROUTER_POLICY_VERSION, GOOGLE_MODELS, routeAi, withRoutingBudget } from '@/services/aiModelRouter.mjs';
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
 import { customerProjectUsage, readAiResponseCache, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie, writeAiResponseCache } from '@/services/aiUsageGuard';
 import { parseProjectEstimate } from '@/services/projectEstimate';
@@ -63,7 +64,8 @@ export async function POST(req: Request) {
       return question && answer ? [`- ${question}: ${answer}`] : [];
     }).join('\n');
 
-    const cacheSource = JSON.stringify({ version: 2, prompt, image: imageStr, qaHistory });
+    const decision = routeAi('estimate', { text: prompt, hasImage: Boolean(imageStr), historyCount: qaHistory.length });
+    const cacheSource = JSON.stringify({ version: 2, router: AI_ROUTER_POLICY_VERSION, model: decision.model, prompt, image: imageStr, qaHistory });
     const cachedEstimate = await readAiResponseCache<{ estimate?: string }>('estimate', cacheSource);
     const cached = parseProjectEstimate(cachedEstimate?.estimate);
     if (cached) return NextResponse.json({ estimate: JSON.stringify(cached) });
@@ -74,7 +76,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'The AI calculator is temporarily unavailable. Please try again shortly.' }, { status: 503 });
     }
 
-    const guarded = await reserveAiUsage(req, customerProjectUsage(Boolean(imageStr)));
+    const guarded = await reserveAiUsage(req, withRoutingBudget(customerProjectUsage(Boolean(imageStr)), decision));
     if (!guarded.allowed) return guarded.response;
     reservation = guarded.reservation;
 
@@ -84,20 +86,41 @@ export async function POST(req: Request) {
 
     if (imageStr) contents.push({ inlineData: { mimeType: 'image/jpeg', data: imageStr.includes(',') ? imageStr.split(',')[1] : imageStr } });
 
-    const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 30_000 } });
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.6-flash',
+    const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 24_000 } });
+    const generate = (route: typeof decision) => ai.models.generateContent({
+      model: route.model,
       contents,
       config: {
         responseMimeType: 'application/json',
         responseJsonSchema: estimateSchema,
-        maxOutputTokens: 2500,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        maxOutputTokens: route.maxOutputTokens,
+        thinkingConfig: { thinkingLevel: ThinkingLevel[route.thinking] },
       },
     });
-    await settleAiUsage(reservation, 'gemini-3.6-flash', response);
+    const response = await generate(decision);
+    await settleAiUsage(reservation, decision.model, response);
 
-    const estimate = parseProjectEstimate(response.text);
+    let estimate = parseProjectEstimate(response.text);
+    // Promote only a failed bounded text estimate. A second model call must
+    // obtain its own reservation and count against the same session's limits.
+    if (!estimate && decision.model === GOOGLE_MODELS.standard && reservation && !req.signal.aborted) {
+      const retry = routeAi('estimate', { text: prompt, qualityRetry: true });
+      const headers = new Headers(req.headers);
+      if (reservation.cookieValue) {
+        headers.set('cookie', [headers.get('cookie'), `scp_ai_session=${reservation.cookieValue}`].filter(Boolean).join('; '));
+      }
+      const retryRequest = new Request(req.url, { method: 'POST', headers, signal: req.signal });
+      const retryUsage = await reserveAiUsage(retryRequest, withRoutingBudget(customerProjectUsage(false), retry));
+      if (retryUsage.allowed && retryUsage.reservation) {
+        try {
+          const upgraded = await generate(retry);
+          await settleAiUsage(retryUsage.reservation, retry.model, upgraded);
+          estimate = parseProjectEstimate(upgraded.text);
+        } catch {
+          await releaseAiUsage(retryUsage.reservation);
+        }
+      }
+    }
     if (!estimate) {
       console.warn('Project estimator returned an incomplete response.', { finishReason: response.candidates?.[0]?.finishReason });
       return withAiUsageCookie(NextResponse.json({

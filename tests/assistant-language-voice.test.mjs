@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { assistantLanguageInstruction, guidedLanguage, localizedOutage, readAssistantLanguage } from '../services/assistantLanguage.mjs';
+import { pcmWav, maxVoiceBytes, maxVoiceSeconds } from '../services/assistantAudio.mjs';
+const read = path => fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
+test('language selection is allowlisted, auto requests code-switching and tool language is separate',()=>{
+ assert.equal(readAssistantLanguage('invalid'),'auto');
+ assert.equal(readAssistantLanguage('zu-ZA'),'zu-ZA');
+ assert.match(assistantLanguageInstruction('auto'),/code-switched South African speech/);
+ assert.match(assistantLanguageInstruction('zu-ZA'),/natural South African isiZulu/);
+ assert.match(assistantLanguageInstruction('st-ZA'),/natural South African Sesotho/);
+ assert.match(assistantLanguageInstruction('auto'),/marketplace tools only/);
+ assert.equal(guidedLanguage('auto','Sawubona Thabo, ngidinga i-plumber'),'zu-ZA');
+ assert.equal(guidedLanguage('auto','Ke batla quotation but my budget is tight'),'st-ZA');
+ assert.equal(guidedLanguage('en-ZA','Sawubona'),'en-ZA');
+ assert.ok(localizedOutage('zu-ZA',''));
+ assert.ok(localizedOutage('st-ZA',''));
+ assert.equal(localizedOutage('auto','Hello'),null);
+});
+test('voice data is bounded and PCM is wrapped as a valid mono WAV',()=>{
+ assert.equal(maxVoiceBytes, maxVoiceSeconds*16000*2);
+ const wav=pcmWav(new Uint8Array([1,2,3,4]),16000);
+ const v=new DataView(wav.buffer);
+ assert.equal(String.fromCharCode(...wav.slice(0,4)),'RIFF');
+ assert.equal(String.fromCharCode(...wav.slice(36,40)),'data');
+ assert.equal(v.getUint32(24,true),16000);
+ assert.equal(v.getUint16(22,true),1);
+ assert.equal(v.getUint32(40,true),4);
+ assert.deepEqual([...wav.slice(44)],[1,2,3,4]);
+ assert.throws(()=>pcmWav(new Uint8Array(3),16000));
+ assert.throws(()=>pcmWav(new Uint8Array(4),44100));
+});
+test('UI preserves send review, provides full-screen and explicit cloud voice controls',()=>{
+ const ui=read('components/LiveMarketplaceAssistant.tsx');
+ assert.match(ui,/Continue with your request|assistantActions\.request\.label/);
+ assert.match(ui,/createPortal\(content, document\.body\)/);
+ assert.match(ui,/Exit full screen/);
+ assert.match(ui,/Check the transcript, then tap Send/);
+ assert.match(ui,/Record with AI/);
+ assert.match(ui,/getUserMedia/);
+ assert.match(ui,/disposeRecording/);
+ assert.match(read('services/marketplaceAssistant.ts'),/label: 'Continue with your request'/);
+});
+test('server voice endpoints reserve before Google, use fixed voice, no-store and separate quota',()=>{
+ const route=read('app/api/assistant/voice/route.ts');
+ assert.match(route,/enforcePublicRequestLimit/);
+ assert.match(route,/reserveAiUsage\(request, assistantVoiceUsage\('assistant_transcription'\)\)/);
+ assert.match(route,/reserveAiUsage\(request, assistantVoiceUsage\('assistant_speech'\)\)/);
+ assert.match(route,/voiceName: 'Charon'/);
+ assert.match(route,/private, no-store/);
+ assert.match(route,/SCP_ASSISTANT_CLOUD_VOICE_ENABLED/);
+ assert.match(read('app/api/assistant/conversation/route.ts'),/assistantLanguageInstruction\(language\)/);
+});

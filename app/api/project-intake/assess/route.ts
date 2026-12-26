@@ -1,6 +1,7 @@
+import { routeAi, withRoutingBudget } from '@/services/aiModelRouter.mjs';
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
 import { customerProjectUsage, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie } from '@/services/aiUsageGuard';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -360,7 +361,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const guarded = await reserveAiUsage(request, customerProjectUsage(Boolean(image)));
+    const decision = routeAi('intake', { text: description, hasImage: Boolean(image), historyCount: answers.length });
+    const guarded = await reserveAiUsage(request, withRoutingBudget(customerProjectUsage(Boolean(image)), decision));
     if (!guarded.allowed) return guarded.response;
     reservation = guarded.reservation;
 
@@ -423,15 +425,15 @@ Rules:
 
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
-      model: 'gemini-3.6-flash',
+      model: decision.model,
       contents,
-      config: { responseMimeType: 'application/json', maxOutputTokens: 900 },
+      config: { responseMimeType: 'application/json', maxOutputTokens: decision.maxOutputTokens, thinkingConfig: { thinkingLevel: ThinkingLevel[decision.thinking] } },
     });
 
+    await settleAiUsage(reservation, decision.model, response);
     const parsed = parseModelJson(response.text ?? '{}');
-    await settleAiUsage(reservation, 'gemini-3.6-flash', response);
     return withAiUsageCookie(intakeResponse(
-      normaliseAssessment(parsed, 'gemini-3.6-flash'),
+      normaliseAssessment(parsed, decision.model),
       false,
       questionsAlreadyAsked,
     ), reservation);

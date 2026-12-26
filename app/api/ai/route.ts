@@ -1,7 +1,8 @@
+import { routeAi, withRoutingBudget } from '@/services/aiModelRouter.mjs';
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
 import { quickIntentUsage, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie } from '@/services/aiUsageGuard';
 import { NextResponse } from 'next/server';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
 export const maxDuration = 60;
 
@@ -26,17 +27,18 @@ export async function POST(req: Request) {
       contents.push({ inlineData: { mimeType: 'image/jpeg', data: cleanBase64 } });
     }
 
-    const guarded = await reserveAiUsage(req, quickIntentUsage(Boolean(imageStr)));
+    const decision = routeAi('legacy_ai', { text: prompt, hasImage: Boolean(imageStr) });
+    const guarded = await reserveAiUsage(req, withRoutingBudget(quickIntentUsage(Boolean(imageStr)), decision));
     if (!guarded.allowed) return guarded.response;
     reservation = guarded.reservation;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash-lite',
+      model: decision.model,
       contents: contents,
-      config: { responseMimeType: "application/json", maxOutputTokens: 320 }
+      config: { responseMimeType: "application/json", maxOutputTokens: decision.maxOutputTokens, thinkingConfig: { thinkingLevel: ThinkingLevel[decision.thinking] } }
     });
 
-    await settleAiUsage(reservation, 'gemini-3.5-flash-lite', response);
+    await settleAiUsage(reservation, decision.model, response);
     return withAiUsageCookie(NextResponse.json({ result: response.text }), reservation);
   } catch (error: any) {
     await releaseAiUsage(reservation);
