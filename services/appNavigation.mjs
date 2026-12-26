@@ -13,6 +13,10 @@ export function appNavigationFallback(pathname,search=''){
  if(pathname.startsWith('/business/property/'))return workspace('/business/property');
  if(pathname.startsWith('/business/tenant')&&q.get('view')==='preview')return workspace('/business/property');
  if(pathname.startsWith('/business/admin/'))return '/business/admin';
+ if(pathname.startsWith('/artisan-business/tools/quote/'))return '/artisan-business/tools#quotes';
+ if(pathname.startsWith('/artisan-business/tools/invoice/'))return '/artisan-business/tools#invoices';
+ if(pathname.startsWith('/artisan-business/tools/job/'))return '/artisan-business/tools#jobs';
+ if(pathname.startsWith('/artisan-business/tools/'))return '/artisan-business/tools';
  if(pathname.startsWith('/artisan-business/'))return '/artisan-business';
  if(pathname.startsWith('/admin-dashboard/'))return '/admin-dashboard';
  if(pathname.startsWith('/business/'))return '/business';

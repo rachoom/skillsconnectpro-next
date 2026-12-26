@@ -40,7 +40,7 @@ const sampleContractors = [
   { name:'Lebo Maintenance', trade:'General maintenance', availability:'Sample alternative' },
 ];
 const defaultVisit = () => { const day=new Date(); day.setDate(day.getDate()+2); return day.toISOString().slice(0,10); };
-const rand = (amount:number) => new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:0}).format(amount);
+const rand = (amount:number) => new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
 
 export function BusinessDemo() {
   const [ready,setReady] = useState(false);

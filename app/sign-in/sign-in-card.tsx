@@ -108,7 +108,7 @@ export function SignInCard({ nextPath, projectId, projectToken, initialError }: 
   };
 
   return (
-    <main className={styles.page}>
+    <main data-scp-signin className={styles.page}>
       <div className={styles.glow} aria-hidden="true" />
       <nav className={styles.nav}>
         <Link href="/" className={styles.back}><ArrowLeft size={18} /> Home</Link>

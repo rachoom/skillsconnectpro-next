@@ -1,0 +1,40 @@
+-- Run only against an isolated QA database. Always roll back.
+begin;
+select set_config('qa.owner',gen_random_uuid()::text,true);
+insert into auth.users(id,email,email_confirmed_at) values(current_setting('qa.owner')::uuid,'pm-lifecycle-'||current_setting('qa.owner')||'@example.invalid',now());
+set local role authenticated;
+select set_config('request.jwt.claim.sub',current_setting('qa.owner'),true);
+select set_config('qa.org',public.business_create('Disposable PM lifecycle audit','Property management')::text,true);
+select public.pm_mutate(current_setting('qa.org')::uuid,'activate','{}');
+select set_config('qa.site',(public.pm_mutate(current_setting('qa.org')::uuid,'site','{"name":"Lifecycle Court"}')->>'id'),true);
+select set_config('qa.unit',(public.pm_mutate(current_setting('qa.org')::uuid,'unit',jsonb_build_object('siteId',current_setting('qa.site'),'name','Flat A','rentCents',150000))->>'id'),true);
+select set_config('qa.tenant',(public.pm_mutate(current_setting('qa.org')::uuid,'tenant','{"name":"Synthetic Tenant"}')->>'id'),true);
+select set_config('qa.lease',(public.pm_mutate(current_setting('qa.org')::uuid,'tenancy',jsonb_build_object('unitId',current_setting('qa.unit'),'tenantId',current_setting('qa.tenant'),'startsOn','2026-01-01','rentCents',150000,'dueDay',1))->>'id'),true);
+
+do $$ declare p jsonb:=jsonb_build_object('tenancyId',current_setting('qa.lease'),'kind','payment','amountCents',200000,'date','2026-12-04','description','QA first','key','qa-conflict','confirm',true);
+ x jsonb; y jsonb; ex jsonb:=jsonb_build_object('siteId',current_setting('qa.site'),'category','QA','description','QA invoice','amountCents',82550,'date','2026-12-04','key','qa-expense','confirm',true);
+ dep jsonb; refund jsonb; rev jsonb;
+begin
+ x:=public.pm_mutate(current_setting('qa.org')::uuid,'ledger',p);
+ y:=public.pm_mutate(current_setting('qa.org')::uuid,'ledger',p);
+ if x->>'id' is null or y->>'id' is distinct from x->>'id' or (y->>'alreadyRecorded')::boolean is distinct from true then raise exception 'Exact retry did not return original record';end if;
+ begin perform public.pm_mutate(current_setting('qa.org')::uuid,'ledger',p||'{"amountCents":300000}');raise exception 'TEST FAILURE changed ledger retry accepted';exception when others then if sqlerrm not like 'This financial record was already saved with different details%' then raise;end if;end;
+ if (select sum(amount_cents) from public.pm_ledger where organisation_id=current_setting('qa.org')::uuid and source_key='manual:qa-conflict')<>-200000 then raise exception 'Ledger altered';end if;
+ dep:=public.pm_mutate(current_setting('qa.org')::uuid,'ledger',p||'{"kind":"deposit","amountCents":500000,"key":"qa-deposit"}');
+ refund:=public.pm_mutate(current_setting('qa.org')::uuid,'ledger',p||'{"kind":"deposit_refund","amountCents":500000,"key":"qa-refund"}');
+ y:=public.pm_mutate(current_setting('qa.org')::uuid,'ledger',p||'{"kind":"deposit_refund","amountCents":500000,"key":"qa-refund"}');
+ if refund->>'id' is distinct from y->>'id' then raise exception 'Deposit refund retry failed';end if;
+ rev:=public.pm_mutate(current_setting('qa.org')::uuid,'reverse',jsonb_build_object('id',refund->>'id','confirm',true,'reason','QA correction'));
+ y:=public.pm_mutate(current_setting('qa.org')::uuid,'reverse',jsonb_build_object('id',refund->>'id','confirm',true,'reason','QA correction'));
+ if rev->>'id' is distinct from y->>'id' then raise exception 'Reversal retry failed';end if;
+ x:=public.pm_mutate(current_setting('qa.org')::uuid,'expense',ex);
+ y:=public.pm_mutate(current_setting('qa.org')::uuid,'expense',ex);
+ if x->>'id' is distinct from y->>'id' then raise exception 'Expense retry failed';end if;
+ begin perform public.pm_mutate(current_setting('qa.org')::uuid,'expense',ex||'{"amountCents":90000}');raise exception 'TEST FAILURE changed expense retry accepted';exception when others then if sqlerrm not like 'This expense reference was already recorded%' then raise;end if;end;
+ perform public.pm_mutate(current_setting('qa.org')::uuid,'void_expense',jsonb_build_object('id',x->>'id','confirm',true,'reason','QA correction'));
+ y:=public.pm_mutate(current_setting('qa.org')::uuid,'void_expense',jsonb_build_object('id',x->>'id','confirm',true,'reason','QA correction'));
+ if y->>'id' is distinct from x->>'id' then raise exception 'Void retry failed';end if;
+ if (select count(*) from public.pm_expenses where organisation_id=current_setting('qa.org')::uuid)<>1 then raise exception 'Duplicate expense';end if;
+end $$;
+select 'PASS: exact financial retries retain original IDs, altered payment and expense retries rejected, deposit refund and reversal replay safe' as result;
+rollback;

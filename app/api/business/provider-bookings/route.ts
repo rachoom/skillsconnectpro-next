@@ -35,7 +35,7 @@ export async function POST(request:Request){
   return await withMarketplaceLease('invitations:'+req,async()=>{
    phase='booking_checks';
    const [job,provider,approvals]=await Promise.all([
-    db.from('business_requests').select('id,title,category,status').eq('organisation_id',org).eq('id',req).maybeSingle(),
+    db.from('business_requests').select('id,title,category,status,preferred_marketplace_provider_id').eq('organisation_id',org).eq('id',req).maybeSingle(),
     db.from('artisans').select('id,name,first_name,last_name,category,phone,status,approval_status').eq('id',providerId).eq('status','active').eq('approval_status','approved').maybeSingle(),
     db.from('business_quotes').select('status').eq('organisation_id',org).eq('request_id',req)
    ]);
@@ -45,6 +45,15 @@ export async function POST(request:Request){
    if(!isPlausibleWhatsAppRecipient(phone))return response('This provider cannot receive a WhatsApp invitation through SCP.',409);
    if(approvals.error)return response('Unable to check quotation approval.',503);
    if(approvals.data?.length&&!approvals.data.some(q=>q.status==='approved'))return response('Approve a quotation before booking a contractor.',409);
+   // Reject a mismatched recipient before consuming a send allowance. The booking trigger
+   // checks again inside the write transaction in case the request changes meanwhile.
+   const preferred=job.data.preferred_marketplace_provider_id;
+   if(preferred && preferred!==providerId && approvals.data?.some(q=>q.status==='approved')){
+     const linked=await supabase.rpc('maintenance_exchange_list',{p_request:req,p_provider:null});
+     if(linked.error||!Array.isArray(linked.data))return response('Unable to verify the approved provider. Nothing was sent.',503);
+     if(linked.data.some(item=>['approved','invoice submitted','reviewed'].includes(item.status)))
+       return response('Choose the provider on the approved quotation. Nothing was sent.',409);
+   }
    const visit=b.visitDate===undefined?null:businessBookingDateWindow(b.visitDate);
    if(!proposalId&&b.visitDate!==undefined&&!visit)return response('Choose a visit date from today onward (up to one year ahead).',400);
    let start=visit?.start??Date.parse(text(b.startsAt,50)),end=visit?.end??Date.parse(text(b.endsAt,50)),notes=text(b.notes,1000);
