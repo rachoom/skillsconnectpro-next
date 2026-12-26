@@ -162,8 +162,13 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
   const transcription = useRef<AbortController | null>(null);
   const speechRequest = useRef<AbortController | null>(null);
   const audioUrlRef = useRef('');
+  const audioTextRef = useRef('');
   const [audioUrl, setAudioUrl] = useState('');
   const audioPlayer = useRef<HTMLAudioElement | null>(null);
+  const [voiceStatus, setVoiceStatus] = useState('');
+  const [voiceLoading, setVoiceLoading] = useState(false);
+  const [voicePlaying, setVoicePlaying] = useState(false);
+  const lastReply = history.at(-1)?.role === 'Assistant' ? history.at(-1)?.text : undefined;
   const [cloudSuggested, setCloudSuggested] = useState(false);
 
   useEffect(() => {
@@ -189,8 +194,12 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     readRepliesEnabled.current = checked;
     setReadReplies(checked);
     if (!checked) {
-      stopSpeaking();
+      stopSpeaking(false);
       if (current.current) clearPlayback(current.current);
+    } else if (lastReply && !pendingChat.current && !current.current && listening === 'off') {
+      void speak(lastReply);
+    } else {
+      setVoiceStatus('Thabo will read your next reply aloud.');
     }
   }
 
@@ -211,13 +220,19 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     }
   }
 
-  function stopSpeaking() {
+  function stopSpeaking(clearClip = true) {
     speechRequest.current?.abort();
     speechRequest.current = null;
     audioPlayer.current?.pause();
-    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
-    audioUrlRef.current = '';
-    setAudioUrl('');
+    if (clearClip) {
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = '';
+      audioTextRef.current = '';
+      setAudioUrl('');
+    }
+    setVoiceLoading(false);
+    setVoicePlaying(false);
+    setVoiceStatus('');
     if (speech.current) {
       speech.current = null;
       window.speechSynthesis?.cancel();
@@ -236,14 +251,44 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     utterance.lang = voice.lang;
     utterance.rate = .95;
     speech.current = utterance;
-    utterance.onend = utterance.onerror = () => { if (speech.current === utterance) speech.current = null; };
+    utterance.onstart = () => { if (speech.current === utterance) { setVoicePlaying(true); setVoiceStatus('Reading with a compatible device voice.'); } };
+    utterance.onend = () => { if (speech.current === utterance) { speech.current = null; setVoicePlaying(false); setVoiceStatus('Reply finished.'); } };
+    utterance.onerror = () => { if (speech.current === utterance) { speech.current = null; setVoicePlaying(false); setVoiceStatus('Device voice could not play. You can still read the reply.'); } };
     try { window.speechSynthesis.speak(utterance); return true; } catch { speech.current = null; return false; }
   }
 
+  async function playReadyAudio() {
+    const player = audioPlayer.current;
+    if (!player || !audioUrlRef.current) return;
+    try {
+      player.muted = false;
+      if (player.ended) player.currentTime = 0;
+      await player.play();
+    } catch {
+      if (audioPlayer.current === player && audioUrlRef.current && !player.error) {
+        setVoicePlaying(false);
+        setVoiceStatus('Audio is ready. Tap Play reply if your browser blocked automatic playback.');
+      }
+    }
+  }
+
+  // Run after React has mounted the audio element with the downloaded URL.
+  // The manual button calls play() directly within a user gesture on mobile.
+  useEffect(() => {
+    if (audioUrl) void playReadyAudio();
+  }, [audioUrl]);
+
   async function speak(text: string) {
+    if (speechRequest.current) return;
+    if (audioUrlRef.current && audioTextRef.current === text) {
+      await playReadyAudio();
+      return;
+    }
     stopSpeaking();
     const controller = new AbortController();
     speechRequest.current = controller;
+    setVoiceLoading(true);
+    setVoiceStatus('Preparing Thabo’s voice…');
     const excerpt = text.length > maxSpeechCharacters ? text.slice(0, maxSpeechCharacters).replace(/\s+\S*$/, '') : text;
     try {
       const response = await fetch('/api/assistant/voice', {
@@ -251,20 +296,24 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
         body: JSON.stringify({ mode: 'speak', text: excerpt, language }),
         signal: controller.signal,
       });
-      if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/wav')) throw new Error('Voice unavailable');
+      if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/wav')) {
+        if (response.status === 429) throw new Error('Voice allowance reached. You can still read the reply.');
+        throw new Error('Thabo’s AI voice is unavailable right now. Tap Play reply to try again.');
+      }
       const blob = await response.blob();
       if (controller.signal.aborted || speechRequest.current !== controller) return;
       const url = URL.createObjectURL(blob);
       audioUrlRef.current = url;
+      audioTextRef.current = text;
       setAudioUrl(url);
-      if (text.length > maxSpeechCharacters) setStatus('The first part is available aloud. Read the full reply below.');
-    } catch {
+      setVoiceStatus(text.length > maxSpeechCharacters ? 'The first part is ready to play. Read the full reply in the conversation.' : 'Audio is ready.');
+    } catch (error) {
       if (!controller.signal.aborted && speechRequest.current === controller) {
         const fallback = language === 'en-ZA' && speakWithDevice(excerpt);
-        setStatus(fallback ? 'AI voice unavailable; using a compatible device voice.' : 'Thabo’s AI voice is unavailable right now. You can still read the full reply.');
+        setVoiceStatus(fallback ? 'AI voice unavailable; using a compatible device voice.' : error instanceof Error ? error.message : 'Thabo’s AI voice is unavailable right now. Tap Play reply to try again.');
       }
     } finally {
-      if (speechRequest.current === controller) speechRequest.current = null;
+      if (speechRequest.current === controller) { speechRequest.current = null; setVoiceLoading(false); }
     }
   }
 
@@ -806,12 +855,21 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
           {listening === 'off' ? <Mic size={19} aria-hidden="true" /> : <Square size={17} aria-hidden="true" />}
         </button>}
       </form>
-      {audioUrl && <audio ref={audioPlayer} className={styles.assistantAudio} controls autoPlay src={audioUrl} aria-label="Thabo’s spoken reply" />}
+      {audioUrl && <audio ref={audioPlayer} className={styles.assistantAudio} controls src={audioUrl} aria-label="Thabo’s spoken reply"
+        onPlaying={() => { setVoicePlaying(true); setVoiceStatus(audioTextRef.current.length > maxSpeechCharacters ? 'Reading the first part of the reply…' : 'Thabo is reading your reply…'); }}
+        onPause={() => { setVoicePlaying(false); }}
+        onEnded={() => { setVoicePlaying(false); setVoiceStatus('Reply finished. Tap Play reply to hear it again.'); }}
+        onError={() => { stopSpeaking(); setVoiceStatus('This audio could not play. Tap Play reply to try again.'); }} />}
+      {voiceStatus && <p role="status" aria-live="polite">{voiceStatus}</p>}
       <div className={styles.assistantVoiceOptions}>
         <label className={styles.assistantReadAloud}>
           <input type="checkbox" checked={readReplies} onChange={event => setReadAloud(event.target.checked)} />
           Read replies aloud with AI voice
         </label>
+        {phase === 'idle' && lastReply && <button type="button" disabled={sending || voiceLoading || listening !== 'off'}
+          onClick={() => voicePlaying ? stopSpeaking(false) : void speak(lastReply)}>
+          {voiceLoading ? 'Preparing voice…' : voicePlaying ? 'Stop reading' : 'Play reply'}
+        </button>}
         {phase === 'idle' && <button type="button" disabled={sending || preparingPhoto || listening !== 'off'} onClick={() => void startCloudRecording()}>Record with AI</button>}
         {allowVoice && <button type="button" disabled={sending || Boolean(photo) || preparingPhoto || listening !== 'off'}
           onClick={phase === 'idle' ? start : () => stop('Microphone off')}>

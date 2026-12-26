@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { assistantLanguageInstruction, guidedLanguage, localizedOutage, readAssistantLanguage } from '../services/assistantLanguage.mjs';
-import { pcmWav, maxVoiceBytes, maxVoiceSeconds } from '../services/assistantAudio.mjs';
+import { pcmWav, normalizeSpeechAudio, maxVoiceBytes, maxVoiceSeconds } from '../services/assistantAudio.mjs';
 const read = path => fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('language selection is allowlisted, auto requests code-switching and tool language is separate',()=>{
  assert.equal(readAssistantLanguage('invalid'),'auto');
@@ -42,12 +42,34 @@ test('UI preserves send review, provides full-screen and explicit cloud voice co
  assert.match(ui,/disposeRecording/);
  assert.match(read('services/marketplaceAssistant.ts'),/label: 'Continue with your request'/);
 });
+test('Gemini 3.8 complete WAV is not rejected or double wrapped; legacy PCM still works',()=>{
+ const pcm=new Uint8Array([1,2,3,4]);
+ const wave=pcmWav(pcm,24000);
+ assert.deepEqual(normalizeSpeechAudio(wave,'audio/wav'),wave);
+ assert.deepEqual(normalizeSpeechAudio(pcm,'audio/L16;rate=24000'),wave);
+ assert.throws(()=>normalizeSpeechAudio(pcm,'audio/wav'));
+ assert.throws(()=>normalizeSpeechAudio(pcm,'text/plain'));
+ assert.throws(()=>normalizeSpeechAudio(new Uint8Array(0),'audio/wav'));
+});
+test('read aloud exposes preparation, manual recovery, and reuses the generated clip',()=>{
+ const ui=read('components/LiveMarketplaceAssistant.tsx');
+ assert.match(ui,/Preparing Thabo’s voice/);
+ assert.match(ui,/await player\.play\(\)/);
+ assert.match(ui,/browser blocked automatic playback/);
+ assert.match(ui,/audioTextRef\.current === text/);
+ assert.match(ui,/Tap Play reply/);
+ assert.match(ui,/else if \(lastReply && !pendingChat\.current/);
+ assert.doesNotMatch(ui,/controls autoPlay/);
+});
 test('server voice endpoints reserve before Google, use fixed voice, no-store and separate quota',()=>{
  const route=read('app/api/assistant/voice/route.ts');
  assert.match(route,/enforcePublicRequestLimit/);
  assert.match(route,/reserveAiUsage\(request, assistantVoiceUsage\('assistant_transcription'\)\)/);
  assert.match(route,/reserveAiUsage\(request, assistantVoiceUsage\('assistant_speech'\)\)/);
  assert.match(route,/voiceName: 'Charon'/);
+ assert.match(route,/apiVersion: 'v1beta'/);
+ assert.match(route,/normalizeSpeechAudio\(Buffer\.from/);
+ assert.match(route,/stage: 'speech-ready'/);
  assert.match(route,/private, no-store/);
  assert.match(route,/SCP_ASSISTANT_CLOUD_VOICE_ENABLED/);
  assert.match(read('app/api/assistant/conversation/route.ts'),/assistantLanguageInstruction\(language\)/);
