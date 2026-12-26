@@ -18,7 +18,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {businessProviderDirectoryHref} from '@/services/businessProviderBooking.mjs';
 import {pushWorkspaceLocation} from '@/services/appNavigation.mjs';
-import {csvCell,ledgerSummary,parsePropertyCsv,toCents,type LedgerEntry} from '@/services/propertyFinance';
+import {csvCell,ledgerSummary,portfolioOutstanding,parsePropertyCsv,toCents,type LedgerEntry} from '@/services/propertyFinance';
 import type {PropertyData,Row} from '@/services/propertyWorkspace';
 import s from './property.module.css';
 const cash=(n:number)=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(n/100);
@@ -54,7 +54,7 @@ export function PropertyPortal({data:d,initialTab='overview',initialFilter='',au
  const leaseName=(id:string)=>{const t=d.tenancies.find(x=>x.id===id);return t?`${name(d.tenants,t.tenant_id)} · ${unitName(t.unit_id)}`:'Tenancy';};
  const {sites,units,active,leaseOccupied,occupied}=portfolioOccupancy(d,now()),ledger=d.ledger as LedgerEntry[];
  const ending=active.filter(t=>t.lease_ends_on&&t.lease_ends_on<=new Date(Date.now()+60*86400000).toISOString().slice(0,10));
- const open=d.requests.filter(r=>!['completed','closed','cancelled'].includes(r.status)),sum=ledgerSummary(ledger,now());
+ const open=d.requests.filter(r=>!['completed','closed','cancelled'].includes(r.status)),sum=portfolioOutstanding(ledger,now());
  const periodLedger=ledger.filter(e=>e.effective_on.slice(0,7)===period),income=periodLedger.reduce((n,e)=>{const original=e.kind==='reversal'?ledger.find(x=>x.id===e.reverses_id):e;return n+(original?.kind==='payment'?-Number(e.amount_cents):0);},0),spent=d.expenses.filter(e=>!e.voided_at&&e.effective_on.slice(0,7)===period).reduce((n,e)=>n+Number(e.amount_cents),0);
  const relevantTenancies=d.tenancies.filter(t=>{if(selectedLease&&t.id!==selectedLease)return false;if(filter!=='balance'&&filter!=='arrears')return true;const b=ledgerSummary(ledger.filter(e=>e.tenancy_id===t.id),now());return filter==='balance'?b.balance>0:b.arrears>0;});
  const relevantRentLedger=periodLedger.filter(e=>relevantTenancies.some(t=>t.id===e.tenancy_id));
