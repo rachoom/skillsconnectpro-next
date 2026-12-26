@@ -1,0 +1,31 @@
+# Thabo – staging rental action pilot
+
+## Supported commands
+- Generate R5,000 rent, record R2,000 received and see R3,000 outstanding. For Example Tenant
+- Generate R5,000 rent for Example Tenant
+- Record a rental payment of R2,000 for Example Tenant
+- Record R2,000 received for Unit 3
+
+The tenant name, unit name or property / unit must match exactly and resolve to a single active tenancy. The agreed contractual rent amount must match the requested rent. Charge the current month, using the existing rent source key and agreed due day; record a receipt for today in Africa/Johannesburg. The displayed balance is derived from the entire recorded ledger as of today, excluding deposits, not from the requested arithmetic or a model. It may include previous months. Neither a bank payment nor a notification is initiated. Partial-period, different-date, multilingual and complex actions should use the relevant form until supported. This slice uses deterministic text parsing: zero extra AI tokens. The existing, budgeted read-only AI still handles other questions.
+
+## Isolation and permissions
+The route is hard-gated to the confirmed staging Supabase project hostname and non-production Vercel environment. Do not remove this guard without a deliberate release review. Only owner/manager/finance with rent module enabled may prepare or execute; SQL verifies identity, membership and module on each call. A stored, actor- and organisation-bound preview expires after 10 minutes. Confirmation cannot change amounts, identity or date. Fresh ledger and tenancy checks reject changed previews. Charge, receipt, both audit events and the recorded outcome are atomic; duplicate confirmations return the original result. Matching same-day receipts (including manual entries) and month rent are blocked conservatively; a legitimately distinct matching receipt requires the manual ledger form. The new table has RLS and no client table grants; only two authenticated, bounded RPCs are exposed. No open-ended model-generated SQL. No production migration or configuration change.
+
+## Verification
+Run node --test tests/property-rent-actions.test.mjs and npm run build. Apply the migration to isolated staging only, then run supabase/tests/thabo_rent_actions.sql (rollback fixture). Validate a signed-in browser session using synthetic accounts and compare the preview, then confirm and inspect the rental ledger. Cancel, retry and reload. Test another authorised role, a viewer and an organisation mismatch. On production the existing forms must continue to function, and the new action routes must stay disabled. Before production release, also run true concurrent confirmations in two sessions, browser tests with account switching and expiry, review financial write permissions and data retention, and obtain independent approval. No live customer or real payment should be used for this test.
+
+## Next
+Benchmark language and intent extraction models (Luna/Sol/Gemini) against a larger synthetic corpus, including compound requests and ambiguity. Keep all model outputs strictly as draft intent proposals, never as confirmation. Extend to other property operations only through separate allowlisted, validated functions.
+
+The pilot's branch-specific Vercel preview uses the isolated staging public URL and publishable/anonymous keys. Privileged server DB and Gemini credentials are intentionally disabled for this preview; do not use it to test admin, external sending or paid AI. The staging schema also has a separately existing `pm_assistant_rent_payment` routine: reconcile overlapping implementations before any production migration; this pilot neither changes nor invokes that routine.
+
+
+## Controlled live rollout (26 December 2026)
+
+The follow-up migration supersedes the initial staging-only deployment restriction. The initial transaction functions are private until the follow-up installs three narrow authenticated wrappers (status, preview, confirm/cancel). The server only accepts production's recognised database host on production and staging's recognised host elsewhere. No application user can create or alter a pilot grant. Grant is limited to a verified designated account, its authorised organisation and the explicitly named fictional tenant; expires at a fixed time. Confirmations recheck the grant and its tenant scope at the database boundary, including for direct RPC calls. Existing read-only features and manual ledger forms are unchanged for other accounts. The production rollout uses a single designated test tenant named "Thabo Test Tenant"; create a fictional tenancy with the desired agreed rent amount, review and confirm; do not use actual tenant data for this pilot. Use normal audited reversal forms to correct test entries, never delete ledger history.
+
+Deployment sequence: install the core (without client execute grants), then the gated migration; grants remain empty until the reviewed application build is live. The staging database previously had the old core grants; the second migration renames and revokes all internal routines. Migration versions assigned by the hosted management API can differ by project: reconcile migration history by name, do not reapply either already-present migration. Do not deploy the separate older staging-only pm_assistant_rent_payment implementation.
+
+Acceptance tests: ran the rollback suite after the pilot migration, including an unauthorised finance user, out-of-scope tenancy, revocation before confirmation, expired/cancelled proposals and private RPC/table privileges. Ran two simultaneous requests from independent database transactions for the same synthetic proposal (one posted, one replayed). Also ran two separate proposals for the same receipt simultaneously (one posted, one rejected as duplicate). Verified one rent charge and two distinct receipts, R1,800 final balance. Removed the exact synthetic concurrency fixture; no QA organisation/user remained.
+
+Emergency pause: disable or expire the designated grant in the database (does not alter any financial entries). Keep production tenant data isolated and review recorded receipts in the existing ledger. Any broader release or change to target name requires explicit review.
