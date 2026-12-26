@@ -32,7 +32,7 @@ export async function POST(request:Request){
   if(member.error||!member.data||!['owner','manager','coordinator'].includes(member.data.role))return reply('Only your business manager or coordinator may schedule work.',403);
   const db=getSupabaseAdmin();
   const job=await db.from('business_requests').select('id,title,status').eq('organisation_id',org).eq('id',req).maybeSingle();
-  if(job.error||!job.data||['closed','cancelled'].includes(job.data.status))return reply('This maintenance request is not available for booking.',404);
+  if(job.error||!job.data||['closed','cancelled','completed'].includes(job.data.status))return reply('This maintenance request is not available for booking.',404);
   const action=str(body.action,40);
   if(action==='resend_manual'){
    const bookingId=str(body.bookingId,50);

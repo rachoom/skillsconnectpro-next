@@ -13,6 +13,7 @@ export function businessActivityDestination(event,{organisationId,requestId,cont
  if(type.includes('booking')||type==='contractor_booking_reply'||/booking|availability request/i.test(detail)){
   return {href:base+'#request-bookings',actionLabel:'View contractor bookings'};
  }
+ if(type.startsWith('exchange_')) return {href:base+'#request-quotes',actionLabel:'View linked quotation'};
  if(type.startsWith('quote_')||/quotation|quote (recorded|approved|rejected)/i.test(detail)){
   return {href:base+'#request-quotes',actionLabel:'View quotations'};
  }

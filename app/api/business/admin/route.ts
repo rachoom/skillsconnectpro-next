@@ -1,3 +1,4 @@
+import { readById, interventions } from '@/services/recordPages.mjs';
 import { NextResponse } from 'next/server';
 import { isProviderAdminRequest } from '@/services/providerAdminSession';
 import { getSupabaseAdmin } from '@/services/supabaseAdmin';
@@ -10,13 +11,16 @@ export async function GET(request: Request) {
   if (!isProviderAdminRequest(request)) return NextResponse.json({ error: 'Admin sign-in required.' }, { status: 401 });
   const db = getSupabaseAdmin();
   const [leads, requests, agreements, organisations] = await Promise.all([
-    db.from('business_enquiries').select('*').order('created_at', { ascending: false }).limit(100),
-    db.from('business_requests').select('id,organisation_id,title,status,priority,coordination,created_at,due_at').order('created_at', { ascending: false }).limit(100),
-    db.from('business_agreements').select('amount,fee_type,state,organisation_id'),
-    db.from('business_organisations').select('id,name,onboarding_status').order('created_at', { ascending: false }).limit(100),
+    readById(() => db.from('business_enquiries').select('*')),
+    readById(() => db.from('business_requests').select('id,organisation_id,title,status,priority,coordination,created_at,due_at')),
+    readById(() => db.from('business_agreements').select('id,amount,fee_type,state,organisation_id')),
+    readById(() => db.from('business_organisations').select('id,name,onboarding_status')),
   ]);
-  if (leads.error || requests.error || agreements.error || organisations.error) return NextResponse.json({ error: 'Commercial records are unavailable.' }, { status: 503 });
-  return NextResponse.json({ leads: leads.data, requests: requests.data, agreements: agreements.data, organisations: organisations.data }, { headers: { 'Cache-Control': 'no-store' } });
+  if (!leads.data || !requests.data || !agreements.data || !organisations.data) return NextResponse.json({ error: 'Commercial records are unavailable.' }, { status: 503 });
+  const queue = interventions(requests.data,Date.now());
+  const completed = requests.data.filter(r=>['completed','closed'].includes(r.status)).length;
+  const newest = (a:{created_at:string},b:{created_at:string})=>Date.parse(b.created_at)-Date.parse(a.created_at);
+  return NextResponse.json({ leads: leads.data.sort(newest), requests: queue, completed, agreements: agreements.data, organisations: organisations.data }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: Request) {

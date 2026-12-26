@@ -17,6 +17,9 @@ export function detectIntakeCategory(text) {
   const newConstruction = /\b(?:build(?:ing)? a (?:new )?(?:room|house|extension)|new construction)\b/.test(value);
   if (explicitElectric && !explicitPlumbing && !newConstruction) return 'Electrical';
   if (explicitPlumbing && !explicitElectric && !newConstruction) return 'Plumbing';
+  // Restrict tap/pump terms to water leaks or an explicit kitchen context.
+  if (/\b(?:umpompi|ompompi|pompo|lipompo)\b/.test(value) &&
+      /\b(?:uyavuza|iyavuza|bayavuza|avuza|lutla|dutla|wasekhishini|kichineng|metsi|amanzi)\b/.test(value)) return 'Plumbing';
   const rules = [
     ['Plumbing', ['pipe', 'tap', 'toilet', 'drain', 'leak', 'water', 'geyser', 'basin', 'shower']],
     ['Electrical', ['electric', 'power', 'plug', 'socket', 'light', 'wire', 'trip', 'breaker', 'db board']],

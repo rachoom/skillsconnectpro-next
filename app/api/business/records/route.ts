@@ -56,17 +56,41 @@ export async function POST(request: Request) {
       case 'set_status':
         result = await supabase.rpc('business_set_request_status', { p_org: organisationId, p_request: id(body.requestId), p_status: field(body.status, 40) });
         break;
+      case 'select_contractor': {
+        const selection=maintenanceContractorSelection(body);
+        if(!id(body.requestId)||!selection||(!selection.contractorId&&!selection.providerId))
+          return NextResponse.json({error:'Choose a contractor for this request.'},{status:400});
+        result=await supabase.rpc('business_select_request_contractor',{p_org:organisationId,p_request:id(body.requestId),p_contractor:selection.contractorId,p_provider:selection.providerId});
+        break;
+      }
       case 'assign_contractor':
         result = await supabase.rpc('business_assign_contractor', { p_org: organisationId, p_request: id(body.requestId), p_contractor: id(body.contractorId) });
         break;
       case 'record_quote':
+        if ((typeof body.amount!=='string' && typeof body.amount!=='number') ||
+            !/^\d+(?:[.]\d{1,2})?$/.test(String(body.amount).trim()) || !Number.isFinite(Number(body.amount)))
+          return NextResponse.json({error:'Enter a non-negative quotation in rand with up to two decimal places.'},{status:400});
         result = await supabase.rpc('business_record_quote', { p_org: organisationId, p_request: id(body.requestId), p_contractor_name: field(body.contractorName, 140), p_amount: Number(body.amount), p_notes: field(body.notes, 2000) });
         break;
       case 'decide_quote':
         if (body.confirm !== true) return NextResponse.json({ error: 'Confirm this financial decision before continuing.' }, { status: 400 });
         result = await supabase.rpc('business_decide_quote', { p_org: organisationId, p_quote: id(body.quoteId), p_decision: field(body.decision, 30), p_confirm: true });
         break;
+      case 'agreed_visit': {
+        const requestId = id(body.requestId);
+        const day = field(body.visitDate, 11);
+        if (!requestId || !Number.isSafeInteger(body.providerId) || Number(body.providerId) < 1 ||
+            body.confirm !== true || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+            !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0,10) !== day)
+          return NextResponse.json({error:'Confirm the provider and agreed visit date.'},{status:400});
+        result = await supabase.rpc('business_record_agreed_visit', {
+          p_org:organisationId, p_request:requestId, p_provider:body.providerId, p_day:day, p_confirm:true,
+        });
+        break;
+      }
       case 'record_financial':
+        if (typeof body.amount!=='number'||!Number.isFinite(body.amount)||body.amount<0||Math.abs(Math.round(body.amount*100)/100-body.amount)>0.000001)
+          return NextResponse.json({error:'Enter a valid total in rand and cents.'},{status:400});
         if (body.confirm !== true) return NextResponse.json({ error: 'Confirm this financial record before continuing.' }, { status: 400 });
         result = await supabase.rpc('business_record_financial', { p_org: organisationId, p_request: id(body.requestId), p_kind: field(body.kind, 20), p_amount: Number(body.amount), p_confirm: true });
         break;

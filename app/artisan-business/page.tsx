@@ -3,6 +3,7 @@ import {WorkspaceMenu} from '@/components/WorkspaceMenu';
 import {ProviderReferralCard} from '@/components/ProviderReferralCard';
 import type { Metadata } from 'next';
 import Image from 'next/image';
+import { ProviderStatImage } from './provider-stat-image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
@@ -293,10 +294,10 @@ export default async function ArtisanBusinessPage() {
         <section className={businessStyles.growthStrip} data-gold-card><div><span data-gold-label>YOUR BUSINESS · YOUR NEXT OPPORTUNITY</span><h2>{leadAccess?.locked ? 'Keep your business growing' : 'Build momentum with every opportunity'}</h2><p>{leadAccess ? leadAccess.locked ? leadAccess.limitMessage : leadAccess.hasPaidAccess ? 'Your paid access is active. Keep managing your opportunities and growing your reputation.' : `${leadAccess.freeLeadsRemaining} of ${leadAccess.freeLeadLimit} complimentary leads remaining for new qualifying replies. Your workspace stays available even when your allowance is used.` : 'Lead balance is temporarily unavailable. Your existing workspace remains accessible.'}</p></div><Link href={providerPlansHref} className={businessStyles.workspaceAction} data-gold-action>{leadAccess?.hasPaidAccess ? 'Compare plans' : 'Explore plans from R'+planRand.starter_monthly+'/month'} <ArrowRight size={16}/></Link></section>
 
         <section className={`${styles.stats} ${businessStyles.businessStats}`} aria-label="Provider business summary">
-          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><Image src="/images/business/icons/maintenance.webp" alt="" width={240} height={192} unoptimized /></i><span>Open opportunities</span><strong>{openOpportunities.length}</strong></div>
-          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><Image src="/images/business/icons/documents.webp" alt="" width={240} height={192} unoptimized /></i><span>Responses sent</span><strong>{responses.length}</strong></div>
-          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><Image src="/images/business/icons/contractors.webp" alt="" width={240} height={192} unoptimized /></i><span>Active jobs</span><strong>{selectedJobs.length}</strong></div>
-          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><Image src="/images/business/icons/rent.webp" alt="" width={240} height={192} unoptimized /></i><span>Lead access</span><strong style={{ fontSize: '1.05rem' }}>{planLabel(providerPlan)}</strong></div>
+          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><ProviderStatImage src="/images/business/icons/maintenance.webp" alt="" width={240} height={192} unoptimized /></i><span>Open opportunities</span><strong>{openOpportunities.length}</strong></div>
+          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><ProviderStatImage src="/images/business/icons/documents.webp" alt="" width={240} height={192} unoptimized /></i><span>Responses sent</span><strong>{responses.length}</strong></div>
+          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><ProviderStatImage src="/images/business/icons/contractors.webp" alt="" width={240} height={192} unoptimized /></i><span>Active jobs</span><strong>{selectedJobs.length}</strong></div>
+          <div className={styles.stat} data-gold-card="stat"><i className={`${styles.statIcon} ${businessStyles.providerStatIcon}`} data-gold-icon aria-hidden="true"><ProviderStatImage src="/images/business/icons/rent.webp" alt="" width={240} height={192} unoptimized /></i><span>Lead access</span><strong style={{ fontSize: '1.05rem' }}>{planLabel(providerPlan)}</strong></div>
         </section>
 
         {activeSubscription && (

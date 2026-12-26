@@ -390,7 +390,7 @@ async function submitProviderResponseForInvitation(
 
   const {data,error}=await getSupabaseAdmin().rpc('scp_submit_provider_response',{
     p_invitation_id:invitation.id,p_provider_id:invitation.provider_id,p_free_limit:parseFreeLeadLimit(process.env.PROVIDER_FREE_LEAD_LIMIT),
-    p_response:{response_type:input.responseType,arrival_window_start:input.arrivalWindowStart??null,arrival_window_end:input.arrivalWindowEnd??null,site_visit_fee:input.siteVisitFee??null,estimate_min:input.estimateMin??null,estimate_max:input.estimateMax??null,estimate_currency:input.estimateCurrency??'ZAR',provider_message:input.providerMessage?.trim()||null,valid_until:input.validUntil??null}
+    p_response:{response_type:input.responseType,arrival_window_start:input.arrivalWindowStart??null,arrival_window_end:input.arrivalWindowEnd??null,site_visit_fee:input.responseType==='declined'?null:input.siteVisitFee??null,estimate_min:input.responseType==='declined'?null:input.estimateMin??null,estimate_max:input.responseType==='declined'?null:input.estimateMax??null,estimate_currency:input.estimateCurrency??'ZAR',provider_message:input.providerMessage?.trim()||null,valid_until:input.validUntil??null}
   });
   if(error?.message==='LEAD_ALLOWANCE_EXHAUSTED'){
     const access=await loadProviderLeadAccess(invitation.provider_id,invitation.id);

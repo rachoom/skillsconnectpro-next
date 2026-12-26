@@ -19,3 +19,15 @@
   :global(html[data-scp-theme='light']) .dock :is([aria-label="Previous visited screen"],[aria-label="SCP Home"]) { color:#5e411b !important; }
   :global(html:not([data-scp-theme='light'])) .dock :is([aria-label="Previous visited screen"],[aria-label="SCP Home"]) { color:#f4e5b1 !important; }
 }
+
+@media screen {
+  :global(body:has([data-scp-signin])) .dock {
+    position:static;
+    width:fit-content;
+    margin:1rem auto max(5rem,env(safe-area-inset-bottom));
+  }
+  :global(body:has([data-provider-document])) .dock { display:none; }
+}
+@media (max-width:768px) {
+  :global(body:has(input:focus,textarea:focus,select:focus)) .dock {display:none}
+}

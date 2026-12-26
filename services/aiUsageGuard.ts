@@ -1,3 +1,4 @@
+import { monthlyLimitCents, requiresUsageLedger } from './usagePolicy.mjs';
 import { createHmac, randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from './supabaseAdmin';
@@ -27,7 +28,7 @@ type GuardResult =
   | { allowed: false; response: NextResponse };
 
 function guardEnabled() {
-  return process.env.AI_USAGE_GUARD_ENABLED !== 'false';
+  return requiresUsageLedger(process.env.NODE_ENV, process.env.VERCEL_ENV, process.env.AI_USAGE_GUARD_ENABLED);
 }
 
 function serverSecret() {
@@ -53,11 +54,6 @@ function getSession(request: Request) {
     return { value: match[1], isNew: false };
   }
   return { value: randomBytes(32).toString('base64url'), isNew: true };
-}
-
-function budgetCents() {
-  const value = Number(process.env.AI_MONTHLY_BUDGET_CENTS || 50_000);
-  return Number.isFinite(value) ? Math.max(100, Math.min(1_000_000, Math.round(value))) : 50_000;
 }
 
 function unavailableMigrationError(error: { code?: string; message?: string } | null) {
@@ -116,6 +112,10 @@ export async function writeAiResponseCache(kind: string, source: string, respons
  */
 export async function reserveAiUsage(request: Request, profile: UsageProfile): Promise<GuardResult> {
   if (!guardEnabled()) return { allowed: true, reservation: null };
+  const limit = monthlyLimitCents(process.env.AI_MONTHLY_BUDGET_CENTS);
+  if (!limit || profile.reserveCents > limit) return { allowed:false, response:NextResponse.json(
+    { error:'AI usage is paused for this budget.',code:'AI_PLATFORM_BUDGET' }, {status:429}
+  ) };
 
   try {
     const session = getSession(request);
@@ -127,17 +127,12 @@ export async function reserveAiUsage(request: Request, profile: UsageProfile): P
       p_session_limit: profile.sessionLimit,
       p_image_limit: profile.imageLimit,
       p_window_seconds: profile.windowSeconds,
-      p_monthly_budget_cents: budgetCents(),
+      p_monthly_budget_cents: limit,
       p_reserve_cents: profile.reserveCents,
     });
 
     if (error) {
-      // Code may deploy before the migration. Existing IP limits remain active
-      // until the durable ledger is installed, rather than breaking the pilot.
-      if (unavailableMigrationError(error)) {
-        console.warn('AI usage guard migration has not been applied yet.');
-        return { allowed: true, reservation: null };
-      }
+      // Never start a metered operation without a durable reservation.
       console.error('AI usage reservation failed:', error.message);
       return { allowed: false, response: NextResponse.json(
         { error: 'AI service is temporarily unavailable. Please try again shortly.' },
@@ -186,7 +181,7 @@ function tokensFrom(response: unknown) {
   };
 }
 
-function estimatedCents(model: string, response: unknown, maximum: number) {
+function estimatedCents(model: string, response: unknown) {
   const pricePerMillionUsd = model.includes('flash-lite')
     ? { input: 0.30, output: 2.50 }
     : model === 'gemini-3.8-flash'
@@ -197,7 +192,7 @@ function estimatedCents(model: string, response: unknown, maximum: number) {
   const { input, output } = tokensFrom(response);
   const cents = Math.ceil(((input * pricePerMillionUsd.input + output * pricePerMillionUsd.output) / 1_000_000)
     * (Number.isFinite(zarPerUsd) ? zarPerUsd : 20) * 100);
-  return { cents: Math.max(1, Math.min(maximum, cents)), input, output };
+  return { cents: Math.max(1, cents), input, output };
 }
 
 export async function settleAiUsage(
@@ -205,16 +200,16 @@ export async function settleAiUsage(
 ) {
   if (!reservation || reservation.settled) return;
   reservation.settled = true;
-  const amount = estimatedCents(model, response, reservation.reserveCents);
+  const amount = estimatedCents(model, response);
   try {
     const { error } = await getSupabaseAdmin().rpc('settle_ai_usage', {
       p_reservation_id: reservation.id,
-      p_settled_cents: useReservedAmount ? reservation.reserveCents : amount.cents,
+      p_settled_cents: useReservedAmount ? Math.max(reservation.reserveCents,amount.cents) : amount.cents,
       p_input_tokens: amount.input,
       p_output_tokens: amount.output,
       p_model: model,
     });
-    if (error && !unavailableMigrationError(error)) console.error('AI usage settlement failed:', error.message);
+    if (error) console.error('AI usage settlement failed:', error.message);
   } catch (error) {
     console.error('AI usage settlement failed:', error);
   }
