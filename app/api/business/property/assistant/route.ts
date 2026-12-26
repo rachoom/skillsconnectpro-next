@@ -1,8 +1,45 @@
+import {getAuthenticatedAccount} from '@/services/supabase/server';
+import {parseRentPayment,matchUniqueTenancy} from '@/services/propertyAssistantActions.mjs';
+import {issueRentConfirmation,verifyRentConfirmation} from '@/services/propertyAssistantConfirmation.mjs';
 import { routeAi, withRoutingBudget } from '@/services/aiModelRouter.mjs';
 import {assistantIdentityInstruction,isAssistantIdentityQuestion,assistantIdentityReply} from '@/services/assistantIdentity.mjs';
 import {GoogleGenAI,ThinkingLevel} from '@google/genai';import {NextResponse} from 'next/server';import {loadPropertyWorkspace} from '@/services/propertyWorkspace';import {ledgerSummary,type LedgerEntry} from '@/services/propertyFinance';import {assistantChatUsage,reserveAiUsage,settleAiUsage,releaseAiUsage,withAiUsageCookie} from '@/services/aiUsageGuard';import {readBoundedJson,publicRequestError,enforcePublicRequestLimit} from '@/services/publicRequestGuard';
 export const runtime='nodejs';export const maxDuration=35;
-export async function POST(request:Request){if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return NextResponse.json({error:'Cross-origin request.'},{status:403});try{const b=await readBoundedJson(request,2500);if(typeof b.organisationId!=='string'||typeof b.question!=='string'||!b.question.trim())return NextResponse.json({error:'Ask a question in your workspace.'},{status:400});const r=await loadPropertyWorkspace(b.organisationId);if(!r.data)return NextResponse.json({error:r.error},{status:r.status});const d=r.data,q=b.question.trim().slice(0,500),date=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),ledger=d.ledger as LedgerEntry[],cash=(n:number)=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(n/100);
+export async function POST(request:Request){if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return NextResponse.json({error:'Cross-origin request.'},{status:403});try{const b=await readBoundedJson(request,2500);if(typeof b.organisationId!=='string'||(typeof b.confirmationToken!=='string'&&(typeof b.question!=='string'||!b.question.trim())))return NextResponse.json({error:'Ask a question in your workspace.'},{status:400});const r=await loadPropertyWorkspace(b.organisationId);if(!r.data)return NextResponse.json({error:r.error},{status:r.status});const d=r.data,q=typeof b.question==='string'?b.question.trim().slice(0,500):'',date=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),ledger=d.ledger as LedgerEntry[],cash=(n:number)=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(n/100);
+
+ const respond=(answer:string,extra:Record<string,unknown>={})=>NextResponse.json({answer,...extra},{headers:{'Cache-Control':'private, no-store'}});
+ const canFinance=['owner','manager','finance'].includes(d.role)&&d.workspace.modules.includes('rent');
+ if(typeof b.confirmationToken==='string'){
+  if(!canFinance)return respond('You do not have permission to record rental payments.');
+  const {supabase,user}=await getAuthenticatedAccount();
+  const p=verifyRentConfirmation(b.confirmationToken,b.organisationId,user?.id);
+  if(!p)return respond('Confirmation expired or is invalid. Ask Thabo to prepare the action again.');
+  const {data:receipt,error}=await supabase.rpc('pm_assistant_rent_payment',{p_org:p.org,p_tenancy:p.tenancy,p_month:p.month,p_date:p.date,p_rent:p.rent,p_payment:p.payment,p_key:p.key,p_confirm:true});
+  if(error||!receipt?.paymentId)return respond('Thabo could not verify a successful transaction. Review the rental ledger before retrying this same confirmation.',{retryConfirmation:true});
+  const updated=await loadPropertyWorkspace(p.org);
+  if(!updated.data)return respond('Rent and payment recorded. Open the rental ledger to verify the balance. Receipt ID: '+receipt.paymentId,{committed:true});
+  const total=ledgerSummary((updated.data.ledger as LedgerEntry[]).filter(e=>e.tenancy_id===p.tenancy),date);
+  return respond((receipt.alreadyRecorded?'This confirmation was already recorded; no duplicate payment was added.':'Rent and payment recorded successfully.')+'\nAgreed rent: '+cash(p.rent)+'\nPayment: '+cash(p.payment)+'\nCurrent tenancy balance: '+cash(total.balance)+'\nRecorded payment, not bank reconciled.',{committed:true});
+ }
+ const parsed=parseRentPayment(q);
+ if(parsed){
+  if(!canFinance)return respond('This action requires finance permission and the rental module.');
+  if('error' in parsed)return respond(parsed.error||'Check the requested amounts.');
+  const match=matchUniqueTenancy(d,parsed.tenant,date);
+  if(!match)return respond('I could not identify exactly one active tenancy for that name. Use the exact tenant name or review the rental ledger.');
+  if(Number(match.tenancy.rent_cents)!==parsed.rent)return respond('The requested rent differs from the agreed rent of '+cash(Number(match.tenancy.rent_cents))+'. No changes were made.');
+  const month=date.slice(0,7)+'-01';
+  const existing=d.ledger.find(e=>e.source_key==='rent:'+match.tenancy.id+':'+month.slice(0,7));
+  if(existing&&(Number(existing.amount_cents)!==parsed.rent||d.ledger.some(e=>e.reverses_id===existing.id)))return respond('Existing rent conflicts with this request. Review the rental ledger first.');
+  if(d.ledger.some(e=>e.tenancy_id===match.tenancy.id&&e.kind==='payment'&&Number(e.amount_cents)===-parsed.payment&&e.effective_on===date))return respond('A matching payment is already recorded for today. Review the rental ledger before adding another.');
+  const {user}=await getAuthenticatedAccount();
+  if(!user)return respond('Please sign in again.');
+  const token=issueRentConfirmation({org:b.organisationId,actor:user.id,tenancy:match.tenancy.id,month,date,rent:parsed.rent,payment:parsed.payment});
+  const prior=ledgerSummary(ledger.filter(e=>e.tenancy_id===match.tenancy.id),date);
+  return respond('Review before recording: '+String(match.tenant.name)+' · '+String(match.site.name)+' · '+String(match.unit.name)+'\nRental month: '+month.slice(0,7)+'\nAgreed rent: '+cash(parsed.rent)+(existing?' (already charged; will not be duplicated)':' (new charge)')+'\nPayment received: '+cash(parsed.payment)+' on '+date+'\nEstimated current balance after recording: '+cash(prior.balance+(existing?0:parsed.rent)-parsed.payment)+'\nConfirm only if the payment was actually received and these dates are correct. No changes have been made.',{confirmationToken:token});
+ }
+ // Unsupported write requests must not be mistaken for a successful read.
+ if(/\b(generate|record|create|delete|change|update|mark|post|approve|reverse)\b/i.test(q)&&/\b(rent|payment|ledger|tenant|charge|received)\b/i.test(q))return respond('I did not change any records. For the supported combined action, say: Generate R5000 rent, record R2000 received for [exact tenant name]. Other changes remain available in authorised forms.');
  if(isAssistantIdentityQuestion(q))return NextResponse.json({answer:assistantIdentityReply('property')},{headers:{'Cache-Control':'private, no-store'}});
  const balances=d.tenancies.map(t=>({tenant:d.tenants.find(n=>n.id===t.tenant_id)?.name,unit:d.units.find(u=>u.id===t.unit_id)?.name,lease_end:t.lease_ends_on,...ledgerSummary(ledger.filter(e=>e.tenancy_id===t.id),date)}));const active=d.tenancies.filter(t=>t.starts_on<=date&&(!t.ends_on||t.ends_on>=date)),vacant=d.units.filter(u=>!u.archived_at&&!active.some(t=>t.unit_id===u.id)).map(u=>({unit:u.name,property:d.sites.find(s=>s.id===u.site_id)?.name}));let answer='';
  if(/outstanding|not paid|unpaid|arrears|balance/i.test(q)&&d.workspace.modules.includes('rent'))answer=balances.filter(x=>x.balance>0).map(x=>`${x.tenant} · ${x.unit}: ${cash(x.balance)} outstanding; ${cash(x.arrears)} overdue`).join('\n')||'No outstanding balances are recorded.';
