@@ -28,7 +28,7 @@ export function rentalAccountAnswer(q,d,today,cash,rent){
  return rentalAccountSummary(target,parts?.[2]??'',d,today,cash,rent);
 }
 /** @param {string} target @param {string} requestedMonth @param {{tenancies:any[],tenants:any[],units:any[],sites:any[],ledger:any[]}} d @param {string} today @param {(cents:number)=>string} cash @param {boolean} rent */
-export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent){
+export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent,onVerified=()=>{}){
  if(!rent)return 'Rent records are unavailable for this workspace.';
  const month=period(requestedMonth,today);
  if(!month)return periodHint;
@@ -42,10 +42,11 @@ export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent){
   const tenant=d.tenants.find(n=>n.id===t.tenant_id),unit=d.units.find(u=>u.id===t.unit_id),site=d.sites.find(s=>s.id===unit?.site_id);
   if(!tenant||!unit||!site)return [];
   const variants=[tenant.name,unit.name,site.name+' / '+unit.name,tenant.name+' / '+site.name+' / '+unit.name];
+  if(!variants.some(a=>norm(a)===norm(target)))return [];
   const rows=d.ledger.filter(e=>e.tenancy_id===t.id);
   const overlaps=t.starts_on<=end&&(!t.ends_on||t.ends_on>=start);
   const hasEntries=rows.some(e=>e.effective_on>=start&&e.effective_on<=end);
-  return variants.some(a=>norm(a)===norm(target))&&(overlaps||hasEntries)?[{tenant,unit,site,rows}]:[];
+  return (overlaps||hasEntries)?[{tenant,unit,site,rows}]:[];
  });
  if(aliases.length!==1)return aliases.length?'More than one tenancy matches that name in the requested period. '+periodHint:'No exact tenancy matches '+target+' for that period. Check the recorded name and lease dates. '+periodHint;
  const {tenant,unit,site,rows}=aliases[0];
@@ -62,7 +63,7 @@ export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent){
   const charges=closing.charged-opening.charged, payments=closing.paid-opening.paid, credits=closing.credited-opening.credited;
   const amounts=[rentCharged,charges,payments,credits,opening.balance,closing.balance,closing.arrears];
   if(amounts.some(n=>!Number.isSafeInteger(n)))throw Error('Invalid totals');
-  return [tenant.name+' · '+site.name+' / '+unit.name,
+  const report=[tenant.name+' · '+site.name+' / '+unit.name,
    months[Number(month.slice(5))-1]+' '+month.slice(0,4)+' (recorded '+start+' to '+end+')',
    'Opening balance: '+cash(opening.balance),
    'Rent charged in period: '+cash(rentCharged),
@@ -74,6 +75,7 @@ export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent){
    'Overdue as at '+end+': '+cash(closing.arrears),
    'Amounts are net of ledger reversals. Recorded payments are not bank reconciled. No changes made.'
   ].join('\n');
+  onVerified();
+  return report;
  }catch{return 'I cannot verify the complete rental ledger for that period. Please review the rental statement. No changes made.';}
 }
-

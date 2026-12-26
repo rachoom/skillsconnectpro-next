@@ -36,3 +36,20 @@ Engineering tests simulate **model-produced plans**, not the real provider's abi
 
 ## Deferred intentionally
 Real-provider generalisation, translation quality, conversational memory scoped per organisation, dependent multi-step model reasoning and narrative synthesis/recommendations require further design and testing. Phase 1 supports up to four independent report tools selected in one constrained plan; no autonomous write permissions, no cross-workspace operations, no new payment actions or external sending. Astra should independently review before lifting the production gate.
+
+## Independent follow-up review, 26 December 2026
+
+Decision — hold production. The first 15 deliberately difficult route cases passed 1 and failed 14 on 70d97ed. This is a targeted failure sample, not an estimate of live accuracy. The expanded set has 52 route checks. Run with Node 24 using `node --test tests/thabo*.test.mjs tests/property-rent-actions.test.mjs tests/property-rental-account.test.mjs tests/ai-model-router.test.mjs`.
+
+The harness runs the request handler with a fixed South African date and synthetic accounts. It replaces the workspace loader, authentication, rate limiter, usage ledger and Gemini with test doubles. It checks the requests sent to those boundaries. It does not verify database policies, actual charges, model comprehension or live settlement.
+
+- Shortcuts now go through the same report authorisation and integrity checks. Viewers cannot retrieve finance details via either route. Invalid confirmation types are rejected before the transaction call.
+- The application cross-checks scope, requested report types and periods before executing a plan. It may ask for clarification on unfamiliar phrases, mixed scopes or unsupported date formats. This is conservative language coverage, not a general semantic proof. Test new phrasing separately.
+- Reversal and ledger validation reject missing, mismatched, duplicate and premature entries. Missing expense coverage returns partial. The application calculates in cents, excluding deposits and future entries.
+- Selected English, Afrikaans, Sesotho and isiZulu requests run locally. Answers remain English. No measured live cost saving is claimed. A requested engine on an unrecognised environment fails closed. An absent or false flag still uses the legacy route. Never use the default preview as evidence of engine execution.
+
+### Required evidence before any production review
+1. Bind this branch to isolated staging database and authentication credentials. Verify the actual host and enable the preview-only flag there. Confirm the engine version appears in an authenticated response.
+2. Exercise separate owner, manager, finance, viewer and unrelated-organisation accounts on synthetic records. Verify access, read-only database state and the existing confirmation pilot separately.
+3. With explicit spend approval, run fresh held-out English, isiZulu, Sesotho, Afrikaans and mixed questions through the real planner. Include questions outside the phrase shortcuts. Compare requested and actual report, dates, scope and every amount with independent expected results. Record clarifications, wrong answers, latency and reserved and settled usage. Investigate any missing settlement.
+4. Require zero unauthorised disclosures or writes, false success messages or incorrect amounts in the release set. Resolve outstanding failures before a separate account-limited production change. Leave the current preview-only gate in place.

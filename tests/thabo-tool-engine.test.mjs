@@ -66,7 +66,7 @@ test('finance tool denied to viewer or disabled rent; all calls authorised befor
 });
 test('disabled expense module does not silently report zero expenses as verified',()=>{
  const c=context();c.data.workspace.modules=['property','rent'];const r=run([call('portfolio_financials',{startMonth:'2026-12',endMonth:'2026-12',groupBy:'property'})],c);
- assert.equal(r.status,'complete');assert.match(r.answer,/Expenses module not enabled/);assert.ok(!r.answer.includes('recorded expenses '+cash(0)));
+ assert.equal(r.status,'partial');assert.match(r.answer,/Expenses module not enabled/);assert.ok(!r.answer.includes('recorded expenses '+cash(0)));
 });
 test('future, reversed and too long periods fail closed; historical occupancy is not accepted',()=>{
  for(const a of [{startMonth:'2027-01',endMonth:'2027-01',groupBy:'month'},{startMonth:'2026-12',endMonth:'2026-11',groupBy:'month'},{startMonth:'2025-01',endMonth:'2026-12',groupBy:'month'}])assert.equal(run([call('portfolio_financials',a)]).status,'partial');
@@ -102,7 +102,7 @@ test('model only gets catalogue, user question, current date; routing bounded an
  assert.ok(simple.maxOutputTokens<=1000&&complex.maxOutputTokens<=1000);assert.ok(withRoutingBudget({reserveCents:30},simple).reserveCents>=30);
  const route=readFileSync(new URL('../app/api/business/property/assistant/route.ts',import.meta.url),'utf8');
  assert.match(route,/THABO_TOOL_ENGINE_ENABLED==='true'&&process.env.VERCEL_ENV==='preview'/);
- const newPath=route.slice(route.indexOf('if(engineEnabled&&!simpleRecordQuestion'),route.indexOf('const {units,occupied}'));
+ const newPath=route.slice(route.indexOf('if(engineEnabled){'),route.indexOf('const {units,occupied}'));
  assert.equal([...newPath.matchAll(/\.generateContent\(/g)].length,1);
  assert.match(newPath,/contents:q,config:/);assert.match(newPath,/accountId:user.id/);assert.match(newPath,/if\(!reservation\)return/);
  assert.match(newPath,/await settleAiUsage\(reservation,model,\{\},true\)/);

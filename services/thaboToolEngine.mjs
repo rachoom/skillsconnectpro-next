@@ -33,6 +33,7 @@ export function executeToolPlan(raw,registry,context){
  if(plan.status==='clarify')return failure('clarify','I need more detail. Please specify the property or tenant, the reporting period and the information you want. No changes made.');
  if(plan.status==='unsupported')return failure('unsupported','I cannot safely perform that request with my available tools. Use the relevant workspace form for changes or ask about recorded rent, occupancy, leases, arrears, expenses or maintenance. No changes made.');
  if(plan.calls.some(c=>!registry[c.tool].allowed(context)))return failure('denied','One or more requested reports are not available under your workspace permissions or enabled modules. No changes made.');
+ if(context.verify&&!context.verify(plan.calls,context))return failure('clarify','I could not match every report, name or date to your request. Ask for one property or tenant at a time and specify the month or number of days. Vacancy, arrears and maintenance reports show current records only. No changes made.');
  const results=[];
  for(const call of plan.calls){
   try{

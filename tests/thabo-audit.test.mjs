@@ -1,0 +1,184 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as module from 'node:module';
+
+// Exercise POST itself. Stub only external boundaries. No network, real secrets or customer records.
+const src=readFileSync(new URL('../app/api/business/property/assistant/route.ts',import.meta.url),'utf8');
+const code=module.stripTypeScriptTypes?module.stripTypeScriptTypes(src):
+ (await import('typescript')).transpile(src,{module:99,target:9});
+const services={};
+for(const name of ['propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
+ services['@/services/'+name+'.mjs']=await import('../services/'+name+'.mjs');
+}
+services['@/services/propertyFinance']=await import('../services/propertyFinance.js');
+const makePost=new Function('deps','process','Date',code
+ .replace(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"];?/g,(_,names,path)=>'const {'+names+'}=deps["'+path+'"];')
+ .replace(/export\s+/g,'')+';return POST');
+class Clock extends Date{
+ constructor(...a){super(...(a.length?a:['2026-12-26T10:00:00Z']));}
+ static now(){return Date.parse('2026-12-26T10:00:00Z');}
+}
+const org='10000000-0000-4000-8000-000000000001';
+const call=(tool,args={})=>({tool,args});
+const entry=(id,kind,amount_cents,effective_on,extra={})=>({id,kind,amount_cents,effective_on,tenancy_id:'l',...extra});
+const fresh=()=>({
+ role:'owner',workspace:{modules:['property','rent','expenses']},
+ sites:[{id:'a',name:'Quartz Mews'},{id:'b',name:'Fern Lodge'}],
+ tenants:[{id:'n',name:'Lebo Demo'}],
+ units:[{id:'u',site_id:'a',name:'Flat 7'},{id:'v',site_id:'b',name:'Flat 8'}],
+ tenancies:[{id:'l',unit_id:'u',tenant_id:'n',starts_on:'2026-09-01',lease_ends_on:'2027-01-02'}],
+ ledger:[entry('r','rent',453078,'2026-12-01'),entry('p','payment',-208053,'2026-12-12')],
+ expenses:[],requests:[]
+});
+async function ask(question,opts={}){
+ const data={...fresh(),...opts.data},original=structuredClone(data);
+ const calls=[],rpc=[],settled=[],reserved=[];
+ const env={THABO_TOOL_ENGINE_ENABLED:'true',VERCEL_ENV:'preview',GEMINI_API_KEY:'fake',...opts.env};
+ class GoogleGenAI{models={generateContent:async input=>{
+  calls.push(input);if(opts.fail)throw Error('Timeout');
+  return {text:opts.raw??JSON.stringify({status:'plan',calls:opts.plan??[call('occupancy')]})};
+ }}}
+ const post=makePost({...services,
+  'next/server':{NextResponse:Response},'@google/genai':{GoogleGenAI,ThinkingLevel:{LOW:'LOW'}},
+  '@/services/supabase/config':{getSupabasePublicConfig:()=>({url:opts.url??'https://bvzsbcpoxdvuvpskavho.supabase.co'})},
+  '@/services/propertyWorkspace':{loadPropertyWorkspace:async id=>id===org?{data}:{status:403,error:'Denied'}},
+  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:{id:'test-account'},supabase:{rpc:async name=>{rpc.push(name);return {data:true}}}})},
+  '@/services/publicRequestGuard':{readBoundedJson:r=>r.json(),publicRequestError:()=>null,enforcePublicRequestLimit:async()=>opts.limited?new Response('{}',{status:429}):null},
+  '@/services/aiUsageGuard':{assistantChatUsage:()=>({reserveCents:30}),withAiUsageCookie:r=>r,
+   reserveAiUsage:async(_,p)=>{reserved.push(p);return opts.usage??{allowed:true,reservation:{id:'fake'}}},
+   settleAiUsage:async(...a)=>{settled.push(a);if(opts.settleError)throw Error('Settlement failed')}}
+ },{env},Clock);
+ const result=await post(new Request('https://preview.invalid/api/business/property/assistant',{method:'POST',headers:{origin:opts.origin??'https://preview.invalid'},body:JSON.stringify({organisationId:org,question,...opts.body})}));
+ assert.deepEqual(data,original);
+ return {code:result.status,...await result.json(),calls,rpc,reserved,settled};
+}
+const rent='Check the rental account for Lebo Demo for December 2026';
+for(const q of [rent,'Outstanding rent balances','Who still owes rent at Quartz Mews?']){
+ test('viewer cannot read financial report via '+q,async()=>{
+  const r=await ask(q,{data:{role:'viewer'},plan:[call('arrears',{property:'Quartz Mews'})]});
+  assert.ok(r.code===403||r.engine?.status==="denied");assert.equal(r.calls.length,0);assert.doesNotMatch(r.answer??'',/Lebo|4530|2450/);
+ });
+}
+test('misconfigured preview never falls into legacy AI',async()=>{
+ const r=await ask('Summarise current utilisation',{url:'https://other.invalid'});
+ assert.equal(r.calls.length,0);assert.equal(r.code,503);
+});
+test('malformed confirmation cannot become a cancellation',async()=>{
+ const r=await ask('',{body:{decision:['confirm'],proposalId:org}});
+ assert.deepEqual(r.rpc,[]);assert.equal(r.code,400);
+});
+for(const [q,plan] of [
+ ['Find empty units at Quartz Mews',[call('occupancy')]],
+ ['Find empty units at Quartz Mews',[call('occupancy',{property:'Fern Lodge'})]],
+ ['Find empty units in November 2026',[call('occupancy')]],
+ ['Find empty units and list overdue repairs',[call('occupancy')]],
+ ['How much did Lebo Demo pay in November 2026?',[call('rental_account',{target:'Lebo Demo',month:'2026-12'})]],
+ ['Show all our expenses for November 2026',[call('portfolio_financials',{groupBy:'month',startMonth:'2026-12',endMonth:'2026-12'})]],
+ ['What is our vacancy rate?',[call('arrears')]],
+ ['Which leases expire within 19 days at Fern Lodge?',[call('lease_expiry',{direction:'upcoming',days:90,property:'Fern Lodge'})]],
+ ['Are repairs overdue at Fern Lodge?',[call('maintenance',{status:'open',property:'Fern Lodge'})]],
+ ['What is the balance for Lebo Demo?',[call('arrears')]]
+])test('reject plausible but mismatched plan — '+q+' '+JSON.stringify(plan),async()=>{
+ const r=await ask(q,{plan});assert.ok(['clarify','unsupported','invalid'].includes(r.engine?.status),JSON.stringify(r.engine));
+ assert.doesNotMatch(r.answer,/Lebo Demo|Flat 8|Quartz Mews/);assert.deepEqual(r.rpc,[]);
+});
+
+const cash=n=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(n/100);
+for(const [tool,queries] of [
+ ['occupancy',['Which units are unoccupied?','Yimaphi amayunithi angenamuntu?','Ke li-unit life tse se nang bahiri?','Watter eenhede staan leeg?']],
+ ['arrears',['Who is behind on rent?','Obani abakweleta irenti?','Ke bo-mang ba kolotang rente?','Wie skuld nog huurgeld?']],
+ ['lease_expiry',['Which leases expire within 19 days?']],
+ ['rental_account',[rent]],
+ ['maintenance',['Overdue maintenance requests']]
+])for(const q of queries)test('no-provider read — '+q,async()=>{
+ const r=await ask(q);assert.equal(r.engine?.status,'complete');assert.equal(r.engine.tools[0].tool,tool);
+ assert.deepEqual([r.reserved,r.calls,r.rpc],[[],[],[]]);
+ if(['arrears','rental_account'].includes(tool))assert.ok(r.answer.includes(cash(245025)));
+ if(tool==='occupancy')assert.match(r.answer,/1 occupied; 1 vacant; 2 total/);
+ if(tool==='lease_expiry')assert.match(r.answer,/2027-01-02/);
+});
+test('two valid reports, one scoped provider request, single settlement',async()=>{
+ const q='List empty units and overdue repairs at Fern Lodge';
+ const r=await ask(q,{plan:[call('occupancy',{property:'Fern Lodge'}),call('maintenance',{property:'Fern Lodge',status:'overdue'})]});
+ assert.equal(r.engine.status,'complete');assert.equal(r.engine.tools.length,2);
+ assert.match(r.answer,/Flat 8/);assert.doesNotMatch(r.answer,/Quartz Mews|Lebo Demo/);
+ assert.equal(r.calls.length,1);assert.equal(r.calls[0].contents,q);
+ assert.doesNotMatch(JSON.stringify(r.calls),/Lebo Demo|Quartz Mews|453078|test-account/);
+ assert.equal(r.reserved[0].accountId,'test-account');assert.equal(r.settled.length,1);
+});
+test('prior payment reversed this month, prior charge, deposit, future and void expenses',async()=>{
+ const ledger=[entry('r','rent',801199,'2026-11-01'),entry('p','payment',-341011,'2026-11-20'),
+  entry('v','reversal',341011,'2026-12-01',{reverses_id:'p'}),entry('d','deposit',500000,'2026-12-02'),
+  entry('x','payment',-1200,'2026-12-29')];
+ const expenses=[{site_id:'a',id:'c',amount_cents:15057,effective_on:'2026-12-15'},{site_id:'b',id:'b',amount_cents:90000,voided_at:'2026-12-05',effective_on:'2026-12-04'}];
+ const r=await ask('Compare payments and expenses by property for December 2026',{data:{ledger,expenses},plan:[call('portfolio_financials',{startMonth:'2026-12',endMonth:'2026-12',groupBy:'property'})]});
+ assert.equal(r.engine.status,'complete');
+ for(const [label,value] of [['opening outstanding',460188],['closing outstanding',801199],['recorded payments',-341011],['payments less expenses',-356068]])assert.ok(r.answer.includes(label+' '+cash(value)),label);
+ const single=await ask(rent,{data:{ledger}});assert.ok(single.answer.includes(cash(801199)));assert.equal(single.calls.length,0);
+});
+for(const [name,ledger] of Object.entries({
+ 'missing cents':[entry('r','rent',null,'2026-12-01')],
+ 'bad sign':[entry('p','payment',100,'2026-12-09')],
+ 'invalid date':[entry('r','rent',100,'2026-02-29')],
+ 'unbalanced reversal':[entry('p','payment',-100,'2026-12-09'),entry('x','reversal',99,'2026-12-10',{reverses_id:'p'})],
+ 'early reversal':[entry('r','rent',5000,'2026-12-28'),entry('x','reversal',-5000,'2026-12-25',{reverses_id:'r'})],
+ 'duplicate reversal':[entry('p','payment',-100,'2026-12-09'),...['x','y'].map(id=>entry(id,'reversal',100,'2026-12-10',{reverses_id:'p'}))]
+}))test('withhold unverified amounts — '+name,async()=>{
+ for(const q of [rent,'Outstanding balances']){
+  const r=await ask(q,{data:{ledger}});assert.equal(r.engine.status,'partial');assert.doesNotMatch(r.answer,/R\s*\d/);
+ }
+});
+const unknown='Give me an occupancy breakdown across the portfolio';
+for(const [name,opts] of Object.entries({
+ 'limit reached':{limited:true},'budget exhausted':{usage:{allowed:false,response:new Response('{}',{status:429})}},
+ 'no reservation':{usage:{allowed:true,reservation:null}},'budget zero':{env:{AI_MONTHLY_BUDGET_CENTS:'0'}},
+ 'malformed budget':{env:{AI_MONTHLY_BUDGET_CENTS:'oops'}},'no key':{env:{GEMINI_API_KEY:''}},
+ 'other workspace':{body:{organisationId:org.replace(/1$/,'2')}},'other origin':{origin:'https://other.invalid'},
+ 'live gate':{env:{VERCEL_ENV:'production'}}
+}))test('zero provider calls — '+name,async()=>{
+ const r=await ask(unknown,opts);assert.ok(r.code>=400);assert.deepEqual([r.calls,r.rpc,r.settled],[[],[],[]]);
+});
+test('timeout is conservatively settled once and never retried',async()=>{
+ const r=await ask(unknown,{fail:true});assert.equal(r.code,503);assert.equal(r.calls.length,1);assert.equal(r.settled.length,1);assert.equal(r.settled[0][3],true);
+});
+test('settlement errors never cause a second charge attempt',async()=>{
+ const r=await ask(unknown,{settleError:true});assert.equal(r.code,503);assert.equal(r.calls.length,1);assert.equal(r.settled.length,1);
+});
+test('malformed model response settled once with no claim of completion',async()=>{
+ const r=await ask(unknown,{raw:'Payment sent!'});assert.equal(r.engine.status,'invalid');assert.doesNotMatch(r.answer,/Payment sent/);
+ assert.equal(r.calls.length,1);assert.equal(r.settled.length,1);assert.deepEqual(r.rpc,[]);
+});
+test('disabled engine never supplies a viewer with finance details or a model snapshot',async()=>{
+ for(const q of [rent,unknown,'Outstanding balances']){
+  const r=await ask(q,{env:{THABO_TOOL_ENGINE_ENABLED:'false'},data:{role:'viewer'}});
+  assert.doesNotMatch(r.answer,/Lebo|4530|2450/);assert.equal(r.calls.length,0);
+ }
+});
+test('valid combined tenant account and lease window',async()=>{
+ const r=await ask('Give me the rental account for Lebo Demo for December 2026 and leases expiring within 15 days',{
+  plan:[call('rental_account',{target:'Lebo Demo',month:'2026-12'}),call('lease_expiry',{days:15,direction:'upcoming'})]});
+ assert.equal(r.engine.status,'complete');assert.equal(r.engine.tools.length,2);
+ assert.match(r.answer,/2027-01-02/);assert.ok(r.answer.includes(cash(245025)));
+});
+test('tenant request cannot silently gain a portfolio report',async()=>{
+ const r=await ask('Tell me the December 2026 balance for Lebo Demo',{
+  plan:[call('rental_account',{target:'Lebo Demo',month:'2026-12'}),call('portfolio_financials',{groupBy:'month',startMonth:'2026-12',endMonth:'2026-12'})]});
+ assert.equal(r.engine.status,'clarify');assert.deepEqual(r.engine.tools,[]);
+});
+test('viewer can obtain nonfinancial occupancy but cannot request a balance in isiZulu',async()=>{
+ const data={role:'viewer'};
+ const r=await ask('Obani abakweleta irenti?',{data});assert.equal(r.code,403);assert.equal(r.calls.length,0);
+ assert.equal((await ask('Vacant units',{data})).engine.status,'complete');
+});
+test('unknown named scope and missing year do not silently broaden',async()=>{
+ for(const q of ['List vacancies in Riverside West','Vacancies for November','Vacancies at an unknown site']){
+  const r=await ask(q);assert.equal(r.engine.status,'clarify');assert.deepEqual(r.engine.tools,[]);
+ }
+});
+test('cross-language planned report must use the named property',async()=>{
+ const q='Watter eenhede staan leeg by Fern Lodge?';
+ const ok=await ask(q,{plan:[call('occupancy',{property:'Fern Lodge'})]});
+ assert.equal(ok.engine.status,'complete');assert.doesNotMatch(ok.answer,/Quartz Mews/);
+ assert.equal((await ask(q)).engine.status,'clarify');
+});

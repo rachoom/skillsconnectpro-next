@@ -27,13 +27,44 @@ function selectedSites(d,property,includeArchived=false){
  const found=sites.filter(s=>norm(s.name)===norm(property));
  return found.length===1?found:null;
 }
+// Do not coerce missing cents to zero or treat corrupt reversals as money.
+const cents=v=>{
+ if(typeof v!=='number'&&!(typeof v==='string'&&/^-?[1-9]\d*$/.test(v)))throw Error('Missing cents');
+ const n=Number(v);
+ if(!Number.isSafeInteger(n)||n===0)throw Error('Invalid cents');
+ return n;
+};
+const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&iso(new Date(d+'T00:00:00Z'))===d;
+function indexed(rows){
+ const map=new Map(rows.map(r=>[r.id,r]));
+ if(rows.some(r=>!r.id)||map.size!==rows.length)throw Error('Missing or duplicate record');
+ return map;
+}
+function verifyEntries(entries){
+ const byId=indexed(entries),reversed=new Set();
+ // Bound absolute intermediate sums, including across different tenancies.
+ let exposure=0;
+ for(const e of entries){
+  const n=cents(e.amount_cents);
+  exposure+=Math.abs(n);
+  if(!Number.isSafeInteger(exposure)||!validDate(e.effective_on)||(e.due_on!=null&&!validDate(e.due_on)))throw Error('Invalid ledger');
+  if(e.kind==='reversal'){
+   const old=byId.get(e.reverses_id);
+   if(!old||old.kind==='reversal'||reversed.has(old.id)||old.tenancy_id!==e.tenancy_id||
+      old.effective_on>e.effective_on||cents(old.amount_cents)!==-n)throw Error('Unverified reversal');
+   reversed.add(old.id);
+  }else if(e.reverses_id!=null||!(n>0?['rent','utility','charge','deposit']:['payment','credit','deposit_refund']).includes(e.kind))throw Error('Invalid ledger sign');
+ }
+}
 function links(d){
- const siteById=new Map(d.sites.map(s=>[s.id,s]));
- const unitById=new Map(d.units.map(u=>[u.id,u]));
- const tenantById=new Map(d.tenants.map(n=>[n.id,n]));
- const leases=new Map(d.tenancies.map(t=>[t.id,t]));
+ const siteById=indexed(d.sites);
+ const unitById=indexed(d.units);
+ const tenantById=indexed(d.tenants);
+ const leases=indexed(d.tenancies);
  const siteForLease=t=>siteById.get(unitById.get(t.unit_id)?.site_id);
  const label=t=>String(tenantById.get(t.tenant_id)?.name??'Unnamed tenant')+' · '+String(siteForLease(t)?.name??'Unknown property')+' / '+String(unitById.get(t.unit_id)?.name??'Unknown unit');
+ for(const t of d.tenancies)if(!tenantById.has(t.tenant_id)||!siteForLease(t))throw Error('Incomplete tenancy');
+ verifyEntries(d.ledger);
  const rowsByLease=new Map();
  for(const e of d.ledger){
   if(!leases.has(e.tenancy_id)||!siteForLease(leases.get(e.tenancy_id)))throw Error('Unassigned ledger entry');
@@ -84,8 +115,10 @@ export const propertyToolRegistry=Object.freeze({
   mode:'read',allowed:c=>propertyAccess(c)&&finance(c),
   validate:a=>args(a,{target:nameValue,month:monthValue}),
   run:({data,today},a)=>{
-   const text=rentalAccountSummary(a.target,a.month,data,today,money,true);
-   return text.includes('Rent charged in period:')?ok(text):clarify(text);
+   links(data);
+   let verified=false;
+   const text=rentalAccountSummary(a.target,a.month,data,today,money,true,()=>{verified=true;});
+   return verified?ok(text):clarify(text);
   },
  },
  portfolio_financials:{
@@ -98,7 +131,8 @@ export const propertyToolRegistry=Object.freeze({
    if(!sites)return clarify('Use one exact property name for the financial report.');
    if(a.groupBy==='property'&&sites.length>MAX_ROWS)return clarify('The portfolio has more than '+MAX_ROWS+' properties. Ask for monthly totals or specify an exact property to avoid an incomplete comparison.');
    const map=links(data),exp=data.workspace.modules.includes('expenses'),expenseIndex=new Map();
-   if(exp)for(const e of data.expenses.filter(e=>!e.voided_at)){
+   if(exp)for(const e of indexed(data.expenses.filter(e=>!e.voided_at)).values()){
+    if(!validDate(e.effective_on)||cents(e.amount_cents)<0)throw Error('Invalid expense');
     if(!map.siteById.has(e.site_id))throw Error('Unassigned expense');
     if(!expenseIndex.has(e.site_id))expenseIndex.set(e.site_id,[]);
     expenseIndex.get(e.site_id).push(e);
@@ -106,7 +140,8 @@ export const propertyToolRegistry=Object.freeze({
    const start=months[0].start,end=months.at(-1).end;
    const total=financialRows(data,sites,start,end,map,exp,expenseIndex);
    const rows=a.groupBy==='month'?months.map(m=>financialLine(m.month,financialRows(data,sites,m.start,m.end,map,exp,expenseIndex),exp)):sites.map(site=>financialLine(site.name,financialRows(data,[site],start,end,map,exp,expenseIndex),exp));
-   return ok('Recorded portfolio finances · '+(a.property??'All properties')+' · '+start+' to '+end+'\n'+financialLine('Total',total,exp)+'\n'+rows.join('\n')+'\n'+(exp?'Payments less expenses is a recorded cash-flow indicator, not profit or bank-reconciled income.':'Expenses module not enabled; expense figures are not available.')+' Outstanding and overdue are closing balances, not monthly sums. Deposits excluded.');
+   const result=exp?ok:text=>({status:'unavailable',text});
+   return result('Recorded portfolio finances · '+(a.property??'All properties')+' · '+start+' to '+end+'\n'+financialLine('Total',total,exp)+'\n'+rows.join('\n')+'\n'+(exp?'Payments less expenses is a recorded cash-flow indicator, not profit or bank-reconciled income.':'Expenses module not enabled; expense figures are not available.')+' Amounts are net of reversals. Outstanding and overdue are closing balances, not monthly sums. Deposits excluded.');
   },
  },
  occupancy:{
@@ -142,7 +177,7 @@ export const propertyToolRegistry=Object.freeze({
    if(!sites)return clarify('Use one exact active property name for lease expiry.');
    const ids=new Set(sites.map(s=>s.id)),map=links({...data,ledger:[]}),limit=shift(today,a.direction==='upcoming'?a.days:-a.days);
    const leases=data.tenancies.filter(t=>ids.has(map.siteForLease(t)?.id)&&t.starts_on<=today&&(!t.ends_on||t.ends_on>=today||a.direction==='past'));
-   const result=leases.filter(t=>t.lease_ends_on&&(a.direction==='upcoming'?t.lease_ends_on>=today&&t.lease_ends_on<=limit:t.lease_ends_on<today&&t.lease_ends_on>=limit)).sort((a,b)=>a.lease_ends_on.localeCompare(b.lease_ends_on));
+   const result=leases.filter(t=>t.lease_ends_on&&(!t.ends_on||t.ends_on>=t.lease_ends_on)&&(a.direction==='upcoming'?t.lease_ends_on>=today&&t.lease_ends_on<=limit:t.lease_ends_on<today&&t.lease_ends_on>=limit)).sort((a,b)=>a.lease_ends_on.localeCompare(b.lease_ends_on));
    const missing=leases.filter(t=>!t.lease_ends_on).length;
    return ok('Lease expiry · '+a.direction+' '+a.days+' days · '+(a.property??'All active properties')+'\n'+result.length+' matching lease dates. '+missing+' leases without a recorded expiry date.\n'+(result.length?includeRows(result.map(t=>map.label(t)+' — expires '+t.lease_ends_on)):'No matching recorded expiry dates.'));
   },
