@@ -12,7 +12,7 @@ export const GOOGLE_MODELS = Object.freeze({
   speech: 'gemini-3.8-flash-tts',
 });
 
-/** @typedef {'intent'|'legacy_ai'|'card'|'estimate'|'intake'|'conversation'|'business'|'property'} AiTask */
+/** @typedef {'intent'|'legacy_ai'|'card'|'estimate'|'intake'|'conversation'|'business'|'property'|'property_plan'} AiTask */
 /** @typedef {{text?: string, hasImage?: boolean, historyCount?: number, floorPlan?: boolean, qualityRetry?: boolean}} RoutingSignals */
 /** @typedef {{model: string, thinking: 'MINIMAL'|'LOW'|'MEDIUM', reserveCents: number, maxOutputTokens: number, reason: string}} RouteDecision */
 
@@ -48,6 +48,11 @@ export function selectAiRoute(task, { text = '', hasImage = false, historyCount 
     case 'estimate': return { model: GOOGLE_MODELS.reasoning, thinking: 'MEDIUM', reserveCents: 250, maxOutputTokens: 5000, reason };
     case 'intake': return { model: GOOGLE_MODELS.reasoning, thinking: 'MEDIUM', reserveCents: 200, maxOutputTokens: 3500, reason };
     case 'conversation': return { model: GOOGLE_MODELS.reasoning, thinking: complex ? 'MEDIUM' : 'LOW', reserveCents: 500, maxOutputTokens: complex ? 3200 : 1800, reason };
+    case 'property_plan': {
+      // One constrained classification call, not an open-ended answer or model loop.
+      const deeper = complex || /\b(?:compare|across|each|and|trend|year|portfolio)\b/i.test(trimmed);
+      return {model:deeper?GOOGLE_MODELS.reasoning:GOOGLE_MODELS.standard,thinking:'LOW',reserveCents:deeper?250:100,maxOutputTokens:deeper?1000:640,reason:deeper?'bounded_multi_tool_plan':'bounded_property_plan'};
+    }
     case 'business':
     case 'property': return { model: GOOGLE_MODELS.reasoning, thinking: 'MEDIUM', reserveCents: 250, maxOutputTokens: 3000, reason };
     default: throw new Error('Unsupported AI task.');
@@ -72,3 +77,4 @@ export function routeAi(task, signals) {
   console.info('[ai-router]', { policy: AI_ROUTER_POLICY_VERSION, task, model: decision.model, reason: decision.reason, thinking: decision.thinking });
   return decision;
 }
+

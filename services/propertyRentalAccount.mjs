@@ -25,7 +25,12 @@ export function rentalAccountAnswer(q,d,today,cash,rent){
  const requested=match[1].trim().replace(/\s*,\s*$/,'');
  const parts=requested.match(/^(.+?)\s+(?:for|in|during)\s+(.+)$/i);
  const target=parts?.[1]??requested;
- const month=period(parts?.[2]??'',today);
+ return rentalAccountSummary(target,parts?.[2]??'',d,today,cash,rent);
+}
+/** @param {string} target @param {string} requestedMonth @param {{tenancies:any[],tenants:any[],units:any[],sites:any[],ledger:any[]}} d @param {string} today @param {(cents:number)=>string} cash @param {boolean} rent */
+export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent){
+ if(!rent)return 'Rent records are unavailable for this workspace.';
+ const month=period(requestedMonth,today);
  if(!month)return periodHint;
  if(month>today.slice(0,7))return 'That month is in the future. I can only report recorded entries through '+today+'.';
  const start=month+'-01', next=new Date(start+'T00:00:00Z');
@@ -71,3 +76,4 @@ export function rentalAccountAnswer(q,d,today,cash,rent){
   ].join('\n');
  }catch{return 'I cannot verify the complete rental ledger for that period. Please review the rental statement. No changes made.';}
 }
+
