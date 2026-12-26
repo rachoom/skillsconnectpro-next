@@ -6,7 +6,7 @@ const SESSION_COOKIE = 'scp_ai_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 type UsageProfile = {
-  kind: 'customer_project' | 'provider_onboarding' | 'quick_intent' | 'live_assistant' | 'assistant_chat';
+  kind: 'customer_project' | 'provider_onboarding' | 'quick_intent' | 'live_assistant' | 'assistant_chat' | 'assistant_transcription' | 'assistant_speech';
   hasImage: boolean;
   reserveCents: number;
   sessionLimit: number;
@@ -185,7 +185,9 @@ function tokensFrom(response: unknown) {
 }
 
 function estimatedCents(model: string, response: unknown, maximum: number) {
-  const pricePerMillionUsd = model.includes('flash-lite')
+  const pricePerMillionUsd = model === 'gemini-3.8-flash-tts'
+    ? { input: 1, output: 18 } // conservative January 2027 standard rate
+    : model.includes('flash-lite')
     ? { input: 0.30, output: 2.50 }
     : model === 'gemini-3.8-flash'
       // Use the standard rate from January 2027 for conservative budget accounting.
@@ -300,4 +302,10 @@ export const assistantChatUsage = (hasImage = false): UsageProfile => ({
   sessionLimit: 30,
   imageLimit: 3,
   windowSeconds: 60 * 60 * 24,
+});
+
+// Voice has separate per-session quotas, but shares the atomic monthly platform allowance.
+export const assistantVoiceUsage = (kind: 'assistant_transcription' | 'assistant_speech'): UsageProfile => ({
+  kind, hasImage: false, reserveCents: kind === 'assistant_speech' ? 300 : 150,
+  sessionLimit: 15, imageLimit: 0, windowSeconds: 60 * 60 * 24,
 });

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Camera, Image as ImageIcon, Mic, Square, X } from 'lucide-react';
+import { Camera, Image as ImageIcon, Mic, Square, X, Maximize2, Minimize2 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -10,6 +11,8 @@ import { assistantActions, assistantMatchPrompt, assistantName, type AssistantEv
 import {assistantPersonalName} from '@/services/assistantIdentity.mjs';
 import { assistantPhotoPrefix, prepareAssistantPhoto } from '@/services/assistantPhoto';
 import { saveAssistantProjectDraft } from '@/services/assistantProjectDraft';
+import { maxVoiceBytes, maxVoiceSeconds, maxSpeechCharacters } from '@/services/assistantAudio.mjs';
+import { readAssistantLanguage, type AssistantLanguage } from '@/services/assistantLanguage.mjs';
 import styles from './HomeImprovementAssistant.module.css';
 
 type Caption = { role: 'You' | 'Assistant'; text: string; photoAttached?: boolean };
@@ -42,6 +45,15 @@ type Call = {
   partial: Partial<Record<Caption['role'], string>>;
   tools: Map<string, AbortController>;
 };
+
+type Recording = { context: AudioContext; stream?: MediaStream; node?: AudioWorkletNode; chunks: Uint8Array[]; bytes: number; timer?: number; };
+
+function disposeRecording(recording: Recording) {
+  window.clearTimeout(recording.timer);
+  if (recording.node) recording.node.port.onmessage = null;
+  recording.stream?.getTracks().forEach(track => track.stop());
+  void recording.context.close().catch(() => {});
+}
 
 const socketUrl = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
 
@@ -141,12 +153,39 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
   const galleryInput = useRef<HTMLInputElement | null>(null);
   const [photo, setPhoto] = useState('');
   const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const [language, setLanguage] = useState<AssistantLanguage>('auto');
+  const [expanded, setExpanded] = useState(false);
+  const expandedOnce = useRef(false);
+  const expandButton = useRef<HTMLButtonElement | null>(null);
+  const panel = useRef<HTMLElement | null>(null);
+  const recording = useRef<Recording | null>(null);
+  const transcription = useRef<AbortController | null>(null);
+  const speechRequest = useRef<AbortController | null>(null);
+  const audioUrlRef = useRef('');
+  const [audioUrl, setAudioUrl] = useState('');
+  const audioPlayer = useRef<HTMLAudioElement | null>(null);
+  const [cloudSuggested, setCloudSuggested] = useState(false);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    expandButton.current?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setExpanded(false);
+      if (event.key === 'Tab') {
+        const elements = [...(panel.current?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled):not([hidden]), select:not(:disabled), audio[controls], [tabindex="0"]') ?? [])].filter(el => el.getClientRects().length);
+        const first = elements[0], last = elements.at(-1);
+        if (first && last && event.shiftKey && (document.activeElement === first || !panel.current?.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
+        else if (first && last && !event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', onKey); if (previousFocus?.isConnected) previousFocus.focus(); else expandButton.current?.focus(); };
+  }, [expanded]);
 
   function setReadAloud(checked: boolean) {
-    if (checked && !current.current?.ready && (!window.speechSynthesis || !window.SpeechSynthesisUtterance)) {
-      setStatus('This browser can’t read replies aloud.');
-      return;
-    }
     readRepliesEnabled.current = checked;
     setReadReplies(checked);
     if (!checked) {
@@ -173,37 +212,140 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
   }
 
   function stopSpeaking() {
-    if (!speech.current) return;
-    speech.current = null;
-    window.speechSynthesis.cancel();
+    speechRequest.current?.abort();
+    speechRequest.current = null;
+    audioPlayer.current?.pause();
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    audioUrlRef.current = '';
+    setAudioUrl('');
+    if (speech.current) {
+      speech.current = null;
+      window.speechSynthesis?.cancel();
+    }
   }
 
-  function speak(text: string) {
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-    stopSpeaking();
-    const utterance = new SpeechSynthesisUtterance(text);
+  function speakWithDevice(text: string) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance || (language !== 'auto' && language !== 'en-ZA')) return false;
     const voices = window.speechSynthesis.getVoices();
-    const voice = voices.find(item => item.lang.toLowerCase() === 'en-za')
-      || voices.find(item => item.default && /^en[-_]/i.test(item.lang))
-      || voices.find(item => /^en[-_]/i.test(item.lang));
-    if (voice) utterance.voice = voice;
-    utterance.lang = voice?.lang || 'en-ZA';
-    const finish = () => {
-      if (speech.current !== utterance) return;
-      speech.current = null;
-    };
-    utterance.onend = finish;
-    utterance.onerror = finish;
+    // Web Speech does not expose voice gender. Only use clearly identified
+    // male English voices as an optional fallback, not a random default.
+    const voice = voices.find(item => /^en[-_]/i.test(item.lang) && /\b(male|david|daniel|mark|george|james|guy|ryan)\b/i.test(item.name));
+    if (!voice) return false;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.rate = .95;
     speech.current = utterance;
+    utterance.onend = utterance.onerror = () => { if (speech.current === utterance) speech.current = null; };
+    try { window.speechSynthesis.speak(utterance); return true; } catch { speech.current = null; return false; }
+  }
+
+  async function speak(text: string) {
+    stopSpeaking();
+    const controller = new AbortController();
+    speechRequest.current = controller;
+    const excerpt = text.length > maxSpeechCharacters ? text.slice(0, maxSpeechCharacters).replace(/\s+\S*$/, '') : text;
     try {
-      window.speechSynthesis.speak(utterance);
+      const response = await fetch('/api/assistant/voice', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'speak', text: excerpt, language }),
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/wav')) throw new Error('Voice unavailable');
+      const blob = await response.blob();
+      if (controller.signal.aborted || speechRequest.current !== controller) return;
+      const url = URL.createObjectURL(blob);
+      audioUrlRef.current = url;
+      setAudioUrl(url);
+      if (text.length > maxSpeechCharacters) setStatus('The first part is available aloud. Read the full reply below.');
     } catch {
-      finish();
+      if (!controller.signal.aborted && speechRequest.current === controller) {
+        const fallback = language === 'en-ZA' && speakWithDevice(excerpt);
+        setStatus(fallback ? 'AI voice unavailable; using a compatible device voice.' : 'Thabo’s AI voice is unavailable right now. You can still read the full reply.');
+      }
+    } finally {
+      if (speechRequest.current === controller) speechRequest.current = null;
+    }
+  }
+
+  async function finishCloudRecording() {
+    const call = recording.current;
+    if (!call) return;
+    recording.current = null;
+    disposeRecording(call);
+    if (!call.bytes) { setListening('off'); setStatus('No audio was captured. Check microphone access and try again.'); return; }
+    setListening('finishing');
+    setStatus('Transcribing your recording…');
+    const bytes = new Uint8Array(call.bytes);
+    let offset = 0;
+    for (const chunk of call.chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+    let binary = '';
+    for (let i=0;i<bytes.length;i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+    const controller = new AbortController();
+    transcription.current = controller;
+    try {
+      const response = await fetch('/api/assistant/voice', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode:'transcribe', audio:btoa(binary), language }),
+        signal: controller.signal,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'AI transcription unavailable.');
+      if (typeof result.transcript !== 'string' || !result.transcript.trim()) throw new Error('I didn’t catch that. Try a shorter recording.');
+      if (controller.signal.aborted) return;
+      setDraft(previous => [previous.trim(), result.transcript.trim()].filter(Boolean).join(' ').slice(0,1400));
+      setStatus('Check the transcript, then tap Send.');
+    } catch (error) {
+      if (!controller.signal.aborted) setStatus(error instanceof Error ? error.message : 'AI transcription failed. Try again or type your message.');
+    } finally {
+      if (transcription.current === controller) { transcription.current = null; setListening('off'); }
+    }
+  }
+
+  async function startCloudRecording() {
+    if (recording.current || recognition.current || transcription.current || pendingChat.current || current.current || preparingPhoto) return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.AudioWorkletNode) {
+      setStatus('This browser cannot record audio. Use a supported secure browser or type your message.');
+      return;
+    }
+    stopSpeaking();
+    const call: Recording = { context: new AudioContext(), chunks: [], bytes: 0 };
+    recording.current = call;
+    setListening('listening');
+    setStatus('Requesting microphone access…');
+    try {
+      await call.context.resume();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true } });
+      if (recording.current !== call) { stream.getTracks().forEach(track => track.stop()); return; }
+      call.stream = stream;
+      for (const track of stream.getAudioTracks()) track.onended = () => { if (recording.current === call) void finishCloudRecording(); };
+      await call.context.audioWorklet.addModule('/live-assistant-microphone.js');
+      if (recording.current !== call) return;
+      const node = new AudioWorkletNode(call.context, 'live-assistant-microphone');
+      call.node = node;
+      const silence = call.context.createGain();
+      silence.gain.value = 0;
+      node.port.onmessage = ({data}: MessageEvent<ArrayBuffer>) => {
+        if (recording.current !== call) return;
+        const chunk = new Uint8Array(data);
+        if (call.bytes + chunk.length > maxVoiceBytes) { void finishCloudRecording(); return; }
+        call.chunks.push(chunk); call.bytes += chunk.length;
+      };
+      call.context.createMediaStreamSource(stream).connect(node).connect(silence).connect(call.context.destination);
+      call.timer = window.setTimeout(() => void finishCloudRecording(), maxVoiceSeconds * 1000);
+      setStatus('Recording for AI transcription (up to 25 seconds). Tap Stop to finish.');
+    } catch (error) {
+      if (recording.current !== call) return;
+      recording.current = null; disposeRecording(call); setListening('off');
+      setStatus(error instanceof DOMException && error.name === 'NotAllowedError'
+        ? 'Microphone permission was denied. Allow it in your browser settings or type your message.'
+        : 'Recording could not start. Check microphone access or type your message.');
     }
   }
 
   function toggleMic() {
     if (pendingChat.current || current.current || preparingPhoto || listening === 'finishing') return;
+    if (recording.current) { void finishCloudRecording(); return; }
     const active = recognition.current;
     if (active) {
       setListening('finishing');
@@ -214,14 +356,13 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
 
     const browser: SpeechWindow = window as unknown as SpeechWindow;
     const Recognition = browser.SpeechRecognition || browser.webkitSpeechRecognition;
-    if (!Recognition) {
-      setStatus('Voice input is unavailable in this browser. You can still type your message here.');
-      return;
+    if (!Recognition || language === 'zu-ZA' || language === 'st-ZA' || cloudSuggested) {
+      void startCloudRecording(); return;
     }
 
     stopSpeaking();
     const microphone = new Recognition();
-    microphone.lang = 'en-ZA';
+    microphone.lang = language === 'auto' ? 'en-ZA' : language;
     microphone.continuous = false;
     microphone.interimResults = false;
     recognition.current = microphone;
@@ -236,12 +377,13 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     microphone.onerror = ({ error }) => {
       if (recognition.current !== microphone) return;
       failed = true;
+      setCloudSuggested(true);
       setListening('finishing');
       setStatus(error === 'not-allowed' || error === 'service-not-allowed'
         ? 'Allow microphone access to speak, or type your message here.'
         : error === 'no-speech'
-          ? 'I didn’t catch that. Tap the microphone and try again.'
-          : 'The microphone couldn’t finish. Try again or type your message.');
+          ? 'Device speech recognition did not catch that. Tap the microphone again to try AI recording.'
+          : 'Device speech recognition failed. Tap the microphone again to try AI recording.');
     };
     microphone.onend = () => {
       if (recognition.current !== microphone) return;
@@ -249,7 +391,8 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
       setListening('off');
       if (failed) return;
       if (!transcript) {
-        setStatus('I didn’t catch that. Tap the microphone and try again.');
+        setCloudSuggested(true);
+        setStatus('Device speech recognition did not catch that. Tap the microphone again to try AI recording.');
         return;
       }
       void sendMessage([draft.trim(), transcript].filter(Boolean).join(' ').slice(0, 1400));
@@ -262,7 +405,8 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     } catch {
       recognition.current = null;
       setListening('off');
-      setStatus('The microphone couldn’t start. Try again or type your message.');
+      setCloudSuggested(true);
+      setStatus('Device speech recognition could not start. Tap the microphone again to try AI recording.');
     }
   }
 
@@ -281,6 +425,11 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
 
   useEffect(() => () => {
     pendingChat.current?.abort();
+    transcription.current?.abort();
+    speechRequest.current?.abort();
+    if (recording.current) { disposeRecording(recording.current); recording.current = null; }
+    audioPlayer.current?.pause();
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
     const microphone = recognition.current;
     recognition.current = null;
     microphone?.abort();
@@ -294,7 +443,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
 
   useEffect(() => {
     if (scrollArea.current) scrollArea.current.scrollTop = scrollArea.current.scrollHeight;
-  }, [history, partial, answer, tools]);
+  }, [history, partial, answer, tools, expanded]);
 
   function completeCaption(call: Call, role: Caption['role']) {
     const text = call.partial[role]?.trim();
@@ -316,7 +465,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
   }
 
   async function start() {
-    if (current.current || pendingChat.current || recognition.current || photo || preparingPhoto) return;
+    if (current.current || pendingChat.current || recognition.current || recording.current || transcription.current || photo || preparingPhoto) return;
     stopSpeaking();
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.AudioWorkletNode) {
       setStatus('Your browser cannot start live audio. Use the guided assistant below.');
@@ -463,7 +612,8 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     const call = current.current;
     const attachedPhoto = call ? '' : photo;
     const text = message || (attachedPhoto ? 'Please help me work out what to do about the job in this photo.' : '');
-    if (!text || preparingPhoto || pendingChat.current || recognition.current || (call && !call.ready)) return;
+    if (!text || preparingPhoto || pendingChat.current || recognition.current || recording.current || transcription.current || (call && !call.ready)) return;
+    if (!expandedOnce.current && window.matchMedia('(max-width: 640px)').matches) { expandedOnce.current = true; setExpanded(true); }
     stopSpeaking();
     setDraft('');
     setPhoto('');
@@ -490,6 +640,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          language,
           turns: turns.slice(-12).map(({ role, text }) => ({ role, text })),
           photo: attachedPhoto ? attachedPhoto.slice(assistantPhotoPrefix.length) : undefined,
         }),
@@ -527,7 +678,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
         }
       }
       if (!fullReply.trim() && !controller.signal.aborted) throw new Error('Empty reply.');
-      if (readRepliesEnabled.current && !controller.signal.aborted && fullReply.trim()) speak(fullReply.trim());
+      if (readRepliesEnabled.current && !controller.signal.aborted && fullReply.trim()) void speak(fullReply.trim());
     } catch {
       if (!controller.signal.aborted) {
         setStatus('The assistant paused. Send your message again or use the guided tools below.');
@@ -547,8 +698,16 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     }
   }
 
-  return (
-    <section className={embedded ? `${styles.liveAssistant} ${styles.embeddedAssistant}` : styles.liveAssistant} aria-label={`${assistantName} conversation`}>
+  const content = (
+    <section ref={panel} role={expanded ? 'dialog' : undefined} aria-modal={expanded || undefined} className={expanded ? `${styles.liveAssistant} ${styles.expandedAssistant}` : embedded ? `${styles.liveAssistant} ${styles.embeddedAssistant}` : styles.liveAssistant} aria-label={`${assistantName} conversation`}>
+      <div className={styles.assistantToolbar}>
+        <label>Language <select value={language} disabled={sending || listening !== 'off' || phase !== 'idle'} onChange={event => { setLanguage(readAssistantLanguage(event.target.value)); setCloudSuggested(false); }}>
+          <option value="auto">Auto · multilingual</option><option value="en-ZA">English</option><option value="zu-ZA">isiZulu</option><option value="st-ZA">Sesotho</option>
+        </select></label>
+        <button ref={expandButton} type="button" onClick={() => { expandedOnce.current = true; setExpanded(value => !value); }} aria-label={expanded ? 'Exit full screen' : 'Expand conversation'}>
+          {expanded ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}{expanded ? 'Exit full screen' : 'Expand'}
+        </button>
+      </div>
       {!embedded && <p>{providerMode ? 'Ask about your invitations, availability or how to reply.' : 'Tell me what you need done, or ask how to offer your services.'}</p>}
       {providerMode && history.length === 0 && <div className={styles.assistantLinks}>
         <button type="button" disabled={sending || phase !== 'idle' || listening !== 'off'}
@@ -558,7 +717,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
       </div>}
       {status && <p role="status">{status}</p>}
       {needsSignIn && <Link href="/sign-in?next=/assistant">Sign in for live voice</Link>}
-      {(history.length > 0 || partial.You || partial.Assistant || answer || tools) && (
+      {(expanded || history.length > 0 || partial.You || partial.Assistant || answer || tools) && (
         <div ref={scrollArea} className={styles.liveTranscript} role="region" aria-label="Conversation" tabIndex={0}>
           {history.map(({ role, text, photoAttached }, index) => (
             <p key={index}><strong>{role==='Assistant'?assistantPersonalName:role}</strong>{photoAttached && <span className={styles.assistantPhotoLabel}>Photo attached</span>}{text}</p>
@@ -647,17 +806,20 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
           {listening === 'off' ? <Mic size={19} aria-hidden="true" /> : <Square size={17} aria-hidden="true" />}
         </button>}
       </form>
+      {audioUrl && <audio ref={audioPlayer} className={styles.assistantAudio} controls autoPlay src={audioUrl} aria-label="Thabo’s spoken reply" />}
       <div className={styles.assistantVoiceOptions}>
         <label className={styles.assistantReadAloud}>
           <input type="checkbox" checked={readReplies} onChange={event => setReadAloud(event.target.checked)} />
-          Read replies aloud
+          Read replies aloud with AI voice
         </label>
+        {phase === 'idle' && <button type="button" disabled={sending || preparingPhoto || listening !== 'off'} onClick={() => void startCloudRecording()}>Record with AI</button>}
         {allowVoice && <button type="button" disabled={sending || Boolean(photo) || preparingPhoto || listening !== 'off'}
           onClick={phase === 'idle' ? start : () => stop('Microphone off')}>
           {phase === 'idle' ? 'Talk live' : phase === 'starting' ? 'Cancel connection' : 'End live voice'}
         </button>}
       </div>
-      <p className={styles.assistantPrivacy}>Keep private contact details out of chat. <Link href="/privacy-policy">Privacy notice</Link></p>
+      <p className={styles.assistantPrivacy}>AI recordings and spoken replies are processed by Google when you choose voice features. Keep private contact details out of chat. <Link href="/privacy-policy">Privacy notice</Link></p>
     </section>
   );
+  return expanded ? createPortal(content, document.body) : content;
 }

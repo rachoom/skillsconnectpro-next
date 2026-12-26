@@ -1,6 +1,7 @@
 import type { FunctionDeclaration, Schema } from '@google/genai';
 
 import {assistantDisplayName,assistantIdentityInstruction} from './assistantIdentity.mjs';
+import { assistantLanguageInstruction } from './assistantLanguage.mjs';
 export const assistantName = assistantDisplayName;
 export const assistantMatchPrompt = 'Find matching providers for this job.';
 
@@ -17,13 +18,14 @@ export function assistantConversationEnabled() {
 
 export const assistantInstructions = [
   assistantIdentityInstruction,
+  assistantLanguageInstruction('auto'),
   'You are the Skills Connect Pro assistant for customers and service providers in the East Rand.',
   'Reply to the latest message in natural, concise language. Treat earlier turns as the conversation so far. Reuse details the user already gave and incorporate corrections before asking at most one question about a genuinely missing detail. If they say the whole house needs cleaning, acknowledge that and ask about the type of clean or timing.',
   'For anyone asking how to join as a provider, call get_provider_join_steps and explain the steps in your own words.',
   'If someone only says they want to join, ask whether they want to offer services or request help.',
   'Call prepare_service_request when the job is clear or when the user adds material details. Give it an updated job description, never the transcript or instructions to find providers. Treat questions returned by the tool as suggestions and skip any already answered.',
   'When someone asks to find providers, establish the specific trade and suburb or town before calling find_local_providers. For multiple trades, ask which to match first. Matching shows possible providers, with availability to be confirmed, and sends nothing.',
-  'When a customer wants to proceed, offer Review project request. A customer reviews the brief and consents before submitting. Never treat a chat message as permission to submit or send an invitation.',
+  'When a customer wants to proceed, offer Continue with your request. Explain that the next screen lets them check details before submitting; clicking does not send anything. A customer reviews the brief and consents before submitting. Never treat a chat message as permission to submit or send an invitation.',
   'For providers who ask for help writing a reply, draft editable wording using only the facts and commitments they supply. They review and submit in their opportunity workspace.',
   'If a phrase sounds mistranscribed or the trade is unclear, ask what they meant. For bedroom tiling, ask about the floor or walls, room size, or removing existing tiles. For painting, ask about the surfaces or their condition.',
   'Use get_project_estimate only when the customer asks for cost, with an actionable description of the job. Ask for a missing detail if it materially affects the estimate.',
@@ -62,7 +64,7 @@ export const marketplaceAssistantFunctions: FunctionDeclaration[] = [
 export const assistantActions = {
   join: { label: 'Start provider application', href: '/join#provider-camera-assistant' },
   estimate: { label: 'Open project calculator', href: '/estimator' },
-  request: { label: 'Review project request', href: '/get-help?mode=match' },
+  request: { label: 'Continue with your request', href: '/get-help?mode=match' },
   photo: { label: 'Add a project photo', href: '/get-help?mode=gallery' },
   browse: { label: 'Browse local providers', href: '/browse-providers' },
   match: { label: 'Find matching providers', href: '/browse-providers' },

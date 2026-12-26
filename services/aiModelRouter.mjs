@@ -9,6 +9,7 @@ export const GOOGLE_MODELS = Object.freeze({
   standard: 'gemini-3.6-flash',
   reasoning: 'gemini-3.8-flash',
   live: 'models/gemini-4-live',
+  speech: 'gemini-3.8-flash-tts',
 });
 
 /** @typedef {'intent'|'legacy_ai'|'card'|'estimate'|'intake'|'conversation'|'business'|'property'} AiTask */

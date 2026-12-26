@@ -13,6 +13,7 @@ export const liveAssistantSetup = {
   generationConfig: {
     responseModalities: ['AUDIO'],
     maxOutputTokens: 400,
+    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } } },
   },
   systemInstruction: { parts: [{ text: assistantInstructions }] },
   inputAudioTranscription: {},

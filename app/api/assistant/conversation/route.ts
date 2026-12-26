@@ -1,3 +1,4 @@
+import { assistantLanguageInstruction, guidedLanguage, localizedOutage, readAssistantLanguage, type AssistantLanguage } from '@/services/assistantLanguage.mjs';
 import { routeAi, withRoutingBudget } from '@/services/aiModelRouter.mjs';
 import { GoogleGenAI, ThinkingLevel, type Content } from '@google/genai';
 import { NextResponse } from 'next/server';
@@ -35,8 +36,9 @@ function readPhoto(value: unknown): string | null {
 const photoFallback = 'Photo analysis is temporarily unavailable. You can retry or continue with your written details.';
 const textFallback = 'Live AI is temporarily unavailable. You’re using the guided assistant.';
 
-function guided(turns: AssistantTurn[], options: { notice?: string; photo?: boolean; answer?: ReturnType<typeof guidedMarketplaceReply> } = {}) {
-  const answer = options.answer ?? guidedMarketplaceReply(turns);
+function guided(turns: AssistantTurn[], options: { notice?: string; photo?: boolean; answer?: ReturnType<typeof guidedMarketplaceReply>; language?: AssistantLanguage } = {}) {
+  const unavailable = localizedOutage(options.language ?? 'auto', turns.at(-1)?.text ?? '');
+  const answer: ReturnType<typeof guidedMarketplaceReply> = options.answer ?? (unavailable ? { text: unavailable, tool: { actions: ['request'] } } : guidedMarketplaceReply(turns));
   const lines: AssistantEvent[] = [
     ...(options.notice ? [{ notice: options.notice, retryPhoto: options.photo }] : []),
     { delta: answer.text },
@@ -58,6 +60,8 @@ export async function POST(request: Request) {
   try {
     const body = await readBoundedJson(request, 120_000 + assistantPhotoBase64Limit);
     const turns = readTurns(body.turns);
+    const language = readAssistantLanguage(body.language);
+    const preferredLanguage = guidedLanguage(language, turns.at(-1)?.text);
     if (turns.at(-1)?.role !== 'You') return NextResponse.json({ error: 'Write a message to get started.' }, { status: 400 });
     const photo = readPhoto(body.photo);
     if (body.photo !== undefined && !photo) {
@@ -67,12 +71,12 @@ export async function POST(request: Request) {
     const limited = await enforcePublicRequestLimit(request, 'assistant_chat', 40);
     if (limited) {
       logFailure('request_limit', limited);
-      return guided(turns, { photo: Boolean(photo), notice: limited.status === 429
+      return guided(turns, { language, photo: Boolean(photo), notice: limited.status === 429
         ? 'You’ve sent several messages recently. Try again later or use the guided options below.'
         : photo ? 'Photo analysis is paused while the project service reconnects.' : textFallback });
     }
-    if (!photo && isAssistantIdentityQuestion(turns.at(-1)!.text)) return guided(turns,{answer:{text:assistantIdentityReply()}});
-    if (!photo) {
+    if (!photo && preferredLanguage === 'en-ZA' && isAssistantIdentityQuestion(turns.at(-1)!.text)) return guided(turns,{answer:{text:assistantIdentityReply()}});
+    if (!photo && preferredLanguage === 'en-ZA') {
       const workspace = await assistantWorkspaceReply(turns.at(-1)!.text);
       if (workspace) return guided(turns, { answer: workspace });
     }
@@ -80,7 +84,7 @@ export async function POST(request: Request) {
     const key = process.env.GEMINI_API_KEY;
     if (!key) {
       logFailure('model_key');
-      return guided(turns, { photo: Boolean(photo), notice: photo ? photoFallback : textFallback });
+      return guided(turns, { language, photo: Boolean(photo), notice: photo ? photoFallback : textFallback });
     }
     const decision = routeAi('conversation', { text: turns.at(-1)!.text, hasImage: Boolean(photo), historyCount: turns.length - 1 });
     const model = decision.model;
@@ -94,7 +98,7 @@ export async function POST(request: Request) {
         : reason?.code === 'AI_USAGE_LIMIT' || reason?.code === 'AI_PLATFORM_BUDGET'
           ? 'The AI assistant has reached its current allowance. You can still continue with the guided options below.'
           : photo ? photoFallback : textFallback;
-      return guided(turns, { photo: Boolean(photo), notice });
+      return guided(turns, { language, photo: Boolean(photo), notice });
     }
     const reservation = usage.reservation;
     const ai = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: photo ? 24_000 : 17_000 } });
@@ -134,6 +138,7 @@ export async function POST(request: Request) {
               config: {
                 systemInstruction: [
                   assistantIdentityInstruction,
+                  assistantLanguageInstruction(language),
                   'You are the Skills Connect Pro project photo assistant.',
                   'Use the attached photo and the customer’s latest question. Briefly describe relevant visible features and relate them to the requested work.',
                   'Ask one useful follow-up. Be clear if the photo is unclear or does not show the area requested.',
@@ -161,7 +166,7 @@ export async function POST(request: Request) {
             const tools = round < 2 ? [{ functionDeclarations: marketplaceAssistantFunctions }] : undefined;
             const replies = await ai.models.generateContentStream({
               model, contents,
-              config: { systemInstruction: assistantInstructions, tools, abortSignal: signal,
+              config: { systemInstruction: assistantInstructions + ' ' + assistantLanguageInstruction(language), tools, abortSignal: signal,
                 maxOutputTokens: decision.maxOutputTokens, thinkingConfig: { thinkingLevel: ThinkingLevel[decision.thinking] } },
             });
             calledModel = true;
@@ -210,7 +215,8 @@ export async function POST(request: Request) {
           }
           if (!signal.aborted) {
             if (!emittedText) {
-              const answer = guidedMarketplaceReply(turns);
+              const unavailable = localizedOutage(language, turns.at(-1)?.text ?? '');
+              const answer = unavailable ? { text: unavailable, tool: { actions: ['request' as const] } } : guidedMarketplaceReply(turns);
               emit({ notice: photo ? photoFallback : textFallback, retryPhoto: Boolean(photo) });
               emit({ delta: answer.text });
               if (answer.tool) emit({ tool: answer.tool });
