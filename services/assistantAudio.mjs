@@ -17,3 +17,20 @@ export function pcmWav(pcm, sampleRate) {
   view.setUint32(40,pcm.byteLength,true); wav.set(pcm,44);
   return wav;
 }
+
+// Gemini 3.8 TTS unary responses are already WAV; older responses may be PCM.
+// Never wrap a complete WAV as if its RIFF header were audio samples.
+/** @param {Uint8Array} bytes @param {string} mimeType */
+export function normalizeSpeechAudio(bytes, mimeType) {
+  if (!bytes.byteLength || bytes.byteLength > 8_640_044) throw new Error('Invalid speech size.');
+  if (/^audio\/(?:wav|wave|x-wav)(?:;|$)/i.test(mimeType)) {
+    if (bytes.byteLength <= 44 || String.fromCharCode(...bytes.subarray(0,4)) !== 'RIFF' ||
+      String.fromCharCode(...bytes.subarray(8,12)) !== 'WAVE') throw new Error('Invalid WAV audio.');
+    return Uint8Array.from(bytes);
+  }
+  if (/^audio\/(?:l16|pcm)(?:;|$)/i.test(mimeType)) {
+    const rate = Number(mimeType.match(/(?:;|\s)rate=(\d+)/i)?.[1] || 24000);
+    return pcmWav(bytes, rate);
+  }
+  throw new Error('Unsupported speech audio.');
+}
