@@ -8,7 +8,7 @@ export function propertyScrollTarget({tab='overview',filter='',enabled=true,canM
   case 'units':return canManage?'pm-form-unit':'pm-records-units';
   case 'tenants':return canManage?'pm-form-tenant':'pm-records-tenants';
   case 'leases':return canManage?'pm-form-tenancy':'pm-records-leases';
-  case 'rent':return canFinance?'pm-form-ledger':'pm-records-rent';
+  case 'rent':return 'pm-records-rent';
   case 'utilities':return canFinance?(hasMeters?'pm-form-reading':'pm-form-meter'):'pm-records-utilities';
   case 'expenses':return canFinance?'pm-form-expense':'pm-records-expenses';
   case 'maintenance':return canManage?'pm-form-maintenance':'pm-records-maintenance';
@@ -19,3 +19,4 @@ export function propertyScrollTarget({tab='overview',filter='',enabled=true,canM
   default:return 'pm-overview';
  }
 }
+

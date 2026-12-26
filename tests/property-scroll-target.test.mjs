@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 const src=readFileSync(new URL('../app/business/property/property-portal.tsx',import.meta.url),'utf8');
 
 test('each editable function opens the appropriate form or working controls',()=>{
- const expected={overview:'pm-overview',sites:'pm-form-site',units:'pm-form-unit',tenants:'pm-form-tenant',leases:'pm-form-tenancy',rent:'pm-form-ledger',utilities:'pm-form-reading',expenses:'pm-form-expense',maintenance:'pm-form-maintenance',documents:'pm-form-document',reports:'pm-records-reports',assistant:'pm-form-assistant',settings:'pm-form-settings'};
+ const expected={overview:'pm-overview',sites:'pm-form-site',units:'pm-form-unit',tenants:'pm-form-tenant',leases:'pm-form-tenancy',rent:'pm-records-rent',utilities:'pm-form-reading',expenses:'pm-form-expense',maintenance:'pm-form-maintenance',documents:'pm-form-document',reports:'pm-records-reports',assistant:'pm-form-assistant',settings:'pm-form-settings'};
  for(const [tab,target] of Object.entries(expected))assert.equal(propertyScrollTarget({tab,canManage:true,canFinance:true,owner:true,hasMeters:true}),target);
  assert.equal(propertyScrollTarget({tab:'utilities',canFinance:true,hasMeters:false}),'pm-form-meter');
 });
@@ -30,4 +30,24 @@ test('local tile navigation and edit actions request the actual section without 
  assert.match(src,/scrollOnSelect=\{false\}/);
  assert.match(src,/function editRecord\(action:string,values:Row\)\{setEditing\(values\);jump\('pm-form-'\+action\);\}/);
  for(const action of ['site','unit','tenant'])assert.ok(src.includes("editRecord('"+action+"'"));
+});
+
+
+test('Thabo moves to the next visible step and opens records rather than a manual form',()=>{
+ for(const id of ['pm-assistant-preview','pm-assistant-answer','pm-assistant-result']){
+  assert.ok(src.includes('id="'+id+'" tabIndex={-1} data-property-scroll-target'));
+  assert.ok(src.includes("jump('"+id+"')"));
+ }
+ assert.match(src,/function openRecordedLedger\(result:RentResult\)\{[\s\S]*?go\('rent','','pm-records-rent'\);[\s\S]*?setPeriod\(result.month.slice\(0,7\)\);[\s\S]*?setSelectedLease\(result.tenancyId\|\|''\);/);
+ assert.match(src,/onClick=\{\(\)=>openRecordedLedger\(rentResult\)\}/);
+ assert.equal(propertyScrollTarget({tab:'rent',canFinance:true}),'pm-records-rent');
+ assert.ok(src.includes("jump('pm-form-ledger')"));
+ assert.ok(src.includes("jump('pm-form-monthly_rent')"));
+});
+
+test('rental document return links target the ledger and the acknowledgement has the correct print label',()=>{
+ const statement=readFileSync(new URL('../app/business/property/statement/[id]/page.tsx',import.meta.url),'utf8');
+ const receipt=readFileSync(new URL('../app/business/property/receipt/[id]/page.tsx',import.meta.url),'utf8');
+ for(const document of [statement,receipt])assert.ok(document.includes("'&tab=rent'"));
+ assert.ok(receipt.includes('Print / save acknowledgement'));
 });

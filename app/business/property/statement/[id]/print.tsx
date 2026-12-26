@@ -1,2 +1,3 @@
 'use client';
-export function PrintStatement(){return <button onClick={()=>window.print()} style={{padding:'12px 20px',marginTop:20,borderRadius:10,background:'#ffda20',color:'#111'}}>Print / save statement</button>;}
+import doc from '../../rental-document.module.css';
+export function PrintStatement({label='Print / save statement'}:{label?:string}={}){return <button className={doc.printButton} onClick={()=>window.print()}>{label}</button>;}
