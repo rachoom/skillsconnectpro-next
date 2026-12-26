@@ -1,3 +1,4 @@
+import { AI_ROUTER_POLICY_VERSION, routeAi, withRoutingBudget } from '@/services/aiModelRouter.mjs';
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
 import { customerProjectUsage, readAiResponseCache, releaseAiUsage, reserveAiUsage, settleAiUsage, type UsageReservation, withAiUsageCookie, writeAiResponseCache } from '@/services/aiUsageGuard';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
@@ -451,13 +452,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const cacheSource = JSON.stringify({ description, image, answers, questionsAlreadyAsked });
+    const decision = routeAi('intake', { text: description, hasImage: Boolean(image), historyCount: answers.length, floorPlan: isFloorPlanRequest(description + ' ' + answers.map(item => item.answer).join(' ')) });
+    const cacheSource = JSON.stringify({ router: AI_ROUTER_POLICY_VERSION, model: decision.model, description, image, answers, questionsAlreadyAsked });
     const cachedAssessment = await readAiResponseCache<IntakeAssessment>('project_assessment', cacheSource);
     if (cachedAssessment) {
       return intakeResponse(cachedAssessment, false, description, answers, questionsAlreadyAsked);
     }
 
-    const guarded = await reserveAiUsage(request, customerProjectUsage(Boolean(image)));
+    const guarded = await reserveAiUsage(request, withRoutingBudget(customerProjectUsage(Boolean(image)), decision));
     if (!guarded.allowed) {
       const details = await guarded.response.json().catch(() => ({}));
       const notice = details.code === 'AI_PHOTO_LIMIT'
@@ -542,17 +544,17 @@ Rules:
 
     const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: image ? 25_000 : 15_000 } });
     const response = await ai.models.generateContent({
-      model: 'gemini-3.6-flash',
+      model: decision.model,
       contents,
       config: {
         responseMimeType: 'application/json',
-        maxOutputTokens: 1100,
-        thinkingConfig: !image && !isFloorPlanRequest(description) ? { thinkingLevel: ThinkingLevel.MINIMAL } : undefined,
+        maxOutputTokens: decision.maxOutputTokens,
+        thinkingConfig: { thinkingLevel: ThinkingLevel[decision.thinking] },
       },
     });
 
-    const assessment = normaliseAssessment(parseModelJson(response.text ?? '{}'), 'gemini-3.6-flash');
-    await settleAiUsage(reservation, 'gemini-3.6-flash', response);
+    await settleAiUsage(reservation, decision.model, response);
+    const assessment = normaliseAssessment(parseModelJson(response.text ?? '{}'), decision.model);
     await writeAiResponseCache('project_assessment', cacheSource, assessment);
     return withAiUsageCookie(intakeResponse(
       assessment,

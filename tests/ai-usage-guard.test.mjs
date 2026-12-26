@@ -20,18 +20,18 @@ test('AI budget migration keeps the ledger server-only and atomically reserves m
   assert.match(cacheMigration, /revoke all on public\.ai_response_cache from public, anon, authenticated/i);
 });
 
-test('AI routes reserve usage, settle actual tokens and use Lite for inexpensive classification', () => {
+test('AI routes reserve routed usage, settle selected model and preserve cache', () => {
   const estimate = read('../app/api/estimate/route.ts');
   const assessment = read('../app/api/project-intake/assess-v2/route.ts');
   const legacyAssessment = read('../app/api/project-intake/assess/route.ts');
   const intent = read('../app/api/ai/intent/route.ts');
   const card = read('../app/api/onboarding/extract-card/route.ts');
-  assert.match(estimate, /reserveAiUsage\(req, customerProjectUsage/);
-  assert.match(estimate, /settleAiUsage\(reservation, 'gemini-3\.6-flash'/);
-  assert.match(assessment, /maxOutputTokens: 1100/);
-  assert.match(legacyAssessment, /reserveAiUsage\(request, customerProjectUsage/);
-  assert.match(intent, /model: 'gemini-3\.5-flash-lite'/);
-  assert.match(card, /model: 'gemini-3\.5-flash-lite'/);
+  assert.match(estimate, /reserveAiUsage\(req, withRoutingBudget\(customerProjectUsage/);
+  assert.match(estimate, /settleAiUsage\(reservation, decision\.model/);
+  assert.match(assessment, /maxOutputTokens: decision\.maxOutputTokens/);
+  assert.match(legacyAssessment, /reserveAiUsage\(request, withRoutingBudget\(customerProjectUsage/);
+  assert.match(intent, /model: decision\.model/);
+  assert.match(card, /model: decision\.model/);
 });
 
 test('AI cost guard stores only HMAC hashes and sets an HttpOnly session cookie', () => {
@@ -41,4 +41,14 @@ test('AI cost guard stores only HMAC hashes and sets an HttpOnly session cookie'
   assert.match(guard, /AI_MONTHLY_BUDGET_CENTS \|\| 50_000/);
   assert.match(guard, /AI_COST_ZAR_PER_USD/);
   assert.match(guard, /readAiResponseCache/);
+});
+
+test('router budget is capped at R500, bills thinking and does not silently clip actual settlement', () => {
+  const guard = read('../services/aiUsageGuard.ts');
+  assert.match(guard, /Math\.min\(50_000, Math\.round\(value\)\)/);
+  assert.match(guard, /usage\.thoughtsTokenCount/);
+  assert.match(guard, /process\.env\.NODE_ENV === 'production' \|\|/);
+  const settlement = read('../supabase/migrations/202612260001_ai_router_actual_settlement.sql');
+  assert.match(settlement, /v_actual := p_settled_cents/);
+  assert.match(settlement, /pg_advisory_xact_lock/);
 });
