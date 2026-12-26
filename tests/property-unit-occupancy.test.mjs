@@ -16,8 +16,10 @@ test('new and existing rental units can select physical occupancy independent of
 });
 test('occupied and vacant filters reflect stored physical state and live tenancy',()=>{
  const portal=read('app/business/property/property-portal.tsx');
- assert.match(portal,/leaseOccupied=new Set/);
- assert.match(portal,/units\.filter\(u=>u\.occupancy_status==='occupied'\)/);
+ assert.match(portal,/portfolioOccupancy\(d,now\(\)\)/);
+ const shared=read('services/propertyAnswers.mjs');
+ assert.match(shared,/leaseOccupied=new Set/);
+ assert.match(shared,/u\.occupancy_status==='occupied'\|\|leaseOccupied\.has\(u\.id\)/);
  assert.match(portal,/filter==='occupied'\?occupied\.has\(u\.id\):!occupied\.has\(u\.id\)/);
  assert.match(portal,/Occupancy rate/);
 });

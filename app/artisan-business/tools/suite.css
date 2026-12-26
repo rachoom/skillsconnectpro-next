@@ -60,3 +60,8 @@ html[data-scp-theme] [data-provider-document][data-workspace-shell] article :is(
   html[data-scp-theme] [data-provider-document][data-workspace-shell] {background:#fff!important;}
   [data-provider-document] article {box-shadow:none!important;border-radius:0!important;break-inside:avoid;}
 }
+
+body:has([data-provider-document]) [data-scp-app-navigation]{display:none!important;}
+[data-provider-document] button,[data-provider-document] a{max-width:100%;overflow-wrap:anywhere;}
+[data-provider-document] article{color-scheme:light;}
+@media print{[data-provider-document] article{break-inside:auto;}[data-provider-document] tr{break-inside:avoid;}}

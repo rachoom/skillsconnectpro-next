@@ -38,7 +38,7 @@ test('AI cost guard stores only HMAC hashes and sets an HttpOnly session cookie'
   const guard = read('../services/aiUsageGuard.ts');
   assert.match(guard, /createHmac\('sha256'/);
   assert.match(guard, /httpOnly: true/);
-  assert.match(guard, /AI_MONTHLY_BUDGET_CENTS \|\| 50_000/);
+  assert.ok(guard.includes("monthlyLimitCents(process.env.AI_MONTHLY_BUDGET_CENTS)"));
   assert.match(guard, /AI_COST_ZAR_PER_USD/);
   assert.match(guard, /readAiResponseCache/);
 });

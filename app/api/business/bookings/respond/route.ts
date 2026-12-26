@@ -40,7 +40,8 @@ export async function POST(request:Request){
    proposed_notes:typeof body.note==='string'?body.note.trim().slice(0,500):null,
    responded_at:new Date().toISOString(),updated_at:new Date().toISOString()
   }).eq('id',booking.id).eq('response_token_hash',hash).eq('status','pending').select('id').maybeSingle();
-  if(updated.error||!updated.data)return send('This booking has already been answered.',409);
+  if(updated.error?.code==='55P03')return send('The request is being updated. Refresh before replying.',409);
+  if(updated.error||!updated.data)return send('This booking is no longer open for replies.',409);
   const act=await db.from('business_activity').insert({organisation_id:booking.organisation_id,request_id:booking.request_id,actor_id:null,
    event_type:'contractor_booking_reply',detail:decision==='accept'?'Contractor accepted the booking.':decision==='decline'?'Contractor declined the booking.':'Contractor suggested another date or time.'});
   if(act.error)console.error('Booking response audit failed:',act.error.message);
