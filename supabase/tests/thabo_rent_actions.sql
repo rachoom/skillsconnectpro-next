@@ -1,0 +1,59 @@
+-- Run in isolated staging only. Fixtures and all ledger writes roll back.
+begin;
+select set_config('qa.owner',gen_random_uuid()::text,true),set_config('qa.viewer',gen_random_uuid()::text,true),set_config('qa.other',gen_random_uuid()::text,true);
+insert into auth.users(id,email,email_confirmed_at)
+select id::uuid,'thabo-qa-'||id||'@example.invalid',now() from unnest(array[current_setting('qa.owner'),current_setting('qa.viewer'),current_setting('qa.other')]) id;
+set local role authenticated;
+select set_config('request.jwt.claim.sub',current_setting('qa.owner'),true);
+select set_config('qa.org',public.business_create('Thabo QA Rollback','Property management')::text,true);
+select public.pm_mutate(current_setting('qa.org')::uuid,'activate','{}');
+select set_config('qa.site',(public.pm_mutate(current_setting('qa.org')::uuid,'site','{"name":"QA Court"}')->>'id'),true);
+select set_config('qa.unit',(public.pm_mutate(current_setting('qa.org')::uuid,'unit',jsonb_build_object('siteId',current_setting('qa.site'),'name','QA Unit 1','rentCents',500000))->>'id'),true);
+select set_config('qa.tenant',(public.pm_mutate(current_setting('qa.org')::uuid,'tenant','{"name":"Fictional QA Tenant"}')->>'id'),true);
+select set_config('qa.lease',(public.pm_mutate(current_setting('qa.org')::uuid,'tenancy',jsonb_build_object('unitId',current_setting('qa.unit'),'tenantId',current_setting('qa.tenant'),'startsOn',(now() at time zone 'Africa/Johannesburg')::date-50,'rentCents',500000,'dueDay',1))->>'id'),true);
+reset role;
+insert into public.business_memberships(organisation_id,user_id,role) values(current_setting('qa.org')::uuid,current_setting('qa.viewer')::uuid,'viewer'),(current_setting('qa.org')::uuid,current_setting('qa.other')::uuid,'finance');
+set local role authenticated;
+do $$
+declare o uuid:=current_setting('qa.org')::uuid; t uuid:=current_setting('qa.lease')::uuid;
+ a jsonb; b jsonb; p uuid; stale uuid; cancelled uuid; expired uuid; date_today date:=(now() at time zone 'Africa/Johannesburg')::date;
+begin
+ if has_table_privilege('authenticated','public.pm_thabo_rent_actions','SELECT') or has_function_privilege('anon','public.pm_thabo_prepare_rent(uuid,uuid,bigint,bigint)','EXECUTE') or has_function_privilege('authenticated','public.pm_thabo_rent_snapshot(uuid,uuid,bigint,bigint,date)','EXECUTE') then raise exception 'Unsafe direct privilege';end if;
+ a:=public.pm_thabo_prepare_rent(o,t,500000,200000);p:=(a->>'id')::uuid;
+ if (a->>'balanceAfter')::bigint<>300000 or exists(select 1 from public.pm_ledger where organisation_id=o) then raise exception 'Preview altered ledger or incorrect balance';end if;
+ perform set_config('request.jwt.claim.sub',current_setting('qa.viewer'),true);
+ begin perform public.pm_thabo_finish_rent(o,p,true);raise exception 'viewer write accepted';exception when raise_exception then if sqlerrm<>'Finance permission required' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',current_setting('qa.other'),true);
+ begin perform public.pm_thabo_finish_rent(o,p,true);raise exception 'other actor token accepted';exception when raise_exception then if sqlerrm<>'Action unavailable' then raise;end if;end;
+ begin perform public.pm_thabo_prepare_rent(gen_random_uuid(),t,500000,200000);raise exception 'foreign organisation accepted';exception when raise_exception then if sqlerrm<>'Finance permission required' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',current_setting('qa.owner'),true);
+ begin perform public.pm_thabo_prepare_rent(o,t,499999,200000);raise exception 'mismatched rent accepted';exception when raise_exception then if sqlerrm not like 'Requested rent differs%' then raise;end if;end;
+ b:=public.pm_thabo_finish_rent(o,p,true);
+ if b->>'status'<>'recorded' or (b->>'balanceAfter')::bigint<>300000 or (select count(*) from public.pm_ledger where organisation_id=o)<>2
+ or not exists(select 1 from public.pm_ledger where id=(b->>'chargeId')::uuid and kind='rent' and amount_cents=500000)
+ or not exists(select 1 from public.pm_ledger where id=(b->>'receiptId')::uuid and kind='payment' and amount_cents=-200000)
+ or (select count(*) from public.pm_audit where organisation_id=o and action in ('thabo_rent_charge','thabo_rent_receipt'))<>2 then raise exception 'Ledger or audit result incorrect';end if;
+ b:=public.pm_thabo_finish_rent(o,p,true);
+ if b->>'replayed'<>'true' or (select count(*) from public.pm_ledger where organisation_id=o)<>2 then raise exception 'Replay duplicated entries';end if;
+ begin perform public.pm_thabo_prepare_rent(o,t,500000,0);raise exception 'duplicate charge accepted';exception when raise_exception then if sqlerrm not like 'Rent is already recorded%' then raise;end if;end;
+ begin perform public.pm_thabo_prepare_rent(o,t,0,200000);raise exception 'duplicate receipt accepted';exception when raise_exception then if sqlerrm not like 'A matching receipt%' then raise;end if;end;
+ cancelled:=(public.pm_thabo_prepare_rent(o,t,0,10000)->>'id')::uuid;
+ perform public.pm_thabo_finish_rent(o,cancelled,false);
+ begin perform public.pm_thabo_finish_rent(o,cancelled,true);raise exception 'cancelled action accepted';exception when raise_exception then if sqlerrm not like 'Action expired or cancelled%' then raise;end if;end;
+ stale:=(public.pm_thabo_prepare_rent(o,t,0,15000)->>'id')::uuid;
+ perform public.pm_mutate(o,'ledger',jsonb_build_object('kind','payment','tenancyId',t,'amountCents',2000,'date',date_today,'description','QA manual receipt','key',gen_random_uuid(),'confirm',true));
+ begin perform public.pm_thabo_finish_rent(o,stale,true);raise exception 'stale action accepted';exception when raise_exception then if sqlerrm not like 'The tenancy or ledger changed%' then raise;end if;end;
+ if (select count(*) from public.pm_ledger where organisation_id=o)<>3 then raise exception 'unexpected ledger writes';end if;
+ expired:=(public.pm_thabo_prepare_rent(o,t,0,16000)->>'id')::uuid;
+ perform set_config('qa.expired',expired::text,true);
+end $$;
+reset role;
+update public.pm_thabo_rent_actions set expires_at=now()-interval '1 second' where id=current_setting('qa.expired')::uuid;
+set local role authenticated;
+do $$begin
+ begin perform public.pm_thabo_finish_rent(current_setting('qa.org')::uuid,current_setting('qa.expired')::uuid,true);raise exception 'expired action accepted';
+ exception when raise_exception then if sqlerrm not like 'Action expired or cancelled%' then raise;end if;end;
+end$$;
+reset role;
+select 'PASS: preview, atomic posting, R3000 balance, audit, replay, duplicate prevention, permissions, cancellation, expiry, stale ledger' as result;
+rollback;
