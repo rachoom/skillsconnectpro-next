@@ -16,3 +16,5 @@ Run node --test tests/property-rent-actions.test.mjs and npm run build. Apply th
 
 ## Next
 Benchmark language and intent extraction models (Luna/Sol/Gemini) against a larger synthetic corpus, including compound requests and ambiguity. Keep all model outputs strictly as draft intent proposals, never as confirmation. Extend to other property operations only through separate allowlisted, validated functions.
+
+The pilot's branch-specific Vercel preview uses the isolated staging public URL and publishable/anonymous keys. Privileged server DB and Gemini credentials are intentionally disabled for this preview; do not use it to test admin, external sending or paid AI. The staging schema also has a separately existing `pm_assistant_rent_payment` routine: reconcile overlapping implementations before any production migration; this pilot neither changes nor invokes that routine.
