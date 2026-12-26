@@ -225,3 +225,11 @@
   :global(html[data-scp-theme='light']) .page .hero { --workspace-heading:var(--scp-glow-highlight); --workspace-gold:var(--scp-glow-gold); }
   :global(html[data-scp-theme='light']) .page .hero h1 { color:var(--scp-glow-highlight) !important; }
 }
+
+
+/* Assistant actions have the SCP gold treatment, independent of workspace accent. */
+.thaboPanel .primary{background:linear-gradient(115deg,#ffefb3 0%,#efbf62 62%,#d89d42 100%);color:#21160c;border:1px solid #f1ce84;box-shadow:0 4px 18px #d7a74a20;min-height:44px}
+.thaboPanel .thaboCancel{background:transparent;border:1px solid var(--scp-glow-edge,#a18c56);color:inherit;border-radius:10px;padding:12px 16px;min-height:44px;cursor:pointer}
+.thaboPanel .thaboResult{padding:20px;line-height:1.6}
+.thaboResult .primary{display:block;width:min(100%,22rem);margin-top:12px}
+.thaboPanel [data-property-scroll-target]:focus-visible{outline:2px solid #e5bc6a;outline-offset:4px}
