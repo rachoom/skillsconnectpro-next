@@ -1,4 +1,4 @@
--- First Thabo action slice. Do not apply to production without independent release approval.
+-- First Thabo action slice. Install together with the controlled-pilot follow-up migration.
 -- Only bounded rent/receipt operations. No payment initiation; no arbitrary SQL.
 create table public.pm_thabo_rent_actions (
  id uuid primary key default gen_random_uuid(),
@@ -139,5 +139,6 @@ begin
  update public.pm_thabo_rent_actions set completed_at=now(),result=v_result where id=a.id;
  return v_result;
 end $$;
-revoke all on function public.pm_thabo_prepare_rent(uuid,uuid,bigint,bigint),public.pm_thabo_finish_rent(uuid,uuid,boolean) from public,anon;
-grant execute on function public.pm_thabo_prepare_rent(uuid,uuid,bigint,bigint),public.pm_thabo_finish_rent(uuid,uuid,boolean) to authenticated;
+-- Private until the following migration installs the account-scoped wrappers.
+revoke all on function public.pm_thabo_prepare_rent(uuid,uuid,bigint,bigint),public.pm_thabo_finish_rent(uuid,uuid,boolean) from public,anon,authenticated,service_role;
+
