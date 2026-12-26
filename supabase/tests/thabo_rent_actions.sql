@@ -19,6 +19,25 @@ declare o uuid:=current_setting('qa.org')::uuid; t uuid:=current_setting('qa.lea
  a jsonb; b jsonb; p uuid; stale uuid; cancelled uuid; expired uuid; date_today date:=(now() at time zone 'Africa/Johannesburg')::date;
 begin
  if has_table_privilege('authenticated','public.pm_thabo_rent_actions','SELECT') or has_function_privilege('anon','public.pm_thabo_prepare_rent(uuid,uuid,bigint,bigint)','EXECUTE') or has_function_privilege('authenticated','public.pm_thabo_rent_snapshot(uuid,uuid,bigint,bigint,date)','EXECUTE') then raise exception 'Unsafe direct privilege';end if;
+ -- Force the second write to fail by occupying its unique source key on another
+ -- synthetic tenancy. The preceding charge and its audit must also roll back.
+ begin
+  declare u2 uuid; n2 uuid; t2 uuid; p2 uuid;
+  begin
+   u2:=(public.pm_mutate(o,'unit',jsonb_build_object('siteId',current_setting('qa.site'),'name','QA Unit 2','rentCents',500000))->>'id')::uuid;
+   n2:=(public.pm_mutate(o,'tenant','{"name":"Second Fictional Tenant"}')->>'id')::uuid;
+   t2:=(public.pm_mutate(o,'tenancy',jsonb_build_object('unitId',u2,'tenantId',n2,'startsOn',date_today-50,'rentCents',500000,'dueDay',1))->>'id')::uuid;
+   p2:=(public.pm_thabo_prepare_rent(o,t,500000,200000)->>'id')::uuid;
+   perform public.pm_mutate(o,'ledger',jsonb_build_object('kind','payment','tenancyId',t2,'amountCents',100,'date',date_today,'description','QA key collision','key','thabo:'||p2,'confirm',true));
+   begin
+    perform public.pm_thabo_finish_rent(o,p2,true);
+    raise exception 'forced second write did not fail';
+   exception when raise_exception then if sqlerrm<>'Receipt was not saved' and sqlerrm not like 'This financial record was already saved with different details%' then raise;end if;end;
+   if exists(select 1 from public.pm_ledger where organisation_id=o and tenancy_id=t)
+    or exists(select 1 from public.pm_audit where organisation_id=o and action='thabo_rent_charge') then raise exception 'partial rent entry or audit survived';end if;
+  end;
+  raise exception 'rollback QA collision subtest';
+ exception when raise_exception then if sqlerrm<>'rollback QA collision subtest' then raise;end if;end;
  a:=public.pm_thabo_prepare_rent(o,t,500000,200000);p:=(a->>'id')::uuid;
  if (a->>'balanceAfter')::bigint<>300000 or exists(select 1 from public.pm_ledger where organisation_id=o) then raise exception 'Preview altered ledger or incorrect balance';end if;
  perform set_config('request.jwt.claim.sub',current_setting('qa.viewer'),true);
@@ -43,6 +62,7 @@ begin
  stale:=(public.pm_thabo_prepare_rent(o,t,0,15000)->>'id')::uuid;
  perform public.pm_mutate(o,'ledger',jsonb_build_object('kind','payment','tenancyId',t,'amountCents',2000,'date',date_today,'description','QA manual receipt','key',gen_random_uuid(),'confirm',true));
  begin perform public.pm_thabo_finish_rent(o,stale,true);raise exception 'stale action accepted';exception when raise_exception then if sqlerrm not like 'The tenancy or ledger changed%' then raise;end if;end;
+ begin perform public.pm_thabo_prepare_rent(o,t,0,2000);raise exception 'manual duplicate accepted';exception when raise_exception then if sqlerrm not like 'A matching receipt%' then raise;end if;end;
  if (select count(*) from public.pm_ledger where organisation_id=o)<>3 then raise exception 'unexpected ledger writes';end if;
  expired:=(public.pm_thabo_prepare_rent(o,t,0,16000)->>'id')::uuid;
  perform set_config('qa.expired',expired::text,true);
@@ -55,5 +75,5 @@ do $$begin
  exception when raise_exception then if sqlerrm not like 'Action expired or cancelled%' then raise;end if;end;
 end$$;
 reset role;
-select 'PASS: preview, atomic posting, R3000 balance, audit, replay, duplicate prevention, permissions, cancellation, expiry, stale ledger' as result;
+select 'PASS: preview, atomic posting and forced rollback, R3000 balance, audit, replay, duplicate prevention, permissions, cancellation, expiry, stale ledger' as result;
 rollback;
