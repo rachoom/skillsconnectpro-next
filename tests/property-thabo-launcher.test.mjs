@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const src=readFileSync(new URL('../app/business/property/property-portal.tsx',import.meta.url),'utf8');
+const css=readFileSync(new URL('../app/business/property/property.module.css',import.meta.url),'utf8');
+const scroll=readFileSync(new URL('../app/business/property/property-auto-scroll.tsx',import.meta.url),'utf8');
+test('persistent launcher opens an accessible native dialog without switching or remounting workspace tabs',()=>{
+ assert.match(src,/className=\{s.thaboLauncher\} onClick=\{openAssistant\}/);
+ assert.match(src,/function openAssistant\(\)\{if\(tab==='assistant'\)\{jump\(assistantStep\(\)\);return;\}setAssistantOpen\(true\);jump\(assistantStep\(\)\);\}/);
+ assert.match(src,/assistantOpen&&tab!=='assistant'&&<dialog/);
+ assert.match(src,/assistantDialog.current\?\.showModal\(\)/);
+ assert.match(src,/onClose=\{\(\)=>setAssistantOpen\(false\)\}/);
+ assert.match(src,/aria-label="Close Thabo and return to workspace"/);
+ assert.match(css,/\.thaboLauncher\{position:fixed/);
+ assert.match(css,/\.thaboDialog\{position:fixed/);
+});
+test('one shared question, preview and result state; modal scroll never targets background',()=>{
+ assert.equal([...src.matchAll(/id="pm-form-assistant"/g)].length,1);
+ assert.match(src,/tab==='assistant'&&assistantPanel/);
+ assert.match(src,/<\/div>\{assistantPanel\}<\/dialog>/);
+ assert.match(src,/function closeAssistant\(\)\{assistantDialog.current\?\.close\(\);setAssistantOpen\(false\);\}/);
+ assert.match(scroll,/dialog&&!dialog.contains\(target\)/);
+ assert.match(src,/closeAssistant\(\);\s*go\('rent','','pm-records-rent'\)/);
+});

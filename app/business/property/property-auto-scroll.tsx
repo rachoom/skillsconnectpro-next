@@ -8,9 +8,10 @@ export function usePropertyAutoScroll(request:PropertyScrollRequest|null){
   if(!request)return;
   let second=0;
   const first=requestAnimationFrame(()=>{second=requestAnimationFrame(()=>{
-   if(document.querySelector('dialog[open]'))return;
    const target=document.getElementById(request.target);
-   if(!target)return;
+   const dialog=document.querySelector('dialog[open]');
+   // Scroll the assistant's own panel inside its dialog without moving the workspace underneath.
+   if(!target||(dialog&&!dialog.contains(target)))return;
    // Focus the section/form, never an input: this avoids opening the mobile keyboard.
    target.focus({preventScroll:true});
    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -24,3 +25,4 @@ export function PropertyAutoScroll({target}:{target:string}){
  usePropertyAutoScroll(request);
  return null;
 }
+
