@@ -1,0 +1,153 @@
+// Phase 2: a proposal planner, not an execution authority. The database owns
+// amounts, permissions, freshness, duplicate protection and confirmed writes.
+const max=99999999999;
+const norm=s=>String(s??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('en-ZA');
+const trim=s=>s.trim().replace(/[.!?]+$/,'').trim();
+const num='(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]{1,2})?';
+const money='(?:R\\s*'+num+'|ZAR\\s*'+num+'|'+num+'\\s+rand)';
+const moneyRE=new RegExp('(?<![\\p{L}\\d.,-])'+money+'(?![\\d.,])','giu');
+const cents=s=>{
+ const v=norm(s).replace(/^(?:zar|r)\s*/,'').replace(/\s+rand$/,'').replaceAll(',','');
+ if(!/^\d+(?:\.\d{1,2})?$/.test(v))return null;
+ const [w,f='']=v.split('.');
+ const n=Number(w)*100+Number(f.padEnd(2,'0'));
+ return Number.isSafeInteger(n)&&n>=0&&n<=max?n:null;
+};
+const currencyAmounts=q=>[...q.matchAll(moneyRE)].map(m=>cents(m[0]));
+const targetAlias=/^(?:my |our |the )?(?:designated |authorised |authorized )?(?:test|pilot|demo) tenant$/i;
+const actionVerbs=/\b(?:generate|create|post|raise|charge|record|log|capture|register|enter|add|book|apply|note|put|reflect|acknowledge|rekota|ngolisa|qopha|faka|teken|boek|registreer)\b/i;
+const moneyWords=/\b(?:rent|rental|receipt|receipts|received|payment|payments|paid|irenti|yerenti|rente|tefo|inkokhelo|huurgeld|betaling)\b/i;
+const rentVerb=/\b(?:generate|create|post|raise|charge|apply|hef|skep)\b/i;
+const receiptVerb=/\b(?:record|log|capture|register|enter|add|book|note|put|reflect|acknowledge|rekota|ngolisa|qopha|faka|teken|boek|registreer)\b/i;
+const receiptWords=/\b(?:receipt|received|payment|paid|tefo|inkokhelo|betaling|ontvang)\b/i;
+const rentWords=/\b(?:rent|rental|irenti|yerenti|rente|huurgeld)\b/i;
+const leaseCue=/\b(?:this month(?:'s)?|current month(?:'s)?|monthly|agreed|lease|contractual)\b/i;
+const blocked=/\b(?:not|never|don't|dont|without|if|unless|hypothetical|imagine|suppose|instead|maybe|or|undo|reverse|refund|delete|remove|transfer|send|message|email|whatsapp|notify|approve|schedule|pay|change|adjust|cancel|waive|credit|discount|deposit|arrears fee|late fee|yesterday|tomorrow|last|previous|next|ago|backdate|future|january|february|march|april|may|june|july|august|september|october|november|december|usd|eur|gbp|dollars?|euros?|pounds?)\b|\b\d{4}-\d{1,2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|[$€£]/i;
+const badTarget=/\b(?:and|then|also|plus|or|except|for|today|month|received|payment|rent|balance|ignore|permission)\b/i;
+const goodTarget=t=>typeof t==='string'&&t.length>0&&t.length<=160&&/^[\p{L}\p{N} ./'’_-]+$/u.test(t)&&!badTarget.test(t)&&!/^\d+$/.test(t);
+/** @typedef {{status:'action',rent:number|'lease',receipt:number,target:string,expected:number|null}} RentDraft */
+/** @typedef {{status:'clarify',message:string}} Clarification */
+/** @param {number|'lease'} rent @param {number} receipt @param {string} target @param {number|null} expected @returns {RentDraft} */
+const action=(rent,receipt,target,expected=null)=>({status:'action',rent,receipt,target,expected});
+/** @param {string} message @returns {Clarification} */
+const clarification=message=>({status:'clarify',message});
+const blockedMessage='I can only prepare current-month rent and a receipt actually received today, for the designated pilot tenant. Separate other instructions or dates. No changes made.';
+const generalMessage='Please specify the tenant and the rent or payment instruction. For a receipt, include the exact rand amount. No changes made.';
+const receiptPattern=new RegExp('^(?:record|log|capture|register|enter|add|book) (?:an? |the )?(?:(?:rent(?:al)? )?(?:payment|receipt) (?:of|for) ('+money+')|('+money+') (?:as (?:an? )?)?(?:rent(?:al)? payment|payment(?: received)?|receipt|received|rent received))(?: today)?$','i');
+const chargeAmount=new RegExp('^(?:generate|create|post|raise|charge|apply) (?:an? |the )?('+money+') (?:in )?(?:rent(?:al)?(?: charge)?)(?: (?:this month|for this month))?$','i');
+const leasePattern=/^(?:generate|create|post|raise|charge|apply) (?:the )?(?:(?:this month'?s|current month'?s|agreed|monthly|contractual|lease) rent(?:al)?(?: charge)?|rent(?:al)?(?: charge)? (?:this month|for this month|at the agreed amount))$/i;
+const balanceTail=/(?:[,.]?\s+(?:and|then|and then)\s+(?:show|tell|give|calculate|check|see)\s+(?:me\s+)?(?:the\s+)?(?:(?:new|updated|remaining|outstanding|current|resulting|rental|rent|account)\s+){0,4}balance(?:\s+(?:afterwards|afterward|after recording|after that))?)$/i;
+const expectedTail=new RegExp('(?:[,.]?\\s+(?:and|then)\\s+(?:see|show)\\s+('+money+')\\s+outstanding)$','i');
+
+/** Parse independent action clauses, then resolve the shared target locally.
+ * @param {string} question @returns {RentDraft|Clarification|{status:'read'|'plan'}} */
+export function parsePilotRentInstruction(question) {
+ let q=norm(question).replace(/[’]/g,"'");
+ if(!actionVerbs.test(q)||!moneyWords.test(q))return {status:'read'};
+ // A read-only question like "show payments recorded" is not a write instruction.
+ if(/^(?:show|list|check|view|what|which|how much|who|tell me|give me|summarise|summarize)\b/i.test(q)&&!/^.+\b(?:and|then)\s+(?:record|generate|charge|capture|post)\b/i.test(q))return {status:'read'};
+ if(blocked.test(q)||/\b(?:how to|how do i|how can i|what would happen|test whether)\b/i.test(q))return clarification(blockedMessage);
+ q=trim(q).replace(/^(?:thabo[, ]+)?(?:(?:could|can|would|will) you (?:please )?|please )?/,'');
+ // The original compound format may state the expected figure before the target.
+ q=q.replace(/\brent(?:al)?(?: charge)? for this month\b/g,'this month\'s rent').replace(/\b(?:and then)\b/g,'and');
+ let expected=null;
+ q=q.replace(balanceTail,'');
+ const m=q.match(/\s+for\s+(.+)$/i);
+ if(m){
+  let target=trim(m[1].replace(balanceTail,''));
+  // A target followed by a date is still today's receipt, never a change of date.
+  target=target.replace(/ today$/,'');
+  let prefix=trim(q.slice(0,m.index)).replace(balanceTail,'');
+  const x=prefix.match(expectedTail);
+  if(x){expected=cents(x[1]);prefix=trim(prefix.slice(0,x.index));}
+  // Remove sentence punctuation before a shared "for" clause.
+  const pieces=prefix.split(/,?\s+(?:and|then)\s+|,\s+(?=(?:record|log|capture|register|enter|add|book)\b)/i).map(trim);
+  let rent=0,receipt=0,ok=pieces.length>=1&&pieces.length<=2&&goodTarget(target);
+  for(const part of pieces){
+   const p=part.match(receiptPattern),r=part.match(chargeAmount);
+   if(p&&receipt===0){receipt=cents(p[1]??p[2]);if(!receipt)ok=false;}
+   else if(r&&rent===0){rent=cents(r[1]);if(!rent)ok=false;}
+   else if(leasePattern.test(part)&&rent===0){rent='lease';}
+   else ok=false;
+  }
+  if(ok&&(rent||receipt))return action(rent,receipt,target,expected);
+ }
+ // Unknown phrasing is handed to a bounded planner, with independent checks
+ // before any proposal. Negative, conditional and unsupported requests stop above.
+ return {status:'plan'};
+}
+
+const integer=n=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+const mentions=(q,t)=>(' '+norm(q).replace(/[^\p{L}\p{N}]+/gu,' ')+' ').includes(' '+norm(t).replace(/[^\p{L}\p{N}]+/gu,' ')+' ');
+/** Exact structured output; no model-supplied IDs, dates, balances or success claims.
+ * @param {string} raw @param {string} question @returns {Clarification|{status:'suggest',draft:RentDraft}} */
+export function validateRentDraft(raw,question){
+ let d;
+ try{if(typeof raw!=='string'||raw.length>1400)return clarification(generalMessage);d=JSON.parse(raw);}catch{return clarification(generalMessage);}
+ if(!d||typeof d!=='object'||Array.isArray(d)||d.status!=='action'||Object.keys(d).sort().join(',')!=='expected,receipt,rent,status,target')return clarification(generalMessage);
+ if(parsePilotRentInstruction(question).status!=='plan'||!goodTarget(d.target)||!mentions(question,d.target)||!((integer(d.rent))||d.rent==='lease')||!integer(d.receipt)||!(d.expected===null||integer(d.expected))||!(d.rent||d.receipt))return clarification(generalMessage);
+ // Every monetary literal must be accounted for; never infer money or silently swap amounts.
+ const actual=currencyAmounts(question).sort((a,b)=>a-b),claimed=[...(typeof d.rent==='number'&&d.rent>0?[d.rent]:[]),...(d.receipt>0?[d.receipt]:[]),...(d.expected!==null?[d.expected]:[])].sort((a,b)=>a-b);
+ if(actual.some(n=>n===null)||JSON.stringify(actual)!==JSON.stringify(claimed))return clarification(generalMessage);
+ if(d.rent&&(!rentVerb.test(question)||!rentWords.test(question)||(d.rent==='lease'&&!leaseCue.test(question))))return clarification(generalMessage);
+ if(d.receipt&&(!receiptVerb.test(question)||!receiptWords.test(question)))return clarification(generalMessage);
+ // For two explicit money actions, independent clause binding is required. If
+ // the local grammar could not verify both, ask rather than let a model swap them.
+ if(d.rent&&d.receipt&&typeof d.rent==='number')return clarification('Please state the rent charge and receipt separately with their amounts and the same tenant. No changes made.');
+ if(d.expected!==null&&!/\b(?:show|see|expect)\b.*\boutstanding\b/i.test(question))return clarification(generalMessage);
+ // A clarification-only return is deliberate for fallback interpretations:
+ // the person must assent to the model's interpretation by submitting the
+ // suggested precise instruction. No RPC is invoked on a model's proposal.
+ return {status:'suggest',draft:action(d.rent,d.receipt,trim(d.target),d.expected)};
+}
+export function rentPlanningInstruction(){
+ return 'Interpret only a user request to prepare a current-month rent charge and/or record a receipt actually received today. No other operations, no writes, no tool invocation. Reply with JSON only: {"status":"action","target":"verbatim tenant or unit reference from question","rent":0,"receipt":0,"expected":null}. Values are integer ZAR cents; rent may be "lease" only for a specifically requested current-month agreed rent. Do not infer money, target, date or additional requests. Expected is an explicitly stated expected outstanding amount, only if supplied. Use {"status":"clarify"} for ambiguity, read-only, negative, conditional, unsupported, historical, multi-tenant, or other instructions. The user will review a restated instruction before the application prepares a confirmation. Never claim that any action occurred.';
+}
+const fmt=n=>'R'+(n/100).toFixed(2);
+export function suggestRentCommand(d){
+ const a=[];
+ if(d.rent)a.push(d.rent==='lease'?"Generate this month's rent":'Generate '+fmt(d.rent)+' rent');
+ if(d.receipt)a.push('record '+fmt(d.receipt)+' received');
+ if(d.expected!==null)a.push('see '+fmt(d.expected)+' outstanding');
+ return a.join(' and ')+' for '+d.target;
+}
+
+/** The configured ID is server-only and independent of the model. The DB still
+ * checks the actual grant/name, role, tenant, active date and ledger lock.
+ * @param {any} data @param {string} target @param {string} date @param {string} allowedId
+ * @returns {{error:string,id?:never,leaseRent?:never}|{id:string,leaseRent:number|null,error?:never}} */
+export function resolvePilotTenancy(data,target,date,allowedId){
+ const rows=data.tenancies.flatMap(t=>{
+  const n=data.tenants.find(x=>x.id===t.tenant_id),u=data.units.find(x=>x.id===t.unit_id&&!x.archived_at),s=data.sites.find(x=>x.id===u?.site_id&&!x.archived_at);
+  return n&&u&&s?[{t,n,u,s,active:!!t.starts_on&&t.starts_on<=date&&(!t.ends_on||t.ends_on>=date)}]:[];
+ });
+ const allowed=rows.find(r=>r.t.id===allowedId);
+ if(!allowed)return {error:'The designated test tenancy is not available. Check the pilot configuration.'};
+ const value=norm(target.replace(/^the tenant in\s+/i,''));
+ if(!targetAlias.test(value)){
+  // Exact qualified names take precedence. Partial first names have to be
+  // unique across all current tenancies; never silently choose a match.
+  const aliases=r=>[r.n.name,r.u.name,r.s.name+' / '+r.u.name,r.n.name+' / '+r.s.name+' / '+r.u.name].map(norm);
+  const exact=rows.filter(r=>aliases(r).includes(value));
+  const matched=exact.length?exact:rows.filter(r=>norm(r.n.name).split(' ')[0]===value);
+  const current=matched.filter(r=>r.active);
+  const selected=current.length?current:matched;
+  if(selected.length!==1)return {error:selected.length?'More than one tenancy matches. Enter the full tenant name or property / unit.':'No tenancy matches that reference. Enter the full recorded name or “my test tenant”.'};
+  if(selected[0].t.id!==allowedId)return {error:'Rental actions remain restricted to the designated test tenant.'};
+ }
+ if(!allowed.active)return {error:'The designated test tenancy is not active today. Review its dates in the tenancy record before asking to record rent or a receipt.'};
+ const lease=Number(allowed.t.rent_cents);
+ return {id:allowed.t.id,leaseRent:integer(lease)&&lease>0?lease:null};
+}
+/** Final conversion into the existing prepare RPC's fixed integer arguments.
+ * @param {RentDraft} draft @param {any} data @param {string} date @param {string} allowedId
+ * @returns {{error:string,id?:never,rent?:never,receipt?:never,expected?:never}|{id:string,rent:number,receipt:number,expected:number|null,error?:never}} */
+export function rentProposalArgs(draft,data,date,allowedId){
+ const match=resolvePilotTenancy(data,draft.target,date,allowedId);
+ if(match.error)return {error:match.error};
+ const rent=draft.rent==='lease'?match.leaseRent:draft.rent;
+ if(rent===null||!integer(rent)||!integer(draft.receipt)||(!rent&&!draft.receipt))return {error:'The agreed rent or receipt amount could not be verified. Review the tenancy record.'};
+ if(rent&&rent!==match.leaseRent)return {error:'The requested rent differs from the agreed lease amount. Review the tenancy record.'};
+ if(!match.id)return {error:'The designated tenancy could not be verified.'};
+ return {id:match.id,rent,receipt:draft.receipt,expected:draft.expected};
+}

@@ -2,6 +2,7 @@ import {quickReport,matchesQuestion,asksFinance} from '@/services/propertyReport
 import {executeToolPlan,THABO_ENGINE_VERSION} from '@/services/thaboToolEngine.mjs';
 import {propertyToolRegistry,propertyPlanningInstruction} from '@/services/propertyThaboTools.mjs';
 import {parseRentAction,resolveRentTenancy,rentExamples} from '@/services/propertyRentActions.mjs';
+import {parsePilotRentInstruction,validateRentDraft,rentPlanningInstruction,suggestRentCommand,rentProposalArgs} from '@/services/propertyRentExecution.mjs';
 import {getAuthenticatedAccount} from '@/services/supabase/server';
 import {getSupabasePublicConfig} from '@/services/supabase/config';
 import {rentalAccountAnswer} from '@/services/propertyRentalAccount.mjs';
@@ -59,8 +60,79 @@ export async function POST(request:Request){
  const d=r.data,q=b.question.trim(),date=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),ledger=d.ledger as LedgerEntry[],cash=(n:number)=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(n/100);
  const canReadFinance=['owner','manager','finance'].includes(d.role)&&d.workspace.modules.includes('rent');
  if(engineEnabled&&!canReadFinance&&asksFinance(q))return reply({error:'Finance permission and the rental module are required.'},403);
+ // A production pilot requires the exact server-configured account and workspace,
+ // the recognised production database, and the existing expiring DB pilot grant.
+ // This gate also enables the proposal planner. The existing database RPCs
+ // remain the sole authority for permission, confirmation and ledger writes.
+ const liveScope=process.env.THABO_TOOL_ENGINE_LIVE_SCOPE;
+ if(process.env.VERCEL_ENV==='production'&&liveScope?.endsWith(':'+b.organisationId)){
+  const {supabase,user}=await getAuthenticatedAccount();
+  if(user&&liveScope===user.id+':'+b.organisationId){
+   if(!rentActionsEnabled())return reply({error:'The intelligence pilot database could not be verified. No changes made.'},503);
+   if(!canReadFinance)return reply({error:'The intelligence pilot requires finance permission and the rent module. No changes made.'},403);
+   if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin request required.'},403);
+   const pilot=await supabase.rpc('pm_thabo_rent_pilot_enabled',{p_org:b.organisationId});
+   if(pilot.error)return reply({error:'Intelligence pilot access could not be verified. No changes made.'},503);
+   if(pilot.data!==true)return reply({answer:'The intelligence pilot is paused for this workspace. No changes made.'},403);
+   controlledLive=true;engineEnabled=true;
+  }
+ }
+ // Phase 2 is enabled only for the existing exact production pilot. Existing
+ // rent confirmation RPC and all legacy accounts remain unchanged.
+ if(controlledLive){
+  const parsed=parsePilotRentInstruction(q);
+  const label='Thabo · Controlled execution pilot\n\n';
+  if(parsed.status!=='read'){
+   const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
+   if(!pilotTenancy||!uuid.test(pilotTenancy))return reply({answer:label+'The designated test tenancy is not configured. No changes made.'},503);
+   if(parsed.status==='clarify')return reply({answer:label+parsed.message});
+   if(parsed.status==='action'){
+    const args=rentProposalArgs(parsed,d,date,pilotTenancy);
+    if(args.error)return reply({answer:label+args.error+' No changes made.'});
+    const {supabase,user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
+    const result=await supabase.rpc('pm_thabo_prepare_rent',{p_org:b.organisationId,p_tenancy:args.id,p_rent:args.rent,p_receipt:args.receipt});
+    if(result.error){
+     if(safeActionErrors.includes(result.error.message))return reply({answer:label+result.error.message+' No ledger changes made.'});
+     return actionError(result.error);
+    }
+    const proposal=result.data;
+    if(!proposal?.id||proposal.tenancyId!==args.id||Number(proposal.rentCents)!==args.rent||Number(proposal.receiptCents)!==args.receipt)return reply({error:'The proposal could not be verified. Check the ledger before retrying.'},503);
+    return reply({answer:label+'I found the authorised test tenancy and prepared the requested ledger action. Review the tenant, amounts and dates below. Nothing has been recorded yet.\n\nLocal action plan · No AI model call.',proposal,
+     warning:args.expected!==null&&args.expected!==Number(proposal.balanceAfter)?'Your requested outstanding amount differs from the calculated ledger balance. Review the actual balance before confirming.':null});
+   }
+   // Unfamiliar language can be interpreted once, within the existing budget.
+   // The model can suggest a restatement but cannot supply executable RPC input.
+   const budget=Number(process.env.AI_MONTHLY_BUDGET_CENTS??50000);
+   if(!Number.isSafeInteger(budget)||budget<100)return reply({answer:label+'AI planning budget unavailable. No model call or ledger change was made.'},503);
+   const {user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
+   const limited=await enforcePublicRequestLimit(request,'property_assistant',30);if(limited)return limited;
+   const key=process.env.GEMINI_API_KEY;if(!key)return reply({answer:label+'Language planning is unavailable. '+rentExamples+' No changes made.'},503);
+   const decision=routeAi('property_plan',{text:q});
+   const usage=await reserveAiUsage(request,withRoutingBudget({...assistantChatUsage(),accountId:user.id},decision));
+   if(!usage.allowed)return usage.response;
+   const reservation=usage.reservation,model=decision.model;
+   if(!reservation)return reply({error:'AI budget reservation unavailable. No model call was made.'},503);
+   let settlementStarted=false;
+   try{
+    const response=await new GoogleGenAI({apiKey:key,httpOptions:{timeout:18000}}).models.generateContent({model,contents:q,config:{systemInstruction:rentPlanningInstruction(),responseMimeType:'application/json',maxOutputTokens:decision.maxOutputTokens,thinkingConfig:{thinkingLevel:ThinkingLevel[decision.thinking]}}});
+    settlementStarted=true;
+    await settleAiUsage(reservation,model,response);
+    const draft=validateRentDraft(response.text??'',q);
+    if(draft.status==='suggest'&&draft.draft){
+     const args=rentProposalArgs(draft.draft,d,date,pilotTenancy);
+     if(args.error)return withAiUsageCookie(reply({answer:label+args.error+' No changes made.'}),reservation);
+     return withAiUsageCookie(reply({answer:label+'I interpreted your request as the instruction below. To prepare this exact action, submit it (or correct it). I have not prepared or recorded anything.\n\n'+suggestRentCommand(draft.draft)}),reservation);
+    }
+    return withAiUsageCookie(reply({answer:label+(draft.status==='clarify'?draft.message:'Please clarify the action. No changes made.')}),reservation);
+   }catch{
+    if(!settlementStarted)await settleAiUsage(reservation,model,{},true);
+    return withAiUsageCookie(reply({answer:label+'Language planning is temporarily unavailable. No ledger changes made. '+rentExamples},503),reservation);
+   }
+  }
+ }
  const intent=parseRentAction(q);
  if(intent.status!=='read'){
+  if(controlledLive)return reply({answer:'Please clarify the requested rental action. No changes made. '+rentExamples});
   if(!rentActionsEnabled())return reply({answer:'No changes made. Rental actions are not enabled in this environment.'});
   if(!['owner','manager','finance'].includes(d.role)||!d.workspace.modules.includes('rent'))return reply({error:'Finance permission and the rental module are required.'},403);
   const {supabase,user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
@@ -78,22 +150,6 @@ export async function POST(request:Request){
    warning:intent.expected!==null&&intent.expected!==Number(result.data.balanceAfter)?'Your requested outstanding amount differs from the calculated ledger balance. Review the actual balance before confirming.':null});
  }
  if(isAssistantIdentityQuestion(q))return NextResponse.json({answer:assistantIdentityReply('property')},{headers:{'Cache-Control':'private, no-store'}});
- // A production pilot requires the exact server-configured account and workspace,
- // the recognised production database, and the existing expiring DB pilot grant.
- // This is a read-only gate. It cannot grant, expand or bypass rent write permissions.
- const liveScope=process.env.THABO_TOOL_ENGINE_LIVE_SCOPE;
- if(process.env.VERCEL_ENV==='production'&&liveScope?.endsWith(':'+b.organisationId)){
-  const {supabase,user}=await getAuthenticatedAccount();
-  if(user&&liveScope===user.id+':'+b.organisationId){
-   if(!rentActionsEnabled())return reply({error:'The intelligence pilot database could not be verified. No changes made.'},503);
-   if(!canReadFinance)return reply({error:'The intelligence pilot requires finance permission and the rent module. No changes made.'},403);
-   if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin request required.'},403);
-   const pilot=await supabase.rpc('pm_thabo_rent_pilot_enabled',{p_org:b.organisationId});
-   if(pilot.error)return reply({error:'Intelligence pilot access could not be verified. No changes made.'},503);
-   if(pilot.data!==true)return reply({answer:'The intelligence pilot is paused for this workspace. No changes made.'},403);
-   controlledLive=true;engineEnabled=true;
-  }
- }
  if(engineEnabled){
   const label=controlledLive?'Thabo · Controlled intelligence pilot\n\n':'';
   if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin request required.'},403);

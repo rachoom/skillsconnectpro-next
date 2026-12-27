@@ -8,7 +8,7 @@ const src=readFileSync(new URL('../app/api/business/property/assistant/route.ts'
 const code=module.stripTypeScriptTypes?module.stripTypeScriptTypes(src):
  (await import('typescript')).transpile(src,{module:99,target:9});
 const services={};
-for(const name of ['propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
+for(const name of ['propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
  services['@/services/'+name+'.mjs']=await import('../services/'+name+'.mjs');
 }
 services['@/services/propertyFinance']=await import('../services/propertyFinance.js');
@@ -43,7 +43,7 @@ async function ask(question,opts={}){
   'next/server':{NextResponse:Response},'@google/genai':{GoogleGenAI,ThinkingLevel:{LOW:'LOW'}},
   '@/services/supabase/config':{getSupabasePublicConfig:()=>({url:opts.url??'https://bvzsbcpoxdvuvpskavho.supabase.co'})},
   '@/services/propertyWorkspace':{loadPropertyWorkspace:async id=>id===(opts.allowedOrg??org)?{data}:{status:403,error:'Denied'}},
-  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async name=>{rpc.push(name);return opts.pilot??{data:true}}}})},
+  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async (name,args)=>{rpc.push(name);if(name==='pm_thabo_prepare_rent')return opts.prepare??{data:{id:'proposal',tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:245025+args.p_rent-args.p_receipt}};return opts.pilot??{data:true}}}})},
   '@/services/publicRequestGuard':{readBoundedJson:r=>r.json(),publicRequestError:()=>null,enforcePublicRequestLimit:async()=>opts.limited?new Response('{}',{status:429}):null},
   '@/services/aiUsageGuard':{assistantChatUsage:()=>({reserveCents:30}),withAiUsageCookie:r=>r,
    reserveAiUsage:async(_,p)=>{reserved.push(p);return opts.usage??{allowed:true,reservation:{id:'fake'}}},
@@ -223,4 +223,50 @@ test('controlled live requests cannot let model tools modify rental entries',asy
 test('existing rental confirmation still uses original gated RPC',async()=>{
  const r=await ask('',{...liveOptions,body:{decision:'confirm',proposalId:org}});
  assert.deepEqual(r.rpc,['pm_thabo_finish_rent']);assert.equal(r.calls.length,0);assert.equal(r.engine,undefined);
+});
+
+const actionTenancy='10000000-0000-4000-8000-000000000009';
+const executionOptions={...liveOptions,env:{...liveEnv,THABO_RENT_PILOT_TENANCY_ID:actionTenancy},data:{
+ tenancies:[{id:actionTenancy,tenant_id:'n',unit_id:'u',starts_on:'2026-09-01',ends_on:'2026-12-26',rent_cents:500000}],
+}};
+test('pilot natural language prepares only the configured tenancy at its agreed rent, no model call',async()=>{
+ const r=await ask("Generate this month's rent and record R500 received for my test tenant",executionOptions);
+ assert.equal(r.code,200);assert.ok(r.proposal);assert.equal(r.proposal.tenancyId,actionTenancy);assert.equal(r.proposal.rentCents,500000);assert.equal(r.proposal.receiptCents,50000);
+ assert.deepEqual(r.rpc,[pilotStatus,'pm_thabo_prepare_rent']);assert.deepEqual([r.calls,r.reserved,r.settled],[[],[],[]]);
+ assert.match(r.answer,/Nothing has been recorded yet/);
+});
+test('partial name resolves uniquely and balance requested with payment remains one proposal',async()=>{
+ const r=await ask('Record a rental payment of R500 for Lebo and show me the outstanding balance',executionOptions);assert.equal(r.proposal.receiptCents,50000);assert.equal(r.proposal.rentCents,0);assert.equal(r.calls.length,0);
+});
+test('database duplicate error stops the entire compound request, never silently drops rent',async()=>{
+ const error='Rent is already recorded for this month. Review the ledger; record only a receipt if appropriate.';
+ const r=await ask("Generate this month's rent and record R500 received for my test tenant",{...executionOptions,prepare:{error:{message:error}}});
+ assert.equal(r.proposal,undefined);assert.match(r.answer,/already recorded/);assert.match(r.answer,/No ledger changes made/);assert.deepEqual(r.rpc,[pilotStatus,'pm_thabo_prepare_rent']);
+});
+test('pilot unavailable/expired, mis-scoped, inactive or wrong amount never prepares',async()=>{
+ for(const [q,opts] of [
+ ['Record R500 received for my test tenant',{...executionOptions,pilot:{data:false}}],
+ ['Record R500 received for my test tenant',{...executionOptions,uid:'other-account',pilot:{data:false}}],
+ ['Record R500 received for my test tenant',{...executionOptions,env:{...liveEnv,THABO_RENT_PILOT_TENANCY_ID:''}}],
+ ['Record R500 received for my test tenant',{...executionOptions,data:{tenancies:[{...executionOptions.data.tenancies[0],ends_on:'2026-12-25'}]}}],
+ ['Generate R1 rent for my test tenant',executionOptions],
+ ['Record R500 received for my test tenant and show the balance',{...executionOptions,origin:'https://other.invalid'}]
+ ]){const r=await ask(q,opts);assert.equal(r.proposal,undefined);assert.ok(!r.rpc.includes('pm_thabo_prepare_rent'),JSON.stringify(r));}
+});
+test('unknown wording interpreted once within budget without preparing, executing or sending records',async()=>{
+ const q="Could you put today's R500 rent payment against my test tenant?";
+ const raw=JSON.stringify({status:'action',rent:0,receipt:50000,expected:null,target:'my test tenant'});
+ const r=await ask(q,{...executionOptions,raw});
+ assert.match(r.answer,/submit it/);assert.match(r.answer,/record R500.00 received/);assert.equal(r.proposal,undefined);
+ assert.deepEqual(r.rpc,[pilotStatus]);assert.equal(r.calls.length,1);assert.equal(r.calls[0].contents,q);assert.doesNotMatch(JSON.stringify(r.calls),/Lebo Demo|Quartz Mews|453078/);assert.equal(r.reserved.length,1);assert.equal(r.settled.length,1);
+ for(const opts of [{raw:JSON.stringify({status:'action',rent:0,receipt:50001,expected:null,target:'my test tenant'})},{fail:true},{usage:{allowed:false,response:new Response('{}',{status:429})}}]){
+ const bad=await ask(q,{...executionOptions,...opts});assert.equal(bad.proposal,undefined);assert.ok(!bad.rpc.includes('pm_thabo_prepare_rent'));}
+});
+test('matching receipt is refused by the database; no duplicate prepared',async()=>{
+ const r=await ask('Record R500 received for my test tenant',{...executionOptions,prepare:{error:{message:'A matching receipt is already recorded today. Review the ledger; use the manual form for a genuinely separate receipt.'}}});
+ assert.equal(r.proposal,undefined);assert.match(r.answer,/matching receipt is already recorded/);assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+});
+test('wrong database proposal values cannot become a confirmable card',async()=>{
+ const r=await ask('Record R500 received for my test tenant',{...executionOptions,prepare:{data:{id:'bad',tenancyId:actionTenancy,receiptCents:50001,rentCents:0}}});
+ assert.equal(r.code,503);assert.equal(r.proposal,undefined);assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
 });
