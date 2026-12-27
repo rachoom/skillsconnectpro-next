@@ -275,7 +275,7 @@ export default async function ArtisanBusinessPage() {
             <p>Track incoming opportunities, responses and jobs in one place.</p>
             <div data-gold-hero-actions><Link href="/artisan-business/tools" className={businessStyles.workspaceAction} data-gold-action>Business tools: customers, quotations, jobs & invoices <ArrowRight size={16} /></Link>
             {assistantConversationEnabled() && <Link href="/assistant?intent=provider" className={businessStyles.workspaceAction} data-gold-action>
-              Ask the provider assistant <ArrowRight size={16} />
+              Open Thabo <ArrowRight size={16} />
             </Link>}</div>
             <div className={businessStyles.heroMeta} aria-label="Provider business status">
               <span className={businessStyles.heroChip} data-gold-chip><BriefcaseBusiness size={13} aria-hidden="true" /> {profile.category || 'Service provider'}</span>

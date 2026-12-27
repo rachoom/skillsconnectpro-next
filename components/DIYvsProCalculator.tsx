@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
+import {PlanRecoveryLinks} from '@/components/PlanRecoveryLinks';
 import { Camera, X, Loader2, Hammer, Image as ImageIcon, Trash2, Check, Mic } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { parseProjectEstimate, type EstimateMaterial, type EstimateQuestion } from '@/services/projectEstimate';
@@ -36,7 +37,7 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
   const [timeValue, setTimeValue] = useState('');
   const [image, setImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<{ message: string; showPlans?: boolean } | null>(null);
+  const [error, setError] = useState<{ message: string; recovery?: unknown } | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<EstimateResult | null>(null);
   const [clarifyingAnswers, setClarifyingAnswers] = useState<Record<number, string>>({});
@@ -135,8 +136,8 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         setError({
-          message: estimateErrors[data?.code] || data?.error || 'The AI calculator is temporarily unavailable. Please try again.',
-          showPlans: data?.code === 'AI_USAGE_LIMIT' || data?.code === 'AI_PHOTO_LIMIT',
+          message: data?.error || estimateErrors[data?.code] || 'The AI calculator is temporarily unavailable. Please try again.',
+          recovery: data,
         });
         requestAnimationFrame(() => errorRef.current?.scrollIntoView({ block: 'nearest' }));
         return false;
@@ -397,9 +398,7 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
         {error && (
           <div ref={errorRef} className="mt-4 space-y-3 rounded-2xl border border-[#806a25] bg-[#211c0d] p-4 text-sm leading-6 text-[#fdf2cd] sm:p-5">
             <p role="alert" className="font-bold">{error.message}</p>
-            {error.showPlans && (
-              <p>AI project planning is included in our homeowner plans. To get a paid pass, choose a plan and pay through PayFast. If you pay as a guest, use the confirmation link to attach the pass to your account. Calculator usage limits still apply.</p>
-            )}
+            <PlanRecoveryLinks payload={error.recovery}/>
             {input.trim() && (
               <p>Answer a few questions about the job and send your service request for free.</p>
             )}
@@ -409,13 +408,8 @@ export default function DIYvsProCalculator({ initialDescription = '' }: { initia
                   Continue to job questions
                 </Link>
               )}
-              {error.showPlans && (
-                <Link href="/plans?audience=homeowners#homeowners" className="flex min-h-12 items-center justify-center rounded-xl border border-[#a8914c] px-4 text-center font-bold text-[#ffed9d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffdf00]">
-                  View homeowner plans
-                </Link>
-              )}
             </div>
-            {error.showPlans && <p>Already have a pass? <Link href="/sign-in?next=/my-projects" className="inline-block py-2 font-semibold underline underline-offset-4">Sign in to your plan account</Link>.</p>}
+
           </div>
         )}
 

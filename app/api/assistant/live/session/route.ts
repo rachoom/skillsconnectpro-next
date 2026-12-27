@@ -28,11 +28,7 @@ export async function POST(request: Request) {
     const usage = await reserveAiUsage(request, liveAssistantUsage(user.id));
     if (!usage.allowed) {
       if (usage.response.status !== 429) return unavailable();
-      const { code } = await usage.response.json();
-      const error = code === 'AI_PLATFORM_BUDGET'
-        ? 'Live voice has reached this month’s platform allowance. You can still use guided intake.'
-        : 'You have used today’s live voice allowance. You can still use guided intake.';
-      return NextResponse.json({ error }, { status: 429, headers: noStore });
+      return NextResponse.json(await usage.response.json(), { status: 429, headers: noStore });
     }
     reservation = usage.reservation;
     if (!reservation) return unavailable();

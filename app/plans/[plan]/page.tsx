@@ -34,6 +34,7 @@ export default async function PlanDetails({params,searchParams}:Props){
     </>:<PlanNotice title="Payment availability">
       <p>Recurring payment and account activation checks are still in progress. You can explore the existing workspace now without subscribing. Final plan benefits and limits will be shown before purchase.</p>
     </PlanNotice>}
+    <Link className={styles.detailAction} href={property ? "/business#enquire" : "https://wa.me/27697026088"}>Enquire about plan or AI access<ArrowRight size={18} aria-hidden="true"/></Link>
     <Link className={styles.detailAction} href={offer.workspace}>{offer.workspaceLabel}<ArrowRight size={18} aria-hidden="true"/></Link>
   </PlanDetailLayout>;
 }

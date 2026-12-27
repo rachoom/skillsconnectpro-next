@@ -394,7 +394,7 @@ async function submitProviderResponseForInvitation(
   });
   if(error?.message==='LEAD_ALLOWANCE_EXHAUSTED'){
     const access=await loadProviderLeadAccess(invitation.provider_id,invitation.id);
-    throw new ProviderLeadLimitError(access.limitReason||'LEAD_ALLOWANCE_EXHAUSTED',access.limitMessage||'Your lead allowance changed. Refresh to check your balance before purchasing.');
+    throw new ProviderLeadLimitError(access.limitReason||'LEAD_ALLOWANCE_EXHAUSTED',access.limitMessage||'Your lead allowance changed. Refresh to check your balance before purchasing. Open Plans → Provider to view subscriptions or Additional lead credits.');
   }
   if(error){
     if(error.code==='22023') throw new Error('This opportunity is closed, expired or the response is invalid. No new lead credit was used.');

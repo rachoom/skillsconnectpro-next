@@ -2,6 +2,7 @@
 
 import NextImage from 'next/image';
 import Link from 'next/link';
+import {PlanRecoveryLinks} from '@/components/PlanRecoveryLinks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -260,6 +261,7 @@ export const ProjectIntakeV2: React.FC = () => {
   const [error, setError] = useState('');
   const [usedFallback, setUsedFallback] = useState(false);
   const [fallbackNotice, setFallbackNotice] = useState('');
+  const [fallbackRecovery,setFallbackRecovery] = useState<unknown>(null);
   const [connectMode, setConnectMode] = useState(false);
   const [fromEstimateWithoutPrice, setFromEstimateWithoutPrice] = useState(false);
   const [customerUrl, setCustomerUrl] = useState('');
@@ -401,6 +403,7 @@ export const ProjectIntakeV2: React.FC = () => {
       setAssessment(next);
       setConnectMode(false);
       setUsedFallback(Boolean(payload.usedFallback));
+      setFallbackRecovery((previous: unknown) => payload.recovery ?? (payload.usedFallback && includeCurrentAnswers ? previous : null));
       setFallbackNotice(previous => {
         if (fromEstimateWithoutPrice && payload.usedFallback) return ESTIMATE_CHECKLIST_NOTICE;
         if (typeof payload.fallbackNotice === 'string') return payload.fallbackNotice;
@@ -582,7 +585,7 @@ export const ProjectIntakeV2: React.FC = () => {
     setFieldErrors({});
     setError('');
     setUsedFallback(false);
-    setFallbackNotice('');
+    setFallbackNotice(''); setFallbackRecovery(null);
     setConnectMode(false);
     setFromEstimateWithoutPrice(false);
     setCustomerUrl('');
@@ -717,6 +720,7 @@ export const ProjectIntakeV2: React.FC = () => {
             {usedFallback && (
               <div className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-bold leading-5 text-amber-900">
                 {fallbackNotice || 'Live AI assessment was unavailable, so a guided trade checklist is being used. You can still submit your service request for free.'}
+                <PlanRecoveryLinks payload={fallbackRecovery}/>
               </div>
             )}
 
@@ -807,7 +811,7 @@ export const ProjectIntakeV2: React.FC = () => {
 
                 {assessment.floorPlan && <FloorPlanPreview plan={assessment.floorPlan} />}
 
-                {usedFallback && <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900">{fallbackNotice || 'A guided trade checklist was used instead of live AI. Your service request is still available for free.'}</div>}
+                {usedFallback && <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900">{fallbackNotice || 'A guided trade checklist was used instead of live AI. Your service request is still available for free.'}<PlanRecoveryLinks payload={fallbackRecovery}/></div>}
                 {assessment.safetyNotes.length > 0 && <div data-intake-safety className="mt-5 rounded-2xl border-2 border-[#b84b4b] bg-[#2b1717] p-4 text-sm !text-[#ffe2e2]"><strong className="flex items-center gap-2 !text-[#ffd0d0]"><AlertTriangle size={18} /> Safety first</strong>{assessment.safetyNotes.map((note) => <p key={note} className="mt-2 !text-[#ffe2e2]">• {note}</p>)}</div>}
 
                 <div data-intake-summary className="mt-6 grid gap-3 sm:grid-cols-3">

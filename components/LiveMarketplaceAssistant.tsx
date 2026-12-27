@@ -5,6 +5,7 @@ import { Camera, Image as ImageIcon, Mic, Square, X, Maximize2, Minimize2 } from
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
+import {PlanRecoveryLinks} from '@/components/PlanRecoveryLinks';
 import { useRouter } from 'next/navigation';
 import type { FunctionCall, LiveServerMessage } from '@google/genai';
 import { assistantActions, assistantMatchPrompt, assistantName, type AssistantEvent, type AssistantToolResult } from '@/services/marketplaceAssistant';
@@ -135,6 +136,9 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
   const scrollArea = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<'idle' | 'starting' | 'live'>('idle');
   const [status, setStatus] = useState('');
+  const [recovery,setRecovery] = useState<unknown>(null);
+  const [voiceRecovery,setVoiceRecovery] = useState<unknown>(null);
+  const audienceQuery = providerMode ? '?audience=providers' : '';
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [history, setHistory] = useState<Caption[]>([]);
   const [partial, setPartial] = useState<Call['partial']>({});
@@ -208,7 +212,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     event.currentTarget.value = '';
     if (!file || phase !== 'idle' || pendingChat.current || recognition.current) return;
     setPreparingPhoto(true);
-    setStatus('');
+    setStatus(''); setRecovery(null);
     try {
       setPhoto(await prepareAssistantPhoto(file));
     } catch (error) {
@@ -232,7 +236,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     }
     setVoiceLoading(false);
     setVoicePlaying(false);
-    setVoiceStatus('');
+    setVoiceStatus(''); setVoiceRecovery(null);
     if (speech.current) {
       speech.current = null;
       window.speechSynthesis?.cancel();
@@ -291,13 +295,17 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     setVoiceStatus('Preparing Thabo’s voice…');
     const excerpt = text.length > maxSpeechCharacters ? text.slice(0, maxSpeechCharacters).replace(/\s+\S*$/, '') : text;
     try {
-      const response = await fetch('/api/assistant/voice', {
+      const response = await fetch('/api/assistant/voice'+audienceQuery, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: 'speak', text: excerpt, language }),
         signal: controller.signal,
       });
       if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/wav')) {
-        if (response.status === 429) throw new Error('Voice allowance reached. You can still read the reply.');
+        if (response.status === 429) {
+          const payload = await response.json().catch(() => null);
+          if (!controller.signal.aborted) setVoiceRecovery(payload);
+          throw new Error(payload?.error || 'Voice is temporarily limited. You can still read the reply.');
+        }
         throw new Error('Thabo’s AI voice is unavailable right now. Tap Play reply to try again.');
       }
       const blob = await response.blob();
@@ -310,7 +318,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     } catch (error) {
       if (!controller.signal.aborted && speechRequest.current === controller) {
         const fallback = language === 'en-ZA' && speakWithDevice(excerpt);
-        setVoiceStatus(fallback ? 'AI voice unavailable; using a compatible device voice.' : error instanceof Error ? error.message : 'Thabo’s AI voice is unavailable right now. Tap Play reply to try again.');
+        setVoiceStatus((error instanceof Error ? error.message : 'Thabo’s AI voice is unavailable right now.') + (fallback ? ' Using a compatible device voice instead.' : ''));
       }
     } finally {
       if (speechRequest.current === controller) { speechRequest.current = null; setVoiceLoading(false); }
@@ -324,7 +332,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     disposeRecording(call);
     if (!call.bytes) { setListening('off'); setStatus('No audio was captured. Check microphone access and try again.'); return; }
     setListening('finishing');
-    setStatus('Transcribing your recording…');
+    setStatus('Transcribing your recording…'); setRecovery(null);
     const bytes = new Uint8Array(call.bytes);
     let offset = 0;
     for (const chunk of call.chunks) { bytes.set(chunk, offset); offset += chunk.length; }
@@ -333,13 +341,13 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     const controller = new AbortController();
     transcription.current = controller;
     try {
-      const response = await fetch('/api/assistant/voice', {
+      const response = await fetch('/api/assistant/voice'+audienceQuery, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode:'transcribe', audio:btoa(binary), language }),
         signal: controller.signal,
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'AI transcription unavailable.');
+      if (!response.ok) { if (!controller.signal.aborted) setRecovery(result); throw new Error(typeof result.error === 'string' ? result.error : 'AI transcription unavailable.'); }
       if (typeof result.transcript !== 'string' || !result.transcript.trim()) throw new Error('I didn’t catch that. Try a shorter recording.');
       if (controller.signal.aborted) return;
       setDraft(previous => [previous.trim(), result.transcript.trim()].filter(Boolean).join(' ').slice(0,1400));
@@ -528,7 +536,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     };
     current.current = call;
     setPhase('starting');
-    setStatus('Connecting…');
+    setStatus('Connecting…'); setRecovery(null);
     setNeedsSignIn(false);
     setPartial({});
 
@@ -550,14 +558,14 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
 
       await context.audioWorklet.addModule('/live-assistant-microphone.js');
       if (current.current !== call) return;
-      const response = await fetch('/api/assistant/live/session', {
+      const response = await fetch('/api/assistant/live/session'+audienceQuery, {
         method: 'POST',
         signal: call.controller.signal,
       });
       const session = await response.json();
       if (current.current !== call) return;
       if (!response.ok) {
-        setNeedsSignIn(response.status === 401);
+        setNeedsSignIn(response.status === 401); setRecovery(session);
         stop(session.error || 'Live voice is unavailable. Use the guided assistant below.');
         return;
       }
@@ -679,13 +687,14 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     const turns: Caption[] = [...history, { role: 'You', text, photoAttached: Boolean(attachedPhoto) }];
     setHistory(turns);
     setSending(true);
-    setStatus('');
+    setStatus(''); setRecovery(null);
     const controller = new AbortController();
     pendingChat.current = controller;
     let fullReply = '';
+    let liveAiPaused = false;
 
     try {
-      const response = await fetch('/api/assistant/conversation', {
+      const response = await fetch('/api/assistant/conversation'+audienceQuery, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -718,7 +727,8 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
           const update = JSON.parse(line) as AssistantEvent;
           if ('tool' in update) showTools(update.tool);
           else if ('notice' in update) {
-            setStatus(update.notice);
+            setStatus(update.notice); setRecovery(update.recovery ?? null);
+            if (update.recovery) liveAiPaused = true;
             if (update.retryPhoto && attachedPhoto) setPhoto(attachedPhoto);
           } else {
             fullReply += update.delta;
@@ -727,7 +737,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
         }
       }
       if (!fullReply.trim() && !controller.signal.aborted) throw new Error('Empty reply.');
-      if (readRepliesEnabled.current && !controller.signal.aborted && fullReply.trim()) void speak(fullReply.trim());
+      if (!liveAiPaused && readRepliesEnabled.current && !controller.signal.aborted && fullReply.trim()) void speak(fullReply.trim());
     } catch {
       if (!controller.signal.aborted) {
         setStatus('The assistant paused. Send your message again or use the guided tools below.');
@@ -764,7 +774,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
         <button type="button" disabled={sending || phase !== 'idle' || listening !== 'off'}
           onClick={() => void sendMessage('Check my availability')}>Check my availability</button>
       </div>}
-      {status && <p role="status">{status}</p>}
+      {status && <div><p role="status">{status}</p><PlanRecoveryLinks payload={recovery}/></div>}
       {needsSignIn && <Link href="/sign-in?next=/assistant">Sign in for live voice</Link>}
       {(expanded || history.length > 0 || partial.You || partial.Assistant || answer || tools) && (
         <div ref={scrollArea} className={styles.liveTranscript} role="region" aria-label="Conversation" tabIndex={0}>
@@ -774,7 +784,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
           {partial.You && <p><strong>You</strong>{partial.You}</p>}
           {(partial.Assistant || answer) && <p><strong>{assistantPersonalName}</strong>{partial.Assistant || answer}</p>}
           {sending && !answer && <p role="status">Thinking…</p>}
-          {tools?.error && <p role="status">{tools.error}</p>}
+          {tools?.error && <div><p role="status">{tools.error}</p><PlanRecoveryLinks payload={tools.recovery}/></div>}
           {tools?.estimate && (
             <div className={styles.assistantResult}>
               <strong>{tools.title || 'Preliminary project estimate'}</strong>
@@ -860,7 +870,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
         onPause={() => { setVoicePlaying(false); }}
         onEnded={() => { setVoicePlaying(false); setVoiceStatus('Reply finished. Tap Play reply to hear it again.'); }}
         onError={() => { stopSpeaking(); setVoiceStatus('This audio could not play. Tap Play reply to try again.'); }} />}
-      {voiceStatus && <p role="status" aria-live="polite">{voiceStatus}</p>}
+      {voiceStatus && <div><p role="status" aria-live="polite">{voiceStatus}</p><PlanRecoveryLinks payload={voiceRecovery}/></div>}
       <div className={styles.assistantVoiceOptions}>
         <label className={styles.assistantReadAloud}>
           <input type="checkbox" checked={readReplies} onChange={event => setReadAloud(event.target.checked)} />

@@ -6,7 +6,7 @@ import { assistantPhotoBase64Limit } from '@/services/assistantPhoto';
 import { assistantWorkspaceReply } from '@/services/assistantAccountWorkspace';
 import { assistantChatUsage, releaseAiUsage, reserveAiUsage, settleAiUsage, withAiUsageCookie } from '@/services/aiUsageGuard';
 import {assistantIdentityInstruction,isAssistantIdentityQuestion,assistantIdentityReply} from '@/services/assistantIdentity.mjs';
-import { assistantConversationEnabled, assistantInstructions, marketplaceAssistantFunctions, type AssistantEvent, type AssistantTurn } from '@/services/marketplaceAssistant';
+import { assistantConversationEnabled, assistantInstructions, marketplaceAssistantFunctions, type AssistantAction, type AssistantEvent, type AssistantTurn } from '@/services/marketplaceAssistant';
 import { guidedMarketplaceReply, runMarketplaceAssistantTool } from '@/services/marketplaceAssistantTools';
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
 
@@ -36,11 +36,11 @@ function readPhoto(value: unknown): string | null {
 const photoFallback = 'Photo analysis is temporarily unavailable. You can retry or continue with your written details.';
 const textFallback = 'Live AI is temporarily unavailable. You’re using the guided assistant.';
 
-function guided(turns: AssistantTurn[], options: { notice?: string; photo?: boolean; answer?: ReturnType<typeof guidedMarketplaceReply>; language?: AssistantLanguage } = {}) {
+function guided(turns: AssistantTurn[], options: { notice?: string; recovery?: unknown; photo?: boolean; answer?: ReturnType<typeof guidedMarketplaceReply>; language?: AssistantLanguage } = {}) {
   const unavailable = localizedOutage(options.language ?? 'auto', turns.at(-1)?.text ?? '');
   const answer: ReturnType<typeof guidedMarketplaceReply> = options.answer ?? (unavailable ? { text: unavailable, tool: { actions: ['request'] } } : guidedMarketplaceReply(turns));
   const lines: AssistantEvent[] = [
-    ...(options.notice ? [{ notice: options.notice, retryPhoto: options.photo }] : []),
+    ...(options.notice ? [{ notice: options.notice, recovery: options.recovery, retryPhoto: options.photo }] : []),
     { delta: answer.text },
     ...(answer.tool ? [{ tool: answer.tool }] : []),
   ];
@@ -93,12 +93,11 @@ export async function POST(request: Request) {
       const reason = usage.allowed ? null : await usage.response.clone().json().catch(() => null);
       logFailure(reason?.code === 'AI_PHOTO_LIMIT' ? 'photo_limit' : 'budget_reservation',
         usage.allowed ? undefined : usage.response);
-      const notice = photo && reason?.code === 'AI_PHOTO_LIMIT'
-        ? 'You’ve reached the chat photo limit for now. You can still describe the job in words.'
-        : reason?.code === 'AI_USAGE_LIMIT' || reason?.code === 'AI_PLATFORM_BUDGET'
-          ? 'The AI assistant has reached its current allowance. You can still continue with the guided options below.'
-          : photo ? photoFallback : textFallback;
-      return guided(turns, { language, photo: Boolean(photo), notice });
+      if (['AI_PHOTO_LIMIT', 'AI_USAGE_LIMIT', 'AI_PLATFORM_BUDGET'].includes(reason?.code)) {
+        return guided(turns, { language, photo: Boolean(photo), notice: reason.error, recovery: reason,
+          answer: { text: 'Live AI has not processed this request. See the options above to continue.', ...(new URL(request.url).searchParams.get('audience') === 'providers' ? {} : { tool: { actions: ['request'] as AssistantAction[] } }) } });
+      }
+      return guided(turns, { language, photo: Boolean(photo), notice: photo ? photoFallback : textFallback });
     }
     const reservation = usage.reservation;
     const ai = new GoogleGenAI({ apiKey: key, httpOptions: { timeout: photo ? 24_000 : 17_000 } });

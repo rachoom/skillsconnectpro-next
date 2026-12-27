@@ -377,6 +377,7 @@ function intakeResponse(
   answers: IntakeAnswer[],
   questionsAlreadyAsked: number,
   fallbackNotice?: string,
+  recovery?: unknown,
 ): NextResponse {
   const prepared = prepareAssessment(
     assessment,
@@ -393,6 +394,7 @@ function intakeResponse(
     assessment: { ...prepared, title: describeIntakeTitle(description, prepared.category, prepared.title) },
     usedFallback,
     ...(fallbackNotice ? { fallbackNotice } : {}),
+    ...(recovery ? { recovery } : {}),
     questionProgress: {
       asked: nextCount,
       answered: answers.length,
@@ -462,14 +464,8 @@ export async function POST(request: NextRequest) {
     const guarded = await reserveAiUsage(request, withRoutingBudget(customerProjectUsage(Boolean(image)), decision));
     if (!guarded.allowed) {
       const details = await guarded.response.json().catch(() => ({}));
-      const notice = details.code === 'AI_PHOTO_LIMIT'
-        ? 'Your photo-analysis allowance has been reached. We will use your written details and a guided checklist. You can still submit this request for free.'
-        : details.code === 'AI_USAGE_LIMIT'
-          ? 'Your guided AI allowance has been reached for now. Continue with the free checklist and submit your service request as usual.'
-          : details.code === 'AI_PLATFORM_BUDGET'
-            ? 'Live AI has reached the platform’s monthly allowance. Your free service request can still continue using the guided checklist.'
-            : 'Live AI is temporarily unavailable. Your free service request can still continue using the guided checklist.';
-      return intakeResponse(fallbackAssessment(description, answers), true, description, answers, questionsAlreadyAsked, notice);
+      const notice = (['AI_PHOTO_LIMIT', 'AI_USAGE_LIMIT', 'AI_PLATFORM_BUDGET'].includes(details.code) ? details.error : 'Live AI is temporarily unavailable.') + ' Your free service request can still continue using the guided checklist.';
+      return intakeResponse(fallbackAssessment(description, answers), true, description, answers, questionsAlreadyAsked, notice, details);
     }
     reservation = guarded.reservation;
 

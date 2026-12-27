@@ -87,6 +87,7 @@ export type AssistantToolResult = {
   actions?: AssistantAction[];
   title?: string;
   error?: string;
+  recovery?: unknown;
   estimate?: AssistantEstimate;
   brief?: { description: string; suburb?: string };
   matches?: { providerId: number; name: string; category: string; verified: boolean }[];
@@ -94,4 +95,4 @@ export type AssistantToolResult = {
   projects?: { id: string; title: string; status: string }[];
 };
 export type AssistantEvent = { delta: string } | { tool: AssistantToolResult } |
-  { notice: string; retryPhoto?: boolean };
+  { notice: string; retryPhoto?: boolean; recovery?: unknown };

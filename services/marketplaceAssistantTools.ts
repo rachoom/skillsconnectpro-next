@@ -76,7 +76,8 @@ export async function runMarketplaceAssistantTool(request: Request, name: string
       cookie, result: {
         title: 'Project estimate',
         error: payload.error || 'The calculator could not finish the estimate.',
-        actions: (payload.code === 'AI_USAGE_LIMIT' ? ['plans', 'request'] : ['estimate', 'request']) as AssistantAction[],
+        recovery: payload,
+        actions: (['AI_USAGE_LIMIT', 'AI_PHOTO_LIMIT', 'AI_PLATFORM_BUDGET'].includes(payload.code) ? ['request'] : ['estimate', 'request']) as AssistantAction[],
       },
     };
   }

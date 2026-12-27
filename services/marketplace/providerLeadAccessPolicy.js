@@ -72,7 +72,7 @@ export function buildProviderLeadAccess({ usedFreeLeads = 0, freeLeadLimit = DEF
     LEAD_PACK_LIMIT: "You've used your available lead-pack credits.",
     SUBSCRIPTION_EXPIRED: "Your previous subscription period has ended.",
   };
-  const limitMessage = reason ? messages[reason] + " Your Business Workspace and previously allocated opportunities remain available, subject to the project's normal access rules. Compare monthly plans from R" + planRand.starter_monthly + " or once-off lead packs from R99." : null;
+  const limitMessage = reason ? messages[reason] + " Your Business Workspace and previously allocated opportunities remain available, subject to the project's normal access rules. Open Plans → Provider to compare monthly plans from R" + planRand.starter_monthly + " or open Additional lead credits for once-off packs from R99." : null;
   return {
     freeLeadLimit: normalisedLimit, freeLeadsUsed, freeLeadsRemaining, hasPaidAccess: Boolean(available), locked, allocated,
     limitReason: reason, limitMessage, subscriptionRemaining: subscriptions.reduce((n,e)=>n+remaining(e),0), packRemaining: packs.reduce((n,e)=>n+remaining(e),0),

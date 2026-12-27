@@ -1,5 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { aiAllowanceNotice } from './planRecovery.mjs';
 import { getSupabaseAdmin } from './supabaseAdmin';
 
 const SESSION_COOKIE = 'scp_ai_session';
@@ -145,12 +146,8 @@ export async function reserveAiUsage(request: Request, profile: UsageProfile): P
 
     const result = data as { allowed?: boolean; reason?: string; reservation_id?: string } | null;
     if (!result?.allowed || !result.reservation_id) {
-      const message = result?.reason === 'monthly_budget'
-        ? 'The free AI planner is taking a short break while we refresh this month’s allowance.'
-        : result?.reason === 'photo_limit'
-          ? 'You have used the photo allowance for this guided project. Continue with the details you have already provided.'
-          : 'You have reached the free guided-project allowance for now. Continue by sending your project to suitable local providers.';
-      return { allowed: false, response: NextResponse.json({ error: message, code: result?.reason === 'monthly_budget' ? 'AI_PLATFORM_BUDGET' : result?.reason === 'photo_limit' ? 'AI_PHOTO_LIMIT' : 'AI_USAGE_LIMIT' }, { status: 429 }) };
+      const notice = aiAllowanceNotice(result?.reason, profile, request.url);
+      return { allowed: false, response: NextResponse.json(notice, { status: notice.code === 'AI_UNAVAILABLE' ? 503 : 429 }) };
     }
 
     return {

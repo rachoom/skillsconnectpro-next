@@ -78,24 +78,24 @@ export function ProjectWorkspace({ project, initialMaterials, initialDocuments, 
   };
 
   const reportWorkspaceLimit = (value: string) => {
-    if (value.includes('SCP_PLAN_LIMIT_MILESTONES') || value.includes('Milestone management is included')) {
-      report('Milestones are included with the Home Project Pass. Upgrade to plan this project from first step to handover.', '/plans#homeowners');
+    if (value.includes('SCP_PLAN_LIMIT_MILESTONES') || value.includes('Milestone management is included') || value.includes('Milestone management requires')) {
+      report('Milestone tracking requires an active legacy Home Project Pass. Basic does not unlock it. Compare homeowner plans or contact SCP about milestone access.', '/plans?audience=homeowners#homeowners');
       return;
     }
     if (value.includes('DOCUMENT_COUNT_LIMIT') || value.includes('number of documents included')) {
-      report('You have reached the document limit for this project. Remove an unneeded document or compare plans for more storage. Your service requests remain available.', '/plans#homeowners');
+      report('You have reached the document limit for this project. Remove an unneeded document or compare plans for more storage. Your service requests remain available.', '/plans?audience=homeowners#homeowners');
       return;
     }
     if (value.includes('DOCUMENT_FILE_SIZE_LIMIT') || value.includes('larger than the size allowed')) {
-      report('That file is larger than your plan allows. Free supports up to 5 MB per file; paid project plans support up to 10 MB. Choose a smaller file or compare plans.', '/plans#homeowners');
+      report('That file is larger than your plan allows. Free supports up to 5 MB per file; paid project plans support up to 10 MB. Choose a smaller file or compare plans.', '/plans?audience=homeowners#homeowners');
       return;
     }
     if (value.includes('DOCUMENT_PROJECT_STORAGE_LIMIT') || value.includes('project has reached the document storage')) {
-      report('This project has used its document storage allowance. Remove unneeded documents or compare plans for more storage. Your service requests remain available.', '/plans#homeowners');
+      report('This project has used its document storage allowance. Remove unneeded documents or compare plans for more storage. Your service requests remain available.', '/plans?audience=homeowners#homeowners');
       return;
     }
     if (value.includes('SCP_PLAN_LIMIT_DOCUMENT_STORAGE') || value.includes('total document storage included')) {
-      report('You have used the document storage included with your plan. Upgrade to keep more project records together.', '/plans#homeowners');
+      report('You have used the document storage included with your plan. Upgrade to keep more project records together.', '/plans?audience=homeowners#homeowners');
       return;
     }
     report(value);
@@ -311,7 +311,7 @@ export function ProjectWorkspace({ project, initialMaterials, initialDocuments, 
   return (
     <>
       <WorkspaceMenu title="Project workspace" activeId={tab} items={(['overview','materials','milestones','expenses','documents'] as Tab[]).map(item=>({id:item,label:item[0].toUpperCase()+item.slice(1),onSelect:()=>selectTab(item)}))} workspaces={[{id:'projects',label:'All my projects',href:'/my-projects'},{id:'home',label:'Home',href:'/'}]}/>
-      {message && <div className={styles.notice} role="status"><span>{message}</span>{upgradeHref && <Link href={upgradeHref} className={styles.noticeLink}>Compare project plans →</Link>}</div>}
+      {message && <div className={styles.notice} role="status"><span>{message}</span>{upgradeHref && <Link href={upgradeHref} className={styles.noticeLink}>Compare project plans →</Link>}{message.includes("legacy Home Project Pass") && <Link href="https://wa.me/27697026088" className={styles.noticeLink}>Enquire about milestone access →</Link>}</div>}
 
       {tab === 'overview' && <div className={styles.panelGrid}>
         <section className={styles.panel}><span className={styles.eyebrow}>Project brief</span><h2>What is being done</h2><p className={styles.subtle}>{project.customer_description}</p>{project.likely_issue && <><h2 style={{ marginTop: 24 }}>Likely scope or issue</h2><p className={styles.subtle}>{project.likely_issue}</p></>}{project.safety_notes?.length > 0 && <div className={styles.error} style={{ marginTop: 22, marginBottom: 0 }}><strong>Safety first</strong>{project.safety_notes.map((note) => <div key={note}>• {note}</div>)}</div>}</section>
