@@ -14,7 +14,7 @@ export const runtime='nodejs';export const maxDuration=35;
 function rentActionsEnabled(){
  try{const host=new URL(getSupabasePublicConfig().url).hostname;return process.env.VERCEL_ENV==='production'?host==='vnpafurjyexvmghuwemm.supabase.co':host==='bvzsbcpoxdvuvpskavho.supabase.co';}catch{return false;}
 }
-// Phase one is deliberately isolated from the live financial pilot pending independent review.
+// Preview activation requires its isolated database. Live activation is separately scoped below.
 function toolEngineEnabled(){
  try{return process.env.THABO_TOOL_ENGINE_ENABLED==='true'&&process.env.VERCEL_ENV==='preview'&&new URL(getSupabasePublicConfig().url).hostname==='bvzsbcpoxdvuvpskavho.supabase.co';}catch{return false;}
 }
@@ -37,7 +37,8 @@ function actionError(error:{message:string}){
 export async function POST(request:Request){
  if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Cross-origin request.'},403);
  try{
- const engineEnabled=toolEngineEnabled();
+ let engineEnabled=toolEngineEnabled();
+ let controlledLive=false;
  const flag=process.env.THABO_TOOL_ENGINE_ENABLED;
  if(flag!==undefined&&flag!=='false'&&!engineEnabled)return reply({error:'The assistant configuration could not be verified. No changes made.'},503);
  const b=await readBoundedJson(request,2500);
@@ -77,14 +78,31 @@ export async function POST(request:Request){
    warning:intent.expected!==null&&intent.expected!==Number(result.data.balanceAfter)?'Your requested outstanding amount differs from the calculated ledger balance. Review the actual balance before confirming.':null});
  }
  if(isAssistantIdentityQuestion(q))return NextResponse.json({answer:assistantIdentityReply('property')},{headers:{'Cache-Control':'private, no-store'}});
+ // A production pilot requires the exact server-configured account and workspace,
+ // the recognised production database, and the existing expiring DB pilot grant.
+ // This is a read-only gate. It cannot grant, expand or bypass rent write permissions.
+ const liveScope=process.env.THABO_TOOL_ENGINE_LIVE_SCOPE;
+ if(process.env.VERCEL_ENV==='production'&&liveScope?.endsWith(':'+b.organisationId)){
+  const {supabase,user}=await getAuthenticatedAccount();
+  if(user&&liveScope===user.id+':'+b.organisationId){
+   if(!rentActionsEnabled())return reply({error:'The intelligence pilot database could not be verified. No changes made.'},503);
+   if(!canReadFinance)return reply({error:'The intelligence pilot requires finance permission and the rent module. No changes made.'},403);
+   if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin request required.'},403);
+   const pilot=await supabase.rpc('pm_thabo_rent_pilot_enabled',{p_org:b.organisationId});
+   if(pilot.error)return reply({error:'Intelligence pilot access could not be verified. No changes made.'},503);
+   if(pilot.data!==true)return reply({answer:'The intelligence pilot is paused for this workspace. No changes made.'},403);
+   controlledLive=true;engineEnabled=true;
+  }
+ }
  if(engineEnabled){
+  const label=controlledLive?'Thabo · Controlled intelligence pilot\n\n':'';
   if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin request required.'},403);
   const context={data:d,today:date,now:Date.now(),question:q,verify:matchesQuestion};
-  if(/^lease expiration dates[.!?]?$/i.test(q))return reply({answer:'How many days should I check? For example, ask which leases expire within 30 days. No changes made.',engine:{version:THABO_ENGINE_VERSION,status:'clarify',tools:[]}});
+  if(/^lease expiration dates[.!?]?$/i.test(q))return reply({answer:label+'How many days should I check? For example, ask which leases expire within 30 days. No changes made.',engine:{version:THABO_ENGINE_VERSION,status:'clarify',tools:[]}});
   const quick=quickReport(q,date);
   if(quick){
    const result=executeToolPlan(quick,propertyToolRegistry,context);
-   return reply({answer:result.answer,engine:{version:THABO_ENGINE_VERSION,trace:crypto.randomUUID(),status:result.status,tools:result.tools}});
+   return reply({answer:label+result.answer+(controlledLive?'\n\nLocal report · No AI model call.':''),engine:{version:THABO_ENGINE_VERSION,trace:crypto.randomUUID(),status:result.status,tools:result.tools}});
   }
   const budget=Number(process.env.AI_MONTHLY_BUDGET_CENTS??50000);
   if(!Number.isSafeInteger(budget)||budget<100)return reply({error:'AI planning budget unavailable. No model call was made.'},503);
@@ -105,12 +123,12 @@ export async function POST(request:Request){
    await settleAiUsage(reservation,model,response);
    const result=executeToolPlan(response.text??'',propertyToolRegistry,context);
    console.info('[thabo-tool-plan]',{version:THABO_ENGINE_VERSION,trace,model,status:result.status,tools:result.tools});
-   return withAiUsageCookie(reply({answer:result.answer,engine:{version:THABO_ENGINE_VERSION,trace,status:result.status,tools:result.tools}}),reservation);
+   return withAiUsageCookie(reply({answer:label+result.answer,engine:{version:THABO_ENGINE_VERSION,trace,status:result.status,tools:result.tools}}),reservation);
   }catch{
    // A timeout may still be billable. Conservatively settle the existing reservation; do not retry.
    if(!settlementStarted)await settleAiUsage(reservation,model,{},true);
    console.warn('[thabo-tool-plan]',{version:THABO_ENGINE_VERSION,trace,model,status:'unavailable'});
-   return withAiUsageCookie(reply({answer:'Intelligent tool planning is temporarily unavailable. No changes made. Please use the existing workspace reports.'},503),reservation);
+   return withAiUsageCookie(reply({answer:label+'Intelligent tool planning is temporarily unavailable. No changes made. Please use the existing workspace reports.'},503),reservation);
   }
  }
 

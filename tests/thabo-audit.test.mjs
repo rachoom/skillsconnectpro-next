@@ -42,8 +42,8 @@ async function ask(question,opts={}){
  const post=makePost({...services,
   'next/server':{NextResponse:Response},'@google/genai':{GoogleGenAI,ThinkingLevel:{LOW:'LOW'}},
   '@/services/supabase/config':{getSupabasePublicConfig:()=>({url:opts.url??'https://bvzsbcpoxdvuvpskavho.supabase.co'})},
-  '@/services/propertyWorkspace':{loadPropertyWorkspace:async id=>id===org?{data}:{status:403,error:'Denied'}},
-  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:{id:'test-account'},supabase:{rpc:async name=>{rpc.push(name);return {data:true}}}})},
+  '@/services/propertyWorkspace':{loadPropertyWorkspace:async id=>id===(opts.allowedOrg??org)?{data}:{status:403,error:'Denied'}},
+  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async name=>{rpc.push(name);return opts.pilot??{data:true}}}})},
   '@/services/publicRequestGuard':{readBoundedJson:r=>r.json(),publicRequestError:()=>null,enforcePublicRequestLimit:async()=>opts.limited?new Response('{}',{status:429}):null},
   '@/services/aiUsageGuard':{assistantChatUsage:()=>({reserveCents:30}),withAiUsageCookie:r=>r,
    reserveAiUsage:async(_,p)=>{reserved.push(p);return opts.usage??{allowed:true,reservation:{id:'fake'}}},
@@ -181,4 +181,46 @@ test('cross-language planned report must use the named property',async()=>{
  const ok=await ask(q,{plan:[call('occupancy',{property:'Fern Lodge'})]});
  assert.equal(ok.engine.status,'complete');assert.doesNotMatch(ok.answer,/Quartz Mews/);
  assert.equal((await ask(q)).engine.status,'clarify');
+});
+
+const liveEnv={THABO_TOOL_ENGINE_ENABLED:'false',VERCEL_ENV:'production',THABO_TOOL_ENGINE_LIVE_SCOPE:'test-account:'+org};
+const liveOptions={env:liveEnv,url:'https://vnpafurjyexvmghuwemm.supabase.co'};
+const pilotStatus='pm_thabo_rent_pilot_enabled';
+test('controlled live report requires scoped account and database grant; local report has visible marker and zero model spend',async()=>{
+ const r=await ask('Which units are unoccupied?',liveOptions);
+ assert.equal(r.code,200);assert.equal(r.engine?.status,'complete');assert.match(r.answer,/Controlled intelligence pilot/);assert.match(r.answer,/No AI model call/);
+ assert.deepEqual(r.rpc,[pilotStatus]);assert.deepEqual([r.calls,r.reserved,r.settled],[[],[],[]]);
+});
+test('controlled live model plan is read-only and reserved before calling',async()=>{
+ const r=await ask('Give me an occupancy breakdown across the portfolio',liveOptions);
+ assert.equal(r.engine.status,'complete');assert.match(r.answer,/Controlled intelligence pilot/);
+ assert.equal(r.calls.length,1);assert.equal(r.reserved.length,1);assert.equal(r.reserved[0].accountId,'test-account');assert.equal(r.settled.length,1);assert.deepEqual(r.rpc,[pilotStatus]);
+});
+for(const [name,opts] of Object.entries({
+ 'wrong login':{uid:'other-account',body:{accountId:'test-account'}},
+ 'other organisation':{allowedOrg:org.replace(/1$/,'2'),body:{organisationId:org.replace(/1$/,'2')}},
+ 'gate off':{env:{...liveEnv,THABO_TOOL_ENGINE_LIVE_SCOPE:''}},
+ 'missing scope':{env:{THABO_TOOL_ENGINE_ENABLED:'false',VERCEL_ENV:'production'}}
+}))test('legacy response only for '+name,async()=>{
+ const r=await ask('Vacant units',{...liveOptions,...opts});
+ assert.equal(r.code,200);assert.equal(r.engine,undefined);assert.doesNotMatch(r.answer,/Controlled intelligence pilot/);assert.deepEqual([r.rpc,r.calls,r.reserved],[[],[],[]]);
+});
+for(const [name,opts,code] of [
+ ['revoked or expired',{pilot:{data:false}},403],
+ ['grant verification error',{pilot:{error:{message:'error'}}},503],
+ ['wrong database',{url:'https://bvzsbcpoxdvuvpskavho.supabase.co'},503],
+ ['role removed',{data:{role:'viewer'}},403],
+ ['rent module removed',{data:{workspace:{modules:['property']}}},403],
+ ['different origin',{origin:'https://other.invalid'},403]
+])test('controlled live engine fails closed — '+name,async()=>{
+ const r=await ask('Vacant units',{...liveOptions,...opts});
+ assert.equal(r.code,code);assert.equal(r.engine,undefined);assert.deepEqual([r.calls,r.reserved,r.settled],[[],[],[]]);
+});
+test('controlled live requests cannot let model tools modify rental entries',async()=>{
+ const r=await ask('Give me a vacancy report',{...liveOptions,plan:[call('record_rent',{amount:400})]});
+ assert.equal(r.engine.status,'invalid');assert.deepEqual(r.rpc,[pilotStatus]);
+});
+test('existing rental confirmation still uses original gated RPC',async()=>{
+ const r=await ask('',{...liveOptions,body:{decision:'confirm',proposalId:org}});
+ assert.deepEqual(r.rpc,['pm_thabo_finish_rent']);assert.equal(r.calls.length,0);assert.equal(r.engine,undefined);
 });
