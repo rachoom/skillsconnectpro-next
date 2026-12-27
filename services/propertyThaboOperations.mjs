@@ -12,7 +12,12 @@ const cents=s=>{
  return Number(n[0])*100+Number((n[1]??'').padEnd(2,'0'));
 };
 const label=s=>{const t=s.trim().replace(/^Thabo Test /i,'');return /^[\p{L}\p{N}][\p{L}\p{N} ._-]{2,99}$/u.test(t)?'Thabo Test '+t:null;};
+/** @type {{status:'clarify',message:string}} */
 const clarification={status:'clarify',message:'For this controlled pilot, I can prepare one clearly labelled test operation at a time. Use one of these examples: '+operationExamples.join('; ')+'. No records changed.'};
+/**
+ * @param {string} question
+ * @returns {{status:'statement'}|{status:'clarify',message:string}|{status:'prepare',action:string,values:{label:string,amountCents?:number}}|{status:'other'}}
+ */
 export function parsePropertyOperation(question){
  const q=String(question).trim().replace(/^(?:please\s+|thabo[, ]+)+/i,'').replace(/[?!.]$/,'').trim();
  if(/^(?:generate|prepare|open|show|produce|create|download) (?:a |the )?(?:tenant )?statement for (?:my test tenant|Thabo Test Tenant)$/i.test(q))return {status:'statement'};
