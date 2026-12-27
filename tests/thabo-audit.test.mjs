@@ -8,7 +8,7 @@ const src=readFileSync(new URL('../app/api/business/property/assistant/route.ts'
 const code=module.stripTypeScriptTypes?module.stripTypeScriptTypes(src):
  (await import('typescript')).transpile(src,{module:99,target:9});
 const services={};
-for(const name of ['propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
+for(const name of ['propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
  services['@/services/'+name+'.mjs']=await import('../services/'+name+'.mjs');
 }
 services['@/services/propertyFinance']=await import('../services/propertyFinance.js');
@@ -43,7 +43,10 @@ async function ask(question,opts={}){
   'next/server':{NextResponse:Response},'@google/genai':{GoogleGenAI,ThinkingLevel:{LOW:'LOW'}},
   '@/services/supabase/config':{getSupabasePublicConfig:()=>({url:opts.url??'https://bvzsbcpoxdvuvpskavho.supabase.co'})},
   '@/services/propertyWorkspace':{loadPropertyWorkspace:async id=>id===(opts.allowedOrg??org)?{data}:{status:403,error:'Denied'}},
-  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async (name,args)=>{rpc.push(name);if(name==='pm_thabo_prepare_rent')return opts.prepare??{data:{id:'proposal',tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:245025+args.p_rent-args.p_receipt}};return opts.pilot??{data:true}}}})},
+  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async (name,args)=>{rpc.push(name);if(name==='pm_thabo_prepare_rent')return opts.prepare??{data:{id:'proposal',tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:245025+args.p_rent-args.p_receipt}};if(name==='pm_thabo_statement_target')return opts.statement??{data:{tenancyId:args.p_tenancy}};
+if(name==='pm_thabo_prepare_operation')return opts.opPreview??{data:{id:org,tenancyId:args.p_tenancy,action:args.p_action,...args.p_values}};
+if(name==='pm_thabo_finish_operation')return opts.opFinish??{data:args.p_confirm?{status:'recorded',id:org,action:'expense',label:'Thabo Test Demo expense'}:{status:'cancelled'}};
+return opts.pilot??{data:true}}}})},
   '@/services/publicRequestGuard':{readBoundedJson:r=>r.json(),publicRequestError:()=>null,enforcePublicRequestLimit:async()=>opts.limited?new Response('{}',{status:429}):null},
   '@/services/aiUsageGuard':{assistantChatUsage:()=>({reserveCents:30}),withAiUsageCookie:r=>r,
    reserveAiUsage:async(_,p)=>{reserved.push(p);return opts.usage??{allowed:true,reservation:{id:'fake'}}},
@@ -299,4 +302,45 @@ test('review is preview-only, rechecks active scope and cannot initiate another 
  }
  const mixed=await ask(valid,{...executionOptions,body:{reviewSuggestedRent:true,decision:'confirm',proposalId:org}});
  assert.equal(mixed.code,400);assert.deepEqual(mixed.rpc,[]);
+});
+
+test('statement opens only verified designated test tenancy, no model or mutation',async()=>{
+ const q='Generate a statement for my test tenant';
+ const r=await ask(q,executionOptions);
+ assert.equal(r.statementHref,'/business/property/statement/'+actionTenancy+'?org='+org);
+ assert.deepEqual(r.rpc,[pilotStatus,'pm_thabo_statement_target']);assert.equal(r.calls.length,0);
+ const bad=await ask(q,{...executionOptions,statement:{data:{tenancyId:org}}});
+ assert.equal(bad.statementHref,undefined);assert.equal(bad.code,503);
+});
+for(const [q,action,amount] of [
+ ['Create a test maintenance request for my test tenant: Leaking kitchen tap','maintenance',undefined],
+ ['Register a test tenant named Naledi Demo','tenant',undefined],
+ ['Add a test unit named Flat 9 with rent R4,500.25','unit',450025],
+ ['Record a test expense of R150.99 for Replacement tap','expense',15099]
+])test('local test operation preview only — '+action,async()=>{
+ const r=await ask(q,executionOptions);
+ assert.equal(r.code,200);assert.equal(r.operationProposal.action,action);assert.equal(r.operationProposal.amountCents,amount);
+ assert.match(r.operationProposal.label,/^Thabo Test /);assert.deepEqual(r.rpc,[pilotStatus,'pm_thabo_prepare_operation']);assert.equal(r.calls.length,0);assert.equal(r.reserved.length,0);
+});
+test('test operation confirmation needs same authenticated pilot, no model',async()=>{
+ const q='Record a test expense of R150 for Replacement tap',body={operationDecision:'confirm',operationId:org};
+ const r=await ask(q,{...executionOptions,body});assert.equal(r.operationResult.action,'expense');assert.deepEqual(r.rpc,[pilotStatus,'pm_thabo_finish_operation']);assert.equal(r.calls.length,0);
+ const cancel=await ask(q,{...executionOptions,body:{...body,operationDecision:'cancel'}});assert.equal(cancel.operationResult,undefined);assert.match(cancel.answer,/Cancelled/);
+ for(const opts of [{uid:'other-account'},{pilot:{data:false}},{origin:'https://other.invalid'},{body:{...body,decision:'confirm',proposalId:org}},{body:{...body,operationId:'bad'}},{body:{...body,operationDecision:'now'}}]){
+  const bad=await ask(q,{...executionOptions,body,...opts});assert.ok(bad.code>=400);assert.ok(!bad.rpc.includes('pm_thabo_finish_operation'));assert.equal(bad.calls.length,0);
+ }
+});
+test('new operations fail closed for permission, module, invalid or mismatched inputs',async()=>{
+ const unit='Add a test unit named Flat 9 with rent R4500';
+ const expense='Record a test expense of R150 for Replacement tap';
+ for(const [q,options] of [
+ [unit,{data:{role:'finance',workspace:{modules:['property','rent','expenses']}}}],
+ [expense,{data:{workspace:{modules:['property','rent']}}}],
+ [unit,{opPreview:{data:{id:org,tenancyId:org,action:'unit',label:'Thabo Test Flat 9',amountCents:450000}}}],
+ [expense,{opPreview:{data:{id:org,tenancyId:actionTenancy,action:'expense',label:'Thabo Test Replacement tap',amountCents:1}}}],
+ ['Register a tenant named Real customer',{}],['Record a test expense of R0 for Replacement tap',{}],
+ ['Add a test unit named Flat 9 with rent R-1',{}],['Create a test maintenance request for my test tenant: Leaking tap and send a message',{}]
+ ]){
+  const r=await ask(q,{...executionOptions,...options});assert.equal(r.operationProposal,undefined);assert.ok(!r.rpc.includes('pm_thabo_finish_operation'));assert.equal(r.calls.length,0);
+ }
 });

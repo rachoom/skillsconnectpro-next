@@ -1,3 +1,4 @@
+import {parsePropertyOperation} from '@/services/propertyThaboOperations.mjs';
 import {quickReport,matchesQuestion,asksFinance} from '@/services/propertyReportPolicy.mjs';
 import {executeToolPlan,THABO_ENGINE_VERSION} from '@/services/thaboToolEngine.mjs';
 import {propertyToolRegistry,propertyPlanningInstruction} from '@/services/propertyThaboTools.mjs';
@@ -32,6 +33,9 @@ const safeActionErrors=[
  'Action expired or cancelled. Ask again for a fresh preview.','The tenancy or ledger changed. Ask again and review the new preview.',
  'Action already recorded. Use the rental ledger to review it.','Invalid current-date rent action'
 ];
+const operationErrors=new Set(['Test operation access is unavailable','Unsupported test operation','Property manager permission required','Expense module inactive','Designated test tenancy is ambiguous or unavailable','Designated test property or unit unavailable','During this pilot, rental actions are restricted to the designated test tenant.','Invalid test operation details','Use a clearly labelled Thabo Test record','Enter an exact rand amount','Test amount outside allowed range','Unexpected amount','Too many recent test previews','Test operation unavailable','Test preview expired','Test scope or date changed; prepare a fresh preview','Matching test record already exists; review the workspace','Test record not verified']);
+const operationError=(message:string)=>reply({error:operationErrors.has(message)?message+'. Review the workspace.':'Test operation outcome not verified. Check the workspace before retrying.'},409);
+const operations=['tenant','unit','maintenance','expense'];
 function actionError(error:{message:string}){
  return reply({error:safeActionErrors.includes(error.message)?error.message:'The action could not be verified. Check the rental ledger before retrying.'},409);
 }
@@ -44,6 +48,8 @@ export async function POST(request:Request){
  if(flag!==undefined&&flag!=='false'&&!engineEnabled)return reply({error:'The assistant configuration could not be verified. No changes made.'},503);
  const b=await readBoundedJson(request,2500);
  if(typeof b.organisationId!=='string'||!uuid.test(b.organisationId))return reply({error:'Select a valid workspace.'},400);
+ const operationDecision=b.operationDecision!==undefined||b.operationId!==undefined;
+ if(operationDecision&&(b.decision!==undefined||b.proposalId!==undefined||b.reviewSuggestedRent!==undefined||typeof b.operationDecision!=='string'||!['confirm','cancel'].includes(b.operationDecision)||typeof b.operationId!=='string'||!uuid.test(b.operationId)))return reply({error:'Invalid test operation decision.'},400);
  if(b.reviewSuggestedRent!==undefined&&(b.reviewSuggestedRent!==true||b.decision!==undefined||b.proposalId!==undefined))return reply({error:'A rental review cannot include a ledger confirmation.'},400);
  if(b.decision!==undefined){
   if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin confirmation required.'},403);
@@ -80,10 +86,42 @@ export async function POST(request:Request){
  }
  // The review button may prepare a fresh local preview only in the same pilot.
  // Never invoke a model, legacy fallback or finish RPC from this path.
+ if(operationDecision&&!controlledLive)return reply({error:'Test operations are not enabled for this account and workspace.'},403);
  if(b.reviewSuggestedRent===true&&!controlledLive)return reply({error:'The rental action pilot is not enabled for this workspace. No changes made.'},403);
  // Phase 2 is enabled only for the existing exact production pilot. Existing
  // rent confirmation RPC and all legacy accounts remain unchanged.
  if(controlledLive){
+  const op=parsePropertyOperation(q);
+  if(operationDecision||(op.status!=='other'&&b.reviewSuggestedRent!==true)){
+   const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
+   if(!pilotTenancy||!uuid.test(pilotTenancy))return reply({error:'The designated test tenancy is not configured. No changes made.'},503);
+   const {supabase,user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
+   if(operationDecision){
+    const r=await supabase.rpc('pm_thabo_finish_operation',{p_org:b.organisationId,p_id:b.operationId,p_confirm:b.operationDecision==='confirm'});
+    if(r.error)return operationError(r.error.message);
+    if(r.data?.status==='cancelled')return reply({answer:'Cancelled. No property records saved.'});
+    if(r.data?.status!=='recorded'||!operations.includes(r.data.action)||typeof r.data.id!=='string'||!uuid.test(r.data.id))return reply({error:'Saved outcome not verified. Check the workspace before retrying.'},503);
+    return reply({answer:(r.data.replayed?'A previous confirmation saved this test action; no duplicate created. ':'Test record verified in the workspace. ')+'No payment, contractor invitation or other external message was sent.',operationResult:r.data});
+   }
+   if(op.status==='clarify')return reply({answer:op.message});
+   if(op.status==='statement'){
+    const r=await supabase.rpc('pm_thabo_statement_target',{p_org:b.organisationId,p_tenancy:pilotTenancy});
+    if(r.error)return operationError(r.error.message);
+    if(r.data?.tenancyId!==pilotTenancy)return reply({error:'Statement target could not be verified.'},503);
+    return reply({answer:'I verified the designated test tenancy. Open its current tenant statement to view recorded charges, receipts and balances, and print or save it as PDF. No records changed and nothing was sent.',statementHref:'/business/property/statement/'+pilotTenancy+'?org='+b.organisationId});
+   }
+   if(op.status==='prepare'){
+    if(!op.action||!op.values)return reply({error:'Invalid test operation. No changes made.'},400);
+    if(op.action!=='expense'&&!['owner','manager'].includes(d.role))return reply({error:'Property manager permission required. No changes made.'},403);
+    if(op.action==='expense'&&!d.workspace.modules.includes('expenses'))return reply({error:'Expense module inactive. No changes made.'},403);
+    const r=await supabase.rpc('pm_thabo_prepare_operation',{p_org:b.organisationId,p_tenancy:pilotTenancy,p_action:op.action,p_values:op.values});
+    if(r.error)return operationError(r.error.message);
+    const preview=r.data;
+    if(!preview||typeof preview.id!=='string'||!uuid.test(preview.id)||preview.tenancyId!==pilotTenancy||preview.action!==op.action||preview.label!==op.values?.label||(op.values?.amountCents!==undefined&&Number(preview.amountCents)!==op.values.amountCents))return reply({error:'Test preview could not be verified. No records confirmed.'},503);
+    return reply({answer:'I prepared a test record. Review the exact details before confirming. No property records have been saved. Local action plan · No AI model call.',operationProposal:preview});
+   }
+   return reply({error:'Unsupported test operation. No changes made.'},400);
+  }
   const parsed=parsePilotRentInstruction(q);
   if(b.reviewSuggestedRent===true&&parsed.status!=='action')return reply({answer:'The proposed instruction is no longer valid. Please edit your request. No ledger changes made.'},400);
   const label='Thabo · Controlled execution pilot\n\n';
