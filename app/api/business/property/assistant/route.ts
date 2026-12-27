@@ -44,6 +44,7 @@ export async function POST(request:Request){
  if(flag!==undefined&&flag!=='false'&&!engineEnabled)return reply({error:'The assistant configuration could not be verified. No changes made.'},503);
  const b=await readBoundedJson(request,2500);
  if(typeof b.organisationId!=='string'||!uuid.test(b.organisationId))return reply({error:'Select a valid workspace.'},400);
+ if(b.reviewSuggestedRent!==undefined&&(b.reviewSuggestedRent!==true||b.decision!==undefined||b.proposalId!==undefined))return reply({error:'A rental review cannot include a ledger confirmation.'},400);
  if(b.decision!==undefined){
   if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin confirmation required.'},403);
   if(!rentActionsEnabled())return reply({error:'Rent actions are not enabled in this environment.'},403);
@@ -77,10 +78,14 @@ export async function POST(request:Request){
    controlledLive=true;engineEnabled=true;
   }
  }
+ // The review button may prepare a fresh local preview only in the same pilot.
+ // Never invoke a model, legacy fallback or finish RPC from this path.
+ if(b.reviewSuggestedRent===true&&!controlledLive)return reply({error:'The rental action pilot is not enabled for this workspace. No changes made.'},403);
  // Phase 2 is enabled only for the existing exact production pilot. Existing
  // rent confirmation RPC and all legacy accounts remain unchanged.
  if(controlledLive){
   const parsed=parsePilotRentInstruction(q);
+  if(b.reviewSuggestedRent===true&&parsed.status!=='action')return reply({answer:'The proposed instruction is no longer valid. Please edit your request. No ledger changes made.'},400);
   const label='Thabo · Controlled execution pilot\n\n';
   if(parsed.status!=='read'){
    const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
@@ -121,7 +126,14 @@ export async function POST(request:Request){
     if(draft.status==='suggest'&&draft.draft){
      const args=rentProposalArgs(draft.draft,d,date,pilotTenancy);
      if(args.error)return withAiUsageCookie(reply({answer:label+args.error+' No changes made.'}),reservation);
-     return withAiUsageCookie(reply({answer:label+'I interpreted your request as the instruction below. To prepare this exact action, submit it (or correct it). I have not prepared or recorded anything.\n\n'+suggestRentCommand(draft.draft)}),reservation);
+     const suggestedRentCommand=suggestRentCommand(draft.draft);
+     // Only expose a one-tap review when the restatement independently round-trips
+     // through the deterministic parser with exactly the same verified values.
+     const roundTrip=parsePilotRentInstruction(suggestedRentCommand);
+     if(roundTrip.status!=='action'||roundTrip.rent!==draft.draft.rent||roundTrip.receipt!==draft.draft.receipt||roundTrip.expected!==draft.draft.expected)return withAiUsageCookie(reply({answer:label+'Please restate the rental instruction with the exact tenant and amount. No ledger changes made.'}),reservation);
+     const checked=rentProposalArgs(roundTrip,d,date,pilotTenancy);
+     if(checked.error||checked.id!==args.id||checked.rent!==args.rent||checked.receipt!==args.receipt||checked.expected!==args.expected)return withAiUsageCookie(reply({answer:label+'The proposed instruction could not be verified. Please clarify the tenant and amount. No ledger changes made.'}),reservation);
+     return withAiUsageCookie(reply({answer:label+'I understood your request as the instruction below. If this is correct, select Review proposed action to check the tenant, date, amounts and balance. Nothing has been recorded.\n\n'+suggestedRentCommand,suggestedRentCommand}),reservation);
     }
     return withAiUsageCookie(reply({answer:label+(draft.status==='clarify'?draft.message:'Please clarify the action. No changes made.')}),reservation);
    }catch{

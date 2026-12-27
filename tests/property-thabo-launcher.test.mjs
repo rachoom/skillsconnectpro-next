@@ -22,3 +22,14 @@ test('one shared question, preview and result state; modal scroll never targets 
  assert.match(scroll,/dialog&&!dialog.contains\(target\)/);
  assert.match(src,/closeAssistant\(\);\s*go\('rent','','pm-records-rent'\)/);
 });
+
+
+test('a validated rent restatement is reviewable or editable, never an automatic confirmation',()=>{
+ assert.match(src,/j\.suggestedRentCommand/);
+ assert.ok(src.includes('submitThabo(suggestedRentCommand,true)'));
+ assert.ok(src.includes('Review proposed action'));
+ assert.ok(src.includes('Edit instruction'));
+ assert.ok(src.includes('reviewSuggestedRent?{reviewSuggestedRent:true}:{}'));
+ assert.ok(src.includes("onClick={()=>decideRent('confirm')}"));
+ assert.ok(src.includes("jump('pm-assistant-preview')"));
+});

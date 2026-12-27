@@ -257,10 +257,10 @@ test('unknown wording interpreted once within budget without preparing, executin
  const q="Could you put today's R500 rent payment against my test tenant?";
  const raw=JSON.stringify({status:'action',rent:0,receipt:50000,expected:null,target:'my test tenant'});
  const r=await ask(q,{...executionOptions,raw});
- assert.match(r.answer,/submit it/);assert.match(r.answer,/record R500.00 received/);assert.equal(r.proposal,undefined);
+ assert.match(r.answer,/Review proposed action/);assert.match(r.answer,/record R500.00 received/);assert.equal(r.suggestedRentCommand,'record R500.00 received for my test tenant');assert.equal(r.proposal,undefined);
  assert.deepEqual(r.rpc,[pilotStatus]);assert.equal(r.calls.length,1);assert.equal(r.calls[0].contents,q);assert.doesNotMatch(JSON.stringify(r.calls),/Lebo Demo|Quartz Mews|453078/);assert.equal(r.reserved.length,1);assert.equal(r.settled.length,1);
  for(const opts of [{raw:JSON.stringify({status:'action',rent:0,receipt:50001,expected:null,target:'my test tenant'})},{fail:true},{usage:{allowed:false,response:new Response('{}',{status:429})}}]){
- const bad=await ask(q,{...executionOptions,...opts});assert.equal(bad.proposal,undefined);assert.ok(!bad.rpc.includes('pm_thabo_prepare_rent'));}
+ const bad=await ask(q,{...executionOptions,...opts});assert.equal(bad.proposal,undefined);assert.equal(bad.suggestedRentCommand,undefined);assert.ok(!bad.rpc.includes('pm_thabo_prepare_rent'));}
 });
 test('matching receipt is refused by the database; no duplicate prepared',async()=>{
  const r=await ask('Record R500 received for my test tenant',{...executionOptions,prepare:{error:{message:'A matching receipt is already recorded today. Review the ledger; use the manual form for a genuinely separate receipt.'}}});
@@ -269,4 +269,34 @@ test('matching receipt is refused by the database; no duplicate prepared',async(
 test('wrong database proposal values cannot become a confirmable card',async()=>{
  const r=await ask('Record R500 received for my test tenant',{...executionOptions,prepare:{data:{id:'bad',tenancyId:actionTenancy,receiptCents:50001,rentCents:0}}});
  assert.equal(r.code,503);assert.equal(r.proposal,undefined);assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+});
+
+
+test('one-tap reviewed interpretation prepares R250 only, no second model call or ledger write',async()=>{
+ const q="Could you put today's R250 rent payment against my test tenant?";
+ const first=await ask(q,{...executionOptions,raw:JSON.stringify({status:'action',rent:0,receipt:25000,expected:null,target:'my test tenant'})});
+ assert.equal(first.suggestedRentCommand,'record R250.00 received for my test tenant');
+ assert.equal(first.calls.length,1);assert.deepEqual(first.rpc,[pilotStatus]);
+ const review=await ask(first.suggestedRentCommand,{...executionOptions,body:{reviewSuggestedRent:true},usage:{allowed:false,response:new Response('{}',{status:429})}});
+ assert.equal(review.code,200);assert.equal(review.proposal.receiptCents,25000);assert.equal(review.proposal.tenancyId,actionTenancy);
+ assert.deepEqual([review.calls,review.reserved,review.settled],[[],[],[]]);
+ assert.deepEqual(review.rpc,[pilotStatus,'pm_thabo_prepare_rent']);
+ assert.match(review.answer,/Nothing has been recorded yet/);
+});
+test('review is preview-only, rechecks active scope and cannot initiate another model call',async()=>{
+ const valid='Record R250 received for my test tenant';
+ for(const [q,opts] of [
+  ["Could you put today's R250 rent payment against my test tenant?",executionOptions],
+  ['Show balances',executionOptions],
+  ['Record R250 received for the wrong tenant',executionOptions],
+  [valid,{...executionOptions,uid:'other-account'}],
+  [valid,{...executionOptions,pilot:{data:false}}],
+  [valid,{...executionOptions,data:{tenancies:[{...executionOptions.data.tenancies[0],ends_on:'2026-12-25'}]}}],
+  [valid,{...executionOptions,origin:'https://other.invalid'}],
+ ]) {
+  const result=await ask(q,{...opts,body:{reviewSuggestedRent:true}});
+  assert.equal(result.proposal,undefined);assert.equal(result.calls.length,0);assert.ok(!result.rpc.includes('pm_thabo_prepare_rent'));assert.ok(!result.rpc.includes('pm_thabo_finish_rent'));
+ }
+ const mixed=await ask(valid,{...executionOptions,body:{reviewSuggestedRent:true,decision:'confirm',proposalId:org}});
+ assert.equal(mixed.code,400);assert.deepEqual(mixed.rpc,[]);
 });
