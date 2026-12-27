@@ -47,6 +47,9 @@ export function parsePilotRentInstruction(question) {
  // A read-only question like "show payments recorded" is not a write instruction.
  if(/^(?:show|list|check|view|what|which|how much|who|tell me|give me|summarise|summarize)\b/i.test(q)&&!/^.+\b(?:and|then)\s+(?:record|generate|charge|capture|post)\b/i.test(q))return {status:'read'};
  if(blocked.test(q)||/\b(?:how to|how do i|how can i|what would happen|test whether)\b/i.test(q))return clarification(blockedMessage);
+ // A payment is not a rent charge. An amount-free payment instruction must
+ // never be converted into an agreed monthly charge by the planner.
+ if(receiptWords.test(q)&&!currencyAmounts(q).length)return clarification('Do you want to view the total payments already recorded, generate the rent charge due, or record a payment actually received? For a receipt, specify the exact amount received today. For a report, include the full tenant name and property / unit if names are shared. This pilot can only write to the designated test tenant. No changes made.');
  q=trim(q).replace(/^(?:thabo[, ]+)?(?:(?:could|can|would|will) you (?:please )?|please )?/,'');
  // The original compound format may state the expected figure before the target.
  q=q.replace(/\brent(?:al)?(?: charge)? for this month\b/g,'this month\'s rent').replace(/\b(?:and then)\b/g,'and');
@@ -89,6 +92,7 @@ export function validateRentDraft(raw,question){
  // Every monetary literal must be accounted for; never infer money or silently swap amounts.
  const actual=currencyAmounts(question).sort((a,b)=>a-b),claimed=[...(typeof d.rent==='number'&&d.rent>0?[d.rent]:[]),...(d.receipt>0?[d.receipt]:[]),...(d.expected!==null?[d.expected]:[])].sort((a,b)=>a-b);
  if(actual.some(n=>n===null)||JSON.stringify(actual)!==JSON.stringify(claimed))return clarification(generalMessage);
+ if(d.rent&&!d.receipt&&receiptWords.test(question))return clarification('A payment is not a rent charge. Please specify the exact receipt amount or separately request the rent charge. No changes made.');
  if(d.rent&&(!rentVerb.test(question)||!rentWords.test(question)||(d.rent==='lease'&&!leaseCue.test(question))))return clarification(generalMessage);
  if(d.receipt&&(!receiptVerb.test(question)||!receiptWords.test(question)))return clarification(generalMessage);
  // For two explicit money actions, independent clause binding is required. If
@@ -132,7 +136,12 @@ export function resolvePilotTenancy(data,target,date,allowedId){
   const matched=exact.length?exact:rows.filter(r=>norm(r.n.name).split(' ')[0]===value);
   const current=matched.filter(r=>r.active);
   const selected=current.length?current:matched;
-  if(selected.length!==1)return {error:selected.length?'More than one tenancy matches. Enter the full tenant name or property / unit.':'No tenancy matches that reference. Enter the full recorded name or “my test tenant”.'};
+  if(selected.length!==1){
+   const directoryMatches=data.tenants.filter(n=>norm(n.name)===value||norm(n.name).split(' ')[0]===value);
+   if(selected.length||directoryMatches.length>1)return {error:'More than one tenant or tenancy matches that name. Use the full recorded tenant name and property / unit for a report. The write pilot is limited to the designated test tenant.'};
+   if(directoryMatches.length)return {error:'The tenant is in your directory, but no matching tenancy was found. The write pilot is limited to the designated test tenant; review leases & occupancy for other tenants.'};
+   return {error:'No tenancy matches that reference. Enter the full recorded name or “my test tenant”. The write pilot is limited to the designated test tenant.'};
+  }
   if(selected[0].t.id!==allowedId)return {error:'Rental actions remain restricted to the designated test tenant.'};
  }
  if(!allowed.active)return {error:'The designated test tenancy is not active today. Review its dates in the tenancy record before asking to record rent or a receipt.'};

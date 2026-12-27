@@ -1,6 +1,7 @@
 /** Resolve the first useful, permitted working area for a property module. */
 export function propertyScrollTarget({tab='overview',filter='',enabled=true,canManage=false,canFinance=false,owner=false,hasMeters=false}={}){
  if(!enabled)return 'pm-inactive';
+ if(filter==='records'&&tab==='expenses')return 'pm-records-expenses';
  if(filter&&['sites','units','tenants','leases','rent','maintenance'].includes(tab))return 'pm-records-'+tab;
  switch(tab){
   case 'overview':return 'pm-overview';

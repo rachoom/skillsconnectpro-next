@@ -33,3 +33,11 @@ test('a validated rent restatement is reviewable or editable, never an automatic
  assert.ok(src.includes("onClick={()=>decideRent('confirm')}"));
  assert.ok(src.includes("jump('pm-assistant-preview')"));
 });
+test('operation review uses a separate preview-only flag and saved records load an authenticated fresh page',()=>{
+ assert.match(src,/submitThabo\(suggestedOperationCommand,false,true\)/);
+ assert.match(src,/reviewSuggestedOperation\?\{reviewSuggestedOperation:true\}/);
+ assert.match(src,/window\.location\.assign\(propertyWorkspaceHref\(\{org,tab:t,filter:'records'\}\)/);
+ assert.match(src,/filter==='records'\|\|active\.some/);
+ assert.match(src,/filter==='records'\|\|\(units\.some/);
+ assert.match(src,/Not saved yet/);
+});

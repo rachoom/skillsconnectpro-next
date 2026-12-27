@@ -1,7 +1,7 @@
-import {parsePropertyOperation} from '@/services/propertyThaboOperations.mjs';
+import {parsePropertyOperation,validatePropertyOperationDraft,operationPlanningInstruction,operationPilotBoundary} from '@/services/propertyThaboOperations.mjs';
 import {quickReport,matchesQuestion,asksFinance} from '@/services/propertyReportPolicy.mjs';
 import {executeToolPlan,THABO_ENGINE_VERSION} from '@/services/thaboToolEngine.mjs';
-import {propertyToolRegistry,propertyPlanningInstruction} from '@/services/propertyThaboTools.mjs';
+import {propertyToolRegistry,propertyPlanningInstruction,propertyPlannerCatalogue} from '@/services/propertyThaboTools.mjs';
 import {parseRentAction,resolveRentTenancy,rentExamples} from '@/services/propertyRentActions.mjs';
 import {parsePilotRentInstruction,validateRentDraft,rentPlanningInstruction,suggestRentCommand,rentProposalArgs} from '@/services/propertyRentExecution.mjs';
 import {getAuthenticatedAccount} from '@/services/supabase/server';
@@ -49,6 +49,8 @@ export async function POST(request:Request){
  const b=await readBoundedJson(request,2500);
  if(typeof b.organisationId!=='string'||!uuid.test(b.organisationId))return reply({error:'Select a valid workspace.'},400);
  const operationDecision=b.operationDecision!==undefined||b.operationId!==undefined;
+ const reviewOperation=b.reviewSuggestedOperation===true;
+ if(b.reviewSuggestedOperation!==undefined&&(!reviewOperation||operationDecision||b.reviewSuggestedRent!==undefined||b.decision!==undefined||b.proposalId!==undefined))return reply({error:'Invalid test operation review.'},400);
  if(operationDecision&&(b.decision!==undefined||b.proposalId!==undefined||b.reviewSuggestedRent!==undefined||typeof b.operationDecision!=='string'||!['confirm','cancel'].includes(b.operationDecision)||typeof b.operationId!=='string'||!uuid.test(b.operationId)))return reply({error:'Invalid test operation decision.'},400);
  if(b.reviewSuggestedRent!==undefined&&(b.reviewSuggestedRent!==true||b.decision!==undefined||b.proposalId!==undefined))return reply({error:'A rental review cannot include a ledger confirmation.'},400);
  if(b.decision!==undefined){
@@ -87,12 +89,14 @@ export async function POST(request:Request){
  // The review button may prepare a fresh local preview only in the same pilot.
  // Never invoke a model, legacy fallback or finish RPC from this path.
  if(operationDecision&&!controlledLive)return reply({error:'Test operations are not enabled for this account and workspace.'},403);
+ if(reviewOperation&&!controlledLive)return reply({error:'The test operation pilot is not enabled for this workspace. No changes made.'},403);
  if(b.reviewSuggestedRent===true&&!controlledLive)return reply({error:'The rental action pilot is not enabled for this workspace. No changes made.'},403);
  // Phase 2 is enabled only for the existing exact production pilot. Existing
  // rent confirmation RPC and all legacy accounts remain unchanged.
  if(controlledLive){
   const op=parsePropertyOperation(q);
-  if(operationDecision||(op.status!=='other'&&b.reviewSuggestedRent!==true)){
+  if(reviewOperation&&op.status!=='prepare'&&op.status!=='statement')return reply({answer:'The proposed operation is no longer valid. Edit your request. No changes made.'},400);
+  if(operationDecision||((op.status==='prepare'||op.status==='statement'||op.status==='clarify')&&b.reviewSuggestedRent!==true)){
    const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
    if(!pilotTenancy||!uuid.test(pilotTenancy))return reply({error:'The designated test tenancy is not configured. No changes made.'},503);
    const {supabase,user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
@@ -125,7 +129,7 @@ export async function POST(request:Request){
   const parsed=parsePilotRentInstruction(q);
   if(b.reviewSuggestedRent===true&&parsed.status!=='action')return reply({answer:'The proposed instruction is no longer valid. Please edit your request. No ledger changes made.'},400);
   const label='Thabo · Controlled execution pilot\n\n';
-  if(parsed.status!=='read'){
+  if(parsed.status!=='read'&&op.status!=='plan'){
    const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
    if(!pilotTenancy||!uuid.test(pilotTenancy))return reply({answer:label+'The designated test tenancy is not configured. No changes made.'},503);
    if(parsed.status==='clarify')return reply({answer:label+parsed.message});
@@ -181,8 +185,7 @@ export async function POST(request:Request){
   }
  }
  const intent=parseRentAction(q);
- if(intent.status!=='read'){
-  if(controlledLive)return reply({answer:'Please clarify the requested rental action. No changes made. '+rentExamples});
+ if(intent.status!=='read'&&!controlledLive){
   if(!rentActionsEnabled())return reply({answer:'No changes made. Rental actions are not enabled in this environment.'});
   if(!['owner','manager','finance'].includes(d.role)||!d.workspace.modules.includes('rent'))return reply({error:'Finance permission and the rental module are required.'},403);
   const {supabase,user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
@@ -224,9 +227,15 @@ export async function POST(request:Request){
   try{
    // Only the user's current question and the tool catalogue are sent to the model.
    // No tenant lists, balances, contact details, ledger rows or privileged credentials are shared.
-   const response=await new GoogleGenAI({apiKey:key,httpOptions:{timeout:18000}}).models.generateContent({model,contents:q,config:{systemInstruction:propertyPlanningInstruction(date),responseMimeType:'application/json',maxOutputTokens:decision.maxOutputTokens,thinkingConfig:{thinkingLevel:ThinkingLevel[decision.thinking]}}});
+   const response=await new GoogleGenAI({apiKey:key,httpOptions:{timeout:18000}}).models.generateContent({model,contents:q,config:{systemInstruction:controlledLive?('You are Thabo’s intent planner. Today in South Africa is '+date+'. Choose exactly one JSON schema based on the whole request. Do not output prose or claim work is complete. '+operationPlanningInstruction()+'\nFor read-only requests, return {"status":"plan","calls":[{"tool":"tool_name","args":{}}]} for up to four distinct tools. Use exact user-supplied targets and date scopes; do not invent or broaden them. Do not mix read reports with writes. If any part is unclear return {"status":"clarify","calls":[]}. For unsupported instructions return {"status":"unsupported","calls":[]}. No additional fields. Read-only tools:\n'+propertyPlannerCatalogue.join('\n')):propertyPlanningInstruction(date),responseMimeType:'application/json',maxOutputTokens:decision.maxOutputTokens,thinkingConfig:{thinkingLevel:ThinkingLevel[decision.thinking]}}});
    settlementStarted=true;
    await settleAiUsage(reservation,model,response);
+   if(controlledLive){
+    const draft=validatePropertyOperationDraft(response.text??'',q);
+    if(draft.status==='suggest')return withAiUsageCookie(reply({answer:label+'I understood your request as the instruction below. Review it to see the exact test record before confirming. Nothing has been saved.\n\n'+draft.command,suggestedOperationCommand:draft.command}),reservation);
+    if(draft.status==='clarify')return withAiUsageCookie(reply({answer:label+draft.message}),reservation);
+    if(parsePropertyOperation(q).status==='plan')return withAiUsageCookie(reply({answer:label+operationPilotBoundary(q)}),reservation);
+   }
    const result=executeToolPlan(response.text??'',propertyToolRegistry,context);
    console.info('[thabo-tool-plan]',{version:THABO_ENGINE_VERSION,trace,model,status:result.status,tools:result.tools});
    return withAiUsageCookie(reply({answer:label+result.answer,engine:{version:THABO_ENGINE_VERSION,trace,status:result.status,tools:result.tools}}),reservation);

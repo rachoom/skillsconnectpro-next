@@ -51,3 +51,6 @@ test('rental document return links target the ledger and the acknowledgement has
  for(const document of [statement,receipt])assert.ok(document.includes("'&tab=rent'"));
  assert.ok(receipt.includes('Print / save acknowledgement'));
 });
+test('fresh saved expense navigation selects expenditure, not the empty expense entry form',()=>{
+ assert.equal(propertyScrollTarget({tab:'expenses',filter:'records',canFinance:true}),'pm-records-expenses');
+});

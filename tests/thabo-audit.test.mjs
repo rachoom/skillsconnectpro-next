@@ -344,3 +344,46 @@ test('new operations fail closed for permission, module, invalid or mismatched i
   const r=await ask(q,{...executionOptions,...options});assert.equal(r.operationProposal,undefined);assert.ok(!r.rpc.includes('pm_thabo_finish_operation'));assert.equal(r.calls.length,0);
  }
 });
+
+// Previously unseen phrasing: the provider response is mocked to independently
+// challenge the translation contract, not to claim actual language-model accuracy.
+for(const [q,action,label,amountCents,target] of [
+ ['Could you put R179.65 down as a test expense for Brass washer?', 'expense','Brass washer',17965,null],
+ ['Please create a vacant test apartment called Maple Suite with asking rent R7150 monthly', 'unit','Maple Suite',715000,null],
+ ['Could you register a prospective test renter called River Example?', 'tenant','River Example',null,null],
+ ['Please raise a test repair ticket for my test tenant called Broken intercom', 'maintenance','Broken intercom',null,'my test tenant'],
+ ['Could you open the statement of my test tenant?', 'statement',null,null,'my test tenant'],
+ ['Teken asseblief R375 as toets uitgawe vir Nuwe kraan', 'expense','Nuwe kraan',37500,null]
+])test('new wording is interpreted once then independently reviewed — '+action+' '+q,async()=>{
+ const raw=JSON.stringify({status:'operation',action,label,amountCents,target});
+ const r=await ask(q,{...executionOptions,raw});
+ assert.equal(r.code,200);assert.equal(r.calls.length,1);assert.equal(r.settled.length,1);
+ assert.equal(r.operationProposal,undefined);assert.deepEqual(r.rpc,[pilotStatus]);
+ assert.equal(typeof r.suggestedOperationCommand,'string',r.answer);
+ const review=await ask(r.suggestedOperationCommand,{...executionOptions,body:{reviewSuggestedOperation:true},usage:{allowed:false,response:new Response('{}',{status:429})}});
+ assert.equal(review.calls.length,0);assert.equal(review.reserved.length,0);
+ if(action==='statement'){assert.ok(review.statementHref);assert.deepEqual(review.rpc,[pilotStatus,'pm_thabo_statement_target']);}
+ else{assert.equal(review.operationProposal?.action,action);assert.equal(review.operationProposal?.amountCents,amountCents??undefined);assert.deepEqual(review.rpc,[pilotStatus,'pm_thabo_prepare_operation']);}
+});
+test('ambiguous amount-free payment is not interpreted as rent charge or committed',async()=>{
+ const r=await ask('Create a total rental payment for Busi for this month',{...executionOptions,raw:JSON.stringify({status:'action',target:'Busi',rent:'lease',receipt:0,expected:null})});
+ assert.match(r.answer,/view the total payments already recorded/);assert.match(r.answer,/exact amount received today/);assert.match(r.answer,/designated test tenant/);
+ assert.equal(r.calls.length,0);assert.equal(r.proposal,undefined);assert.deepEqual(r.rpc,[pilotStatus]);
+});
+test('new operation model cannot invent amount, label, scope, action or perform multiple tasks',async()=>{
+ const q='Could you put R179.65 down as a test expense for Brass washer?';
+ const base={status:'operation',action:'expense',target:null,label:'Brass washer',amountCents:17965};
+ for(const [question,draft] of [
+ [q,{...base,amountCents:17966}],[q,{...base,label:'Invented label'}],[q,{...base,target:'another property'}],[q,{...base,action:'unit'}],[q,{...base,id:org}],
+ ['Could you record R179.65 as an expense for Brass washer?',base],
+ [q+' and create a test unit',base],[q+' and send a message',base],
+ [q+' and R56',base],[q+' tomorrow',base],['Do not '+q,base],
+ ['Show the test expense for Brass washer R179.65',base]
+ ]){const r=await ask(question,{...executionOptions,raw:JSON.stringify(draft)});assert.equal(r.suggestedOperationCommand,undefined,question);assert.equal(r.operationProposal,undefined);assert.ok(!r.rpc.includes('pm_thabo_prepare_operation'));assert.ok(!r.rpc.includes('pm_thabo_finish_operation'));}
+});
+test('operation review never calls a model and cannot cross pilot boundaries',async()=>{
+ const cmd='Record a test expense of R179.65 for Brass washer';
+ for(const [q,opts] of [[cmd,{uid:'other-account'}],[cmd,{pilot:{data:false}}],['Could you enter this test expense?',{}],[cmd,{body:{reviewSuggestedOperation:true,operationDecision:'confirm',operationId:org}}],[cmd,{body:{reviewSuggestedOperation:true,reviewSuggestedRent:true}}]]){
+  const r=await ask(q,{...executionOptions,body:{reviewSuggestedOperation:true},...opts});assert.ok(r.code>=400);assert.equal(r.calls.length,0);assert.ok(!r.rpc.includes('pm_thabo_prepare_operation'));
+ }
+});
