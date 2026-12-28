@@ -2,7 +2,7 @@
  * Server-selected Google-only model policy. Input signals can promote a request,
  * never select an arbitrary model or bypass the usage guard.
  */
-export const AI_ROUTER_POLICY_VERSION = 1;
+export const AI_ROUTER_POLICY_VERSION = 2;
 
 export const GOOGLE_MODELS = Object.freeze({
   lite: 'gemini-3.5-flash-lite',
@@ -13,7 +13,7 @@ export const GOOGLE_MODELS = Object.freeze({
 });
 
 /** @typedef {'intent'|'legacy_ai'|'card'|'estimate'|'intake'|'conversation'|'business'|'property'|'property_plan'} AiTask */
-/** @typedef {{text?: string, hasImage?: boolean, historyCount?: number, floorPlan?: boolean, qualityRetry?: boolean}} RoutingSignals */
+/** @typedef {{text?: string, hasImage?: boolean, historyCount?: number, floorPlan?: boolean, qualityRetry?: boolean, qualityTier?: string, multilingual?: boolean, highRisk?: boolean}} RoutingSignals */
 /** @typedef {{model: string, thinking: 'MINIMAL'|'LOW'|'MEDIUM', reserveCents: number, maxOutputTokens: number, reason: string}} RouteDecision */
 
 // Lite is restricted to a small, explicit English classification vocabulary.
@@ -28,7 +28,7 @@ const complexWork = /\b(?:structural|foundation|floor\s*plan|renovation|extensio
  * @param {RoutingSignals} [signals]
  * @returns {RouteDecision}
  */
-export function selectAiRoute(task, { text = '', hasImage = false, historyCount = 0, floorPlan = false, qualityRetry = false } = {}) {
+export function selectAiRoute(task, { text = '', hasImage = false, historyCount = 0, floorPlan = false, qualityRetry = false, qualityTier, multilingual = false, highRisk = false } = {}) {
   const trimmed = text.trim();
   const complex = qualityRetry || hasImage || floorPlan || historyCount > 0 || trimmed.length > 180 || complexWork.test(trimmed);
   if (task === 'intent' && !complex && simpleTrade.test(trimmed)) {
@@ -49,6 +49,18 @@ export function selectAiRoute(task, { text = '', hasImage = false, historyCount 
     case 'intake': return { model: GOOGLE_MODELS.reasoning, thinking: 'MEDIUM', reserveCents: 200, maxOutputTokens: 3500, reason };
     case 'conversation': return { model: GOOGLE_MODELS.reasoning, thinking: complex ? 'MEDIUM' : 'LOW', reserveCents: 500, maxOutputTokens: complex ? 3200 : 1800, reason };
     case 'property_plan': {
+      // Tier-aware policy is opt-in. Existing routes keep their current policy.
+      // Premium plans receive the strongest available configured planner.
+      if (qualityTier !== undefined) {
+        const premium = qualityTier === 'gold' || qualityTier === 'executive';
+        const deeper = premium || multilingual || highRisk || complex ||
+          /\b(?:compare|across|each|and|trend|year|portfolio)\b/i.test(trimmed);
+        return { model: deeper ? GOOGLE_MODELS.reasoning : GOOGLE_MODELS.standard,
+          thinking: premium && (multilingual || highRisk || complex) ? 'MEDIUM' : 'LOW',
+          reserveCents: deeper ? 250 : 100, maxOutputTokens: deeper ? 1000 : 640,
+          reason: premium ? 'premium_property_planning' : multilingual ? 'multilingual_property_planning' :
+            deeper ? 'complex_property_planning' : 'routine_property_planning' };
+      }
       // One constrained classification call, not an open-ended answer or model loop.
       const deeper = complex || /\b(?:compare|across|each|and|trend|year|portfolio)\b/i.test(trimmed);
       return {model:deeper?GOOGLE_MODELS.reasoning:GOOGLE_MODELS.standard,thinking:'LOW',reserveCents:deeper?250:100,maxOutputTokens:deeper?1000:640,reason:deeper?'bounded_multi_tool_plan':'bounded_property_plan'};

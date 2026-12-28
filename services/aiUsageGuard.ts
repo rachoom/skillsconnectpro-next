@@ -181,7 +181,7 @@ function tokensFrom(response: unknown) {
   };
 }
 
-function estimatedCents(model: string, response: unknown, maximum: number) {
+export function estimatedCents(model: string, response: unknown, maximum: number) {
   const pricePerMillionUsd = model === 'gemini-3.8-flash-tts'
     ? { input: 1, output: 18 } // conservative January 2027 standard rate
     : model.includes('flash-lite')

@@ -8,7 +8,7 @@ const src=readFileSync(new URL('../app/api/business/property/assistant/route.ts'
 const code=module.stripTypeScriptTypes?module.stripTypeScriptTypes(src):
  (await import('typescript')).transpile(src,{module:99,target:9});
 const services={};
-for(const name of ['propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
+for(const name of ['thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
  services['@/services/'+name+'.mjs']=await import('../services/'+name+'.mjs');
 }
 services['@/services/propertyFinance']=await import('../services/propertyFinance.js');
@@ -40,15 +40,15 @@ async function ask(question,opts={}){
   return {text:opts.raw??JSON.stringify({status:'plan',calls:opts.plan??[call('occupancy')]})};
  }}}
  const post=makePost({...services,
-  'next/server':{NextResponse:Response},'@google/genai':{GoogleGenAI,ThinkingLevel:{LOW:'LOW'}},
+  'next/server':{NextResponse:Response},'@google/genai':{GoogleGenAI,ThinkingLevel:{LOW:'LOW',MEDIUM:'MEDIUM'}},
   '@/services/supabase/config':{getSupabasePublicConfig:()=>({url:opts.url??'https://bvzsbcpoxdvuvpskavho.supabase.co'})},
   '@/services/propertyWorkspace':{loadPropertyWorkspace:async id=>id===(opts.allowedOrg??org)?{data}:{status:403,error:'Denied'}},
-  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async (name,args)=>{rpc.push(name);if(name==='pm_thabo_prepare_rent')return opts.prepare??{data:{id:'proposal',tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:245025+args.p_rent-args.p_receipt}};if(name==='pm_thabo_statement_target')return opts.statement??{data:{tenancyId:args.p_tenancy}};
+  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async (name,args)=>{rpc.push(name);if(name==='pm_thabo_ai_plan')return opts.entitlement??{data:null};if(name==='pm_thabo_prepare_rent')return opts.prepare??{data:{id:'proposal',tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:245025+args.p_rent-args.p_receipt}};if(name==='pm_thabo_statement_target')return opts.statement??{data:{tenancyId:args.p_tenancy}};
 if(name==='pm_thabo_prepare_operation')return opts.opPreview??{data:{id:org,tenancyId:args.p_tenancy,action:args.p_action,...args.p_values}};
 if(name==='pm_thabo_finish_operation')return opts.opFinish??{data:args.p_confirm?{status:'recorded',id:org,action:'expense',label:'Thabo Test Demo expense'}:{status:'cancelled'}};
 return opts.pilot??{data:true}}}})},
   '@/services/publicRequestGuard':{readBoundedJson:r=>r.json(),publicRequestError:()=>null,enforcePublicRequestLimit:async()=>opts.limited?new Response('{}',{status:429}):null},
-  '@/services/aiUsageGuard':{assistantChatUsage:()=>({reserveCents:30}),withAiUsageCookie:r=>r,
+  '@/services/aiUsageGuard':{assistantChatUsage:()=>({reserveCents:30}),withAiUsageCookie:r=>r,estimatedCents:()=>({cents:1}),
    reserveAiUsage:async(_,p)=>{reserved.push(p);return opts.usage??{allowed:true,reservation:{id:'fake'}}},
    settleAiUsage:async(...a)=>{settled.push(a);if(opts.settleError)throw Error('Settlement failed')}}
  },{env},Clock);
@@ -386,4 +386,68 @@ test('operation review never calls a model and cannot cross pilot boundaries',as
  for(const [q,opts] of [[cmd,{uid:'other-account'}],[cmd,{pilot:{data:false}}],['Could you enter this test expense?',{}],[cmd,{body:{reviewSuggestedOperation:true,operationDecision:'confirm',operationId:org}}],[cmd,{body:{reviewSuggestedOperation:true,reviewSuggestedRent:true}}]]){
   const r=await ask(q,{...executionOptions,body:{reviewSuggestedOperation:true},...opts});assert.ok(r.code>=400);assert.equal(r.calls.length,0);assert.ok(!r.rpc.includes('pm_thabo_prepare_operation'));
  }
+});
+
+const v2Live={...executionOptions,env:{...executionOptions.env,THABO_TIER_ROUTING_ENABLED:'true'}};
+const v2Preview={THABO_TOOL_ENGINE_ENABLED:'true',VERCEL_ENV:'preview',THABO_TIER_ROUTING_ENABLED:'true'};
+test('commercial tier derives from server entitlement; browser tier cannot promote',async()=>{
+ const q='Show occupancy across the portfolio';
+ const free=await ask(q,{env:v2Preview,body:{tier:'gold',planCode:'property_executive'},entitlement:{data:null}});
+ assert.equal(free.engine.status,'complete');assert.equal(free.calls[0].model,'gemini-3.8-flash'); // portfolio is complex even for free
+ const low=await ask('Show occupancy',{env:v2Preview,entitlement:{data:'property_essential'}});
+ const gold=await ask('Show occupancy',{env:v2Preview,entitlement:{data:'property_gold'}});
+ assert.equal(low.calls[0].model,'gemini-3.6-flash');assert.equal(gold.calls[0].model,'gemini-3.8-flash');
+ const spoof=await ask('Show occupancy',{env:v2Preview,body:{tier:'gold'},entitlement:{error:{message:'Unavailable'}}});
+ assert.equal(spoof.calls[0].model,'gemini-3.6-flash');
+ assert.equal(gold.reserved.length,1);assert.equal(gold.settled.length,1);
+ assert.equal(gold.reserved[0].accountId,'test-account');
+});
+test('pilot override is scoped and does not grant writes or change allowance',async()=>{
+ const gold=await ask('Show occupancy',{...v2Live,env:{...v2Live.env,THABO_PILOT_QUALITY_TIER:'gold'}});
+ assert.equal(gold.calls[0].model,'gemini-3.8-flash');assert.deepEqual(gold.rpc,[pilotStatus]);
+ const preview=await ask('Show occupancy',{env:{...v2Preview,THABO_PILOT_QUALITY_TIER:'gold'}});
+ assert.equal(preview.calls[0].model,'gemini-3.6-flash');assert.deepEqual(preview.rpc,['pm_thabo_ai_plan']);
+ const bad=await ask('Record R250 received for my test tenant',{...v2Live,env:{...v2Live.env,THABO_PILOT_QUALITY_TIER:'gold'},pilot:{data:false}});
+ assert.equal(bad.code,403);assert.equal(bad.proposal,undefined);assert.equal(bad.calls.length,0);
+});
+test('v2 single structured planner handles novel receipt wording and property actions; review remains local',async()=>{
+ const q="Could you put today's R250 rent payment against my test tenant?";
+ const r=await ask(q,{...v2Live,raw:JSON.stringify({status:'action',rent:0,receipt:25000,expected:null,target:'my test tenant'})});
+ assert.equal(r.suggestedRentCommand,'record R250.00 received for my test tenant');
+ assert.equal(r.calls.length,1);assert.equal(r.settled.length,1);
+ assert.match(r.calls[0].config.systemInstruction,/read-only schema/i);
+ assert.ok(!r.rpc.includes('pm_thabo_prepare_rent'));assert.equal(r.proposal,undefined);
+ const next=await ask(r.suggestedRentCommand,{...v2Live,body:{reviewSuggestedRent:true}});
+ assert.equal(next.proposal.receiptCents,25000);assert.equal(next.calls.length,0);
+ const expense=await ask('Could you capture R189.45 as a test expense for Kitchen washer?',{...v2Live,raw:JSON.stringify({status:'operation',action:'expense',amountCents:18945,label:'Kitchen washer',target:null})});
+ assert.equal(expense.suggestedOperationCommand,'Record a test expense of R189.45 for Kitchen washer');
+ assert.equal(expense.operationProposal,undefined);assert.ok(!expense.rpc.includes('pm_thabo_prepare_operation'));
+});
+test('v2 multilingual read restatement is editable only; no inferred writes or report execution',async()=>{
+ const r=await ask('Ke kopa o mpontshe diyuniti tse se nang bahiri',{...v2Live,raw:JSON.stringify({status:'read_restatement',request:'Which units are unoccupied?'})});
+ assert.equal(r.suggestedReadQuestion,'Which units are unoccupied?');
+ assert.equal(r.calls[0].model,'gemini-3.8-flash');
+ assert.equal(r.engine,undefined);assert.equal(r.proposal,undefined);assert.equal(r.operationProposal,undefined);
+ const next=await ask(r.suggestedReadQuestion,v2Live);assert.equal(next.engine.status,'complete');assert.equal(next.calls.length,0);
+ const bad=await ask('Ke kopa o mpontshe diyuniti',{...v2Live,raw:JSON.stringify({status:'read_restatement',request:'Record R200 received for my test tenant'})});
+ assert.equal(bad.suggestedReadQuestion,undefined);assert.equal(bad.proposal,undefined);
+});
+test('v2 never bypasses allowance or treats model-supplied write as permission',async()=>{
+ const q="Could you put today's R250 rent payment against my test tenant?";
+ const raw=JSON.stringify({status:'action',rent:0,receipt:25000,expected:null,target:'my test tenant'});
+ const denied=await ask(q,{...v2Live,raw,usage:{allowed:false,response:new Response('{}',{status:429})}});
+ assert.equal(denied.code,429);assert.equal(denied.calls.length,0);assert.equal(denied.proposal,undefined);
+ const timeout=await ask(q,{...v2Live,raw,fail:true});
+ assert.equal(timeout.calls.length,1);assert.equal(timeout.settled.length,1);assert.equal(timeout.settled[0][3],true);
+ const wrong=await ask(q,{env:v2Preview,raw});assert.equal(wrong.proposal,undefined);assert.equal(wrong.suggestedRentCommand,undefined);
+ const invalid=await ask(q,{...v2Live,raw:JSON.stringify({...JSON.parse(raw),receipt:99999})});
+ assert.equal(invalid.suggestedRentCommand,undefined);assert.equal(invalid.proposal,undefined);
+});
+test('v2 will not substitute a read report for a detected write intent',async()=>{
+ const q="Could you put today's R250 rent payment against my test tenant?";
+ const result=await ask(q,{...v2Live,raw:JSON.stringify({status:'read_restatement',request:'Vacant units'})});
+ assert.equal(result.suggestedReadQuestion,undefined);
+ assert.equal(result.engine,undefined);
+ assert.equal(result.proposal,undefined);
+ assert.match(result.answer,/clarify whether/);
 });

@@ -1,3 +1,4 @@
+import {resolvePropertyQualityTier,propertyPlanningSignals,unifiedPropertyPlanningInstruction,readRestatement,planningTelemetry} from '@/services/thaboCommercialPolicy.mjs';
 import {parsePropertyOperation,validatePropertyOperationDraft,operationPlanningInstruction,operationPilotBoundary} from '@/services/propertyThaboOperations.mjs';
 import {quickReport,matchesQuestion,asksFinance} from '@/services/propertyReportPolicy.mjs';
 import {executeToolPlan,THABO_ENGINE_VERSION} from '@/services/thaboToolEngine.mjs';
@@ -10,7 +11,7 @@ import {rentalAccountAnswer} from '@/services/propertyRentalAccount.mjs';
 import {portfolioOccupancy,recordAnswer,coverageWarning} from '@/services/propertyAnswers.mjs';
 import { routeAi, withRoutingBudget } from '@/services/aiModelRouter.mjs';
 import {assistantIdentityInstruction,isAssistantIdentityQuestion,assistantIdentityReply} from '@/services/assistantIdentity.mjs';
-import {GoogleGenAI,ThinkingLevel} from '@google/genai';import {NextResponse} from 'next/server';import {loadPropertyWorkspace} from '@/services/propertyWorkspace';import {ledgerSummary,type LedgerEntry} from '@/services/propertyFinance';import {assistantChatUsage,reserveAiUsage,settleAiUsage,releaseAiUsage,withAiUsageCookie} from '@/services/aiUsageGuard';import {readBoundedJson,publicRequestError,enforcePublicRequestLimit} from '@/services/publicRequestGuard';
+import {GoogleGenAI,ThinkingLevel} from '@google/genai';import {NextResponse} from 'next/server';import {loadPropertyWorkspace} from '@/services/propertyWorkspace';import {ledgerSummary,type LedgerEntry} from '@/services/propertyFinance';import {assistantChatUsage,reserveAiUsage,settleAiUsage,releaseAiUsage,withAiUsageCookie,estimatedCents} from '@/services/aiUsageGuard';import {readBoundedJson,publicRequestError,enforcePublicRequestLimit} from '@/services/publicRequestGuard';
 export const runtime='nodejs';export const maxDuration=35;
 // Only the recognised staging/production databases. Database RPCs independently enforce the pilot grant.
 function rentActionsEnabled(){
@@ -44,6 +45,7 @@ export async function POST(request:Request){
  try{
  let engineEnabled=toolEngineEnabled();
  let controlledLive=false;
+ const commercialRouting=process.env.THABO_TIER_ROUTING_ENABLED==='true';
  const flag=process.env.THABO_TOOL_ENGINE_ENABLED;
  if(flag!==undefined&&flag!=='false'&&!engineEnabled)return reply({error:'The assistant configuration could not be verified. No changes made.'},503);
  const b=await readBoundedJson(request,2500);
@@ -147,6 +149,7 @@ export async function POST(request:Request){
     return reply({answer:label+'I found the authorised test tenancy and prepared the requested ledger action. Review the tenant, amounts and dates below. Nothing has been recorded yet.\n\nLocal action plan · No AI model call.',proposal,
      warning:args.expected!==null&&args.expected!==Number(proposal.balanceAfter)?'Your requested outstanding amount differs from the calculated ledger balance. Review the actual balance before confirming.':null});
    }
+   if(!commercialRouting){
    // Unfamiliar language can be interpreted once, within the existing budget.
    // The model can suggest a restatement but cannot supply executable RPC input.
    const budget=Number(process.env.AI_MONTHLY_BUDGET_CENTS??50000);
@@ -182,6 +185,7 @@ export async function POST(request:Request){
     if(!settlementStarted)await settleAiUsage(reservation,model,{},true);
     return withAiUsageCookie(reply({answer:label+'Language planning is temporarily unavailable. No ledger changes made. '+rentExamples},503),reservation);
    }
+   } // Legacy narrow language planner; v2 falls through to the common planner.
   }
  }
  const intent=parseRentAction(q);
@@ -215,33 +219,71 @@ export async function POST(request:Request){
   }
   const budget=Number(process.env.AI_MONTHLY_BUDGET_CENTS??50000);
   if(!Number.isSafeInteger(budget)||budget<100)return reply({error:'AI planning budget unavailable. No model call was made.'},503);
-  const {user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
+  const {user,supabase}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
   const limited=await enforcePublicRequestLimit(request,'property_assistant',30);if(limited)return limited;
   const key=process.env.GEMINI_API_KEY;if(!key)return reply({answer:'Intelligent tool planning is unavailable. Use the rental ledger or the existing workspace reports. No changes made.'},503);
-  const decision=routeAi('property_plan',{text:q});
+  const quality=commercialRouting?await resolvePropertyQualityTier({supabase,organisationId:b.organisationId,controlledLive,pilotTier:process.env.THABO_PILOT_QUALITY_TIER}):null;
+  const decision=routeAi('property_plan',quality?propertyPlanningSignals(q,quality.tier):{text:q});
   const usage=await reserveAiUsage(request,withRoutingBudget({...assistantChatUsage(),accountId:user.id},decision));
   if(!usage.allowed)return usage.response;
   const reservation=usage.reservation,model=decision.model;
   if(!reservation)return reply({error:'AI budget reservation unavailable. No model call was made.'},503);
-  const trace=crypto.randomUUID();let settlementStarted=false;
+  const trace=crypto.randomUUID(),startedAt=Date.now();let settlementStarted=false;
   try{
    // Only the user's current question and the tool catalogue are sent to the model.
    // No tenant lists, balances, contact details, ledger rows or privileged credentials are shared.
-   const response=await new GoogleGenAI({apiKey:key,httpOptions:{timeout:18000}}).models.generateContent({model,contents:q,config:{systemInstruction:controlledLive?('You are Thabo’s intent planner. Today in South Africa is '+date+'. Choose exactly one JSON schema based on the whole request. Do not output prose or claim work is complete. '+operationPlanningInstruction()+'\nFor read-only requests, return {"status":"plan","calls":[{"tool":"tool_name","args":{}}]} for up to four distinct tools. Use exact user-supplied targets and date scopes; do not invent or broaden them. Do not mix read reports with writes. If any part is unclear return {"status":"clarify","calls":[]}. For unsupported instructions return {"status":"unsupported","calls":[]}. No additional fields. Read-only tools:\n'+propertyPlannerCatalogue.join('\n')):propertyPlanningInstruction(date),responseMimeType:'application/json',maxOutputTokens:decision.maxOutputTokens,thinkingConfig:{thinkingLevel:ThinkingLevel[decision.thinking]}}});
+   const response=await new GoogleGenAI({apiKey:key,httpOptions:{timeout:18000}}).models.generateContent({model,contents:q,config:{systemInstruction:commercialRouting?unifiedPropertyPlanningInstruction(date,propertyPlanningInstruction(date),rentPlanningInstruction(),operationPlanningInstruction(),controlledLive):controlledLive?('You are Thabo’s intent planner. Today in South Africa is '+date+'. Choose exactly one JSON schema based on the whole request. Do not output prose or claim work is complete. '+operationPlanningInstruction()+'\nFor read-only requests, return {"status":"plan","calls":[{"tool":"tool_name","args":{}}]} for up to four distinct tools. Use exact user-supplied targets and date scopes; do not invent or broaden them. Do not mix read reports with writes. If any part is unclear return {"status":"clarify","calls":[]}. For unsupported instructions return {"status":"unsupported","calls":[]}. No additional fields. Read-only tools:\n'+propertyPlannerCatalogue.join('\n')):propertyPlanningInstruction(date),responseMimeType:'application/json',maxOutputTokens:decision.maxOutputTokens,thinkingConfig:{thinkingLevel:ThinkingLevel[decision.thinking]}}});
    settlementStarted=true;
    await settleAiUsage(reservation,model,response);
+   const raw=response.text??'';
+   const tracked=(body:Record<string,unknown>,status=200,outcome='clarify')=>{
+    if(quality)console.info('[thabo-commercial-plan]',planningTelemetry({trace,route:decision,tier:quality.tier,source:quality.source,response,reservation,startedAt,status:outcome,cost:estimatedCents(model,response,reservation.reserveCents).cents}));
+    return withAiUsageCookie(reply(body,status),reservation);
+   };
+   if(commercialRouting){
+    let kind:unknown;
+    try{kind=JSON.parse(raw)?.status;}catch{}
+    if(kind==='action'){
+     if(!controlledLive)return tracked({answer:label+'Rental actions require the authorised test pilot. Use the workspace forms. No changes made.'},403,'denied');
+     const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
+     if(!pilotTenancy||!uuid.test(pilotTenancy))return tracked({error:'The designated test tenancy is not configured. No changes made.'},503,'unavailable');
+     const draft=validateRentDraft(raw,q);
+     if(draft.status==='suggest'&&draft.draft){
+      const args=rentProposalArgs(draft.draft,d,date,pilotTenancy);
+      if(args.error)return tracked({answer:label+args.error+' No changes made.'});
+      const suggestedRentCommand=suggestRentCommand(draft.draft),roundTrip=parsePilotRentInstruction(suggestedRentCommand);
+      if(roundTrip.status==='action'&&roundTrip.rent===draft.draft.rent&&roundTrip.receipt===draft.draft.receipt&&roundTrip.expected===draft.draft.expected){
+       const checked=rentProposalArgs(roundTrip,d,date,pilotTenancy);
+       if(!checked.error&&checked.id===args.id&&checked.rent===args.rent&&checked.receipt===args.receipt&&checked.expected===args.expected)
+        return tracked({answer:label+'Review the interpreted instruction to check the tenant, date, amount and balance. Nothing has been recorded.\n\n'+suggestedRentCommand,suggestedRentCommand},200,'suggest_rent');
+      }
+     }
+     return tracked({answer:label+(draft.status==='clarify'?draft.message:'Please clarify the exact tenant and amount. No changes made.')});
+    }
+    if(kind==='operation'&&!controlledLive)return tracked({answer:label+'Test actions require the authorised pilot. Use the workspace forms. No changes made.'},403,'denied');
+    // A model must not silently reinterpret an explicit write as a report.
+    if((kind==='plan'||kind==='read_restatement')&&controlledLive&&
+       (parsePilotRentInstruction(q).status!=='read'||parsePropertyOperation(q).status==='plan'))
+     return tracked({answer:label+'Please clarify whether you want to view information or prepare a supported test action. No changes made.'});
+    if(kind==='read_restatement'){
+     const suggestedReadQuestion=readRestatement(raw,date,quickReport);
+     if(suggestedReadQuestion)return tracked({answer:label+'I interpreted your request as the report below. Review and edit it if necessary, then send it to Thabo. No records have been changed or retrieved for this interpretation.\n\n'+suggestedReadQuestion,suggestedReadQuestion},200,'suggest_read');
+     return tracked({answer:label+'I need more detail about the report, property or tenant and date. No changes made.'});
+    }
+   }
    if(controlledLive){
     const draft=validatePropertyOperationDraft(response.text??'',q);
-    if(draft.status==='suggest')return withAiUsageCookie(reply({answer:label+'I understood your request as the instruction below. Review it to see the exact test record before confirming. Nothing has been saved.\n\n'+draft.command,suggestedOperationCommand:draft.command}),reservation);
-    if(draft.status==='clarify')return withAiUsageCookie(reply({answer:label+draft.message}),reservation);
-    if(parsePropertyOperation(q).status==='plan')return withAiUsageCookie(reply({answer:label+operationPilotBoundary(q)}),reservation);
+    if(draft.status==='suggest')return tracked({answer:label+'I understood your request as the instruction below. Review it to see the exact test record before confirming. Nothing has been saved.\n\n'+draft.command,suggestedOperationCommand:draft.command},200,'suggest_operation');
+    if(draft.status==='clarify')return tracked({answer:label+draft.message});
+    if(parsePropertyOperation(q).status==='plan')return tracked({answer:label+operationPilotBoundary(q)});
    }
    const result=executeToolPlan(response.text??'',propertyToolRegistry,context);
    console.info('[thabo-tool-plan]',{version:THABO_ENGINE_VERSION,trace,model,status:result.status,tools:result.tools});
-   return withAiUsageCookie(reply({answer:label+result.answer,engine:{version:THABO_ENGINE_VERSION,trace,status:result.status,tools:result.tools}}),reservation);
+   return tracked({answer:label+result.answer,engine:{version:THABO_ENGINE_VERSION,trace,status:result.status,tools:result.tools}},200,result.status);
   }catch{
    // A timeout may still be billable. Conservatively settle the existing reservation; do not retry.
    if(!settlementStarted)await settleAiUsage(reservation,model,{},true);
+   if(quality)console.warn('[thabo-commercial-plan]',planningTelemetry({trace,route:decision,tier:quality.tier,source:quality.source,response:null,reservation,startedAt,status:'unavailable',cost:reservation.reserveCents}));
    console.warn('[thabo-tool-plan]',{version:THABO_ENGINE_VERSION,trace,model,status:'unavailable'});
    return withAiUsageCookie(reply({answer:label+'Intelligent tool planning is temporarily unavailable. No changes made. Please use the existing workspace reports.'},503),reservation);
   }
