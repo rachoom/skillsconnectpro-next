@@ -175,10 +175,18 @@ function tokensFrom(response: unknown) {
   const usage = responseRecord.usageMetadata && typeof responseRecord.usageMetadata === 'object'
     ? responseRecord.usageMetadata as Record<string, unknown>
     : {};
-  return {
-    input: Math.max(0, Number(usage.promptTokenCount || usage.totalTokenCount || 0)),
-    output: Math.max(0, Number(usage.candidatesTokenCount || 0)) + Math.max(0, Number(usage.thoughtsTokenCount || 0)),
-  };
+  const valid = (n: unknown): n is number =>
+    typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= 2147483647;
+  const input = usage.promptTokenCount;
+  const generated = usage.candidatesTokenCount;
+  const thoughts = usage.thoughtsTokenCount === undefined ? 0 : usage.thoughtsTokenCount;
+  const total = usage.totalTokenCount;
+  // A lone total cannot safely be priced as cheaper input tokens.
+  if (!valid(input) || !input || !valid(generated) || !valid(thoughts) || !valid(generated + thoughts)
+      || (total !== undefined && (!valid(total) || total !== input + generated + thoughts))) {
+    return { input: 0, output: 0 };
+  }
+  return { input, output: generated + thoughts };
 }
 
 export function estimatedCents(model: string, response: unknown, maximum: number) {
@@ -193,28 +201,32 @@ export function estimatedCents(model: string, response: unknown, maximum: number
   const zarPerUsd = Number(process.env.AI_COST_ZAR_PER_USD || 20);
   const { input, output } = tokensFrom(response);
   const cents = Math.ceil(((input * pricePerMillionUsd.input + output * pricePerMillionUsd.output) / 1_000_000)
-    * (Number.isFinite(zarPerUsd) ? zarPerUsd : 20) * 100);
+    * (Number.isFinite(zarPerUsd) && zarPerUsd > 0 ? zarPerUsd : 20) * 100);
   return { cents: input || output ? Math.max(1, cents) : maximum, input, output };
 }
 
 export async function settleAiUsage(
   reservation: UsageReservation | null, model: string, response: unknown, useReservedAmount = false,
 ) {
-  if (!reservation || reservation.settled) return;
+  // Claim once before awaiting. Failed or uncertain settlement must never
+  // release a potentially billable reservation or trigger another model call.
+  if (!reservation || reservation.settled) return false;
   reservation.settled = true;
   const amount = estimatedCents(model, response, reservation.reserveCents);
   try {
-    const { error } = await getSupabaseAdmin().rpc('settle_ai_usage', {
+    const { data, error } = await getSupabaseAdmin().rpc('settle_ai_usage', {
       p_reservation_id: reservation.id,
       p_settled_cents: useReservedAmount ? reservation.reserveCents : amount.cents,
       p_input_tokens: amount.input,
       p_output_tokens: amount.output,
       p_model: model,
     });
-    if (error && !unavailableMigrationError(error)) console.error('AI usage settlement failed:', error.message);
-  } catch (error) {
-    console.error('AI usage settlement failed:', error);
+    if (!error && data === true) return true;
+  } catch {
+    // Do not log RPC payloads or provider details.
   }
+  console.error('AI usage settlement unverified', { reservationId: reservation.id });
+  return false;
 }
 
 export async function releaseAiUsage(reservation: UsageReservation | null) {

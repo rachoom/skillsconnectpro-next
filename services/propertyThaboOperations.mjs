@@ -1,3 +1,4 @@
+import {unsafePilotAction} from './propertyActionSafety.mjs';
 // Deliberately narrow pilot tool registry: local, deterministic, no provider spend.
 export const operationExamples=[
  'Generate a statement for my test tenant',
@@ -28,7 +29,7 @@ export function parsePropertyOperation(question){
  else if((m=q.match(new RegExp('^(?:record|log|add) a test expense of '+money+' for (.+)$','i')))){kind='expense';name=m[2];amountCents=cents(m[1]);}
  if(kind){
   const canonical=label(name);
-  if(!canonical||unsupported.test(name)||(/\b(?:and then|and record|and create|and send|and add|and register|and pay|then send)\b/i.test(name))||(amountCents!==undefined&&(!Number.isSafeInteger(amountCents)||amountCents<0||amountCents>10000000||(kind==='expense'&&amountCents===0))))return clarification;
+  if(!canonical||unsafePilotAction(name)||unsupported.test(name)||(/\b(?:and then|and record|and create|and send|and add|and register|and pay|then send)\b/i.test(name))||(amountCents!==undefined&&(!Number.isSafeInteger(amountCents)||amountCents<0||amountCents>10000000||(kind==='expense'&&amountCents===0))))return clarification;
   return {status:'prepare',action:kind,values:{label:canonical,...(amountCents===undefined?{}:{amountCents})}};
  }
  // Block unsupported variants of new write requests from falling into rent planning.
@@ -59,7 +60,7 @@ const pilotOnly='This pilot can only prepare clearly labelled synthetic test rec
 const clarifyFields='Please clarify the single test task, its exact name or description, and (for a unit or expense) the exact rand amount. No changes made.';
 /** @param {string} question */
 export function canInterpretPropertyOperation(question){
- return testScope.test(question)&&(writeSignal.test(question)||(actionSignals.statement.test(question)&&/\b(?:open|show|download)\b/i.test(question)))&&!unsupported.test(question)&&
+ return !unsafePilotAction(question)&&testScope.test(question)&&(writeSignal.test(question)||(actionSignals.statement.test(question)&&/\b(?:open|show|download)\b/i.test(question)))&&!unsupported.test(question)&&
  !/\b(?:and|also|plus|en)\s+(?:also\s+)?(?:add|create|record|register|log|capture|raise|generate|send|open|skep|voeg|registreer)\b/i.test(question)&&
  (['statement','maintenance','unit','expense'].some(k=>actionSignals[k].test(question))||
   (actionSignals.tenant.test(question)&&!/\b(?:rent|rental|receipt|payment|received|paid|balance|irenti|huurgeld|tefo|inkokhelo|betaling)\b/i.test(question)));
@@ -88,7 +89,7 @@ export function validatePropertyOperationDraft(raw,question){
   if(d.label!==null||d.amountCents!==null||values.length)return {status:'clarify',message:invalid};
   command='Generate a statement for my test tenant';
  }else{
-  if(typeof d.label!=='string'||!label(d.label)||!included(question,d.label)||unsupported.test(d.label))return {status:'clarify',message:invalid};
+  if(typeof d.label!=='string'||/\d/u.test(question.replace(explicitMoney,'').replace(d.label,''))||!label(d.label)||!included(question,d.label)||unsupported.test(d.label))return {status:'clarify',message:invalid};
   if(d.action==='unit'||d.action==='expense'){
    if(!Number.isSafeInteger(d.amountCents)||d.amountCents<0||d.amountCents>10000000||values.length!==1||values[0]!==d.amountCents||(d.action==='expense'&&d.amountCents===0))return {status:'clarify',message:invalid};
    const amount='R'+(d.amountCents/100).toFixed(2);

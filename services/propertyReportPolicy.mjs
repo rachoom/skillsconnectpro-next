@@ -1,6 +1,6 @@
 function financeSignals(q){
- const costs=/\b(?:expenses?|expenditure|spent|spending|costs?|uitgawes|ditshenyehelo|izindleko)\b/.test(q);
- const funds=costs||/\b(?:rent|rents|rental|money|charges?|financ\w*|income|receipts?|paid|pay|payments?|balances?|arrears|outstanding|owes?|debt\w*|collections?|irenti|yerenti|huurgeld|kolotang|abakweleta|unpaid)\b/.test(q);
+ const costs=/\b(?:expenses?|expenditure|spent|spending|costs?|uitgawes?|ditshenyehelo|izindleko)\b/.test(q);
+ const funds=costs||/\b(?:rent|rents|rental|money|charges?|financ\w*|income|receipts?|paid|pay|payments?|balances?|arrears|outstanding|owes?|debt\w*|collections?|irenti|yerenti|huurgeld|huur|betalings?|ontvang|tefo|ditefo|inkokhelo|izinkokhelo|rente|kolotang|abakweleta|unpaid)\b/.test(q);
  return {costs,funds};
 }
 export const asksFinance=question=>financeSignals(clean(question)).funds;
@@ -10,6 +10,7 @@ export const asksFinance=question=>financeSignals(clean(question)).funds;
 const clean=s=>s.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ').replace(/[?!.]+$/,'');
 const words=s=>' '+clean(s).replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
 const mentions=(q,s)=>!!s&&words(s).trim()!==''&&words(q).includes(words(s));
+const mentionsProperty=(q,s)=>mentions(q,s)||mentions(q,'e'+s)||mentions(q,'kwa'+s);
 const months='january february march april may june july august september october november december'.split(' ');
 function periods(q,today){
  const current=today.slice(0,7);
@@ -48,13 +49,14 @@ export function quickReport(question,today){
 // conservative cross-checks, not a replacement for language evaluation.
 export function matchesQuestion(calls,{question,data,today}){
  const q=clean(question);
+ if(/\b(?:except|excluding|exclude|without|omit|moenie|don'?t|never|ignore|instead of|se ke|ungafaki)\b/.test(q))return false;
  const has=t=>calls.some(c=>c.tool===t);
  const vacancy=/\b(?:vacan\w*|occup\w*|unoccupied|empty|utilisation|leeg|angenamuntu|se nang bahiri)\b/.test(q);
  const repair=/\b(?:maintenance|repairs?|work orders?|onderhoud|herstelwerk|ditokiso|ukulungisa)\b/.test(q);
  const lease=/\b(?:leases?|expir\w*|huurkontrakte?)\b/.test(q);
  const {costs,funds}=financeSignals(q);
  const dates=periods(q,today);
- const sites=data.sites.filter(s=>mentions(q,s.name));
+ const sites=data.sites.filter(s=>mentionsProperty(q,s.name));
  const tenants=data.tenants.filter(n=>mentions(q,n.name));
  const units=data.units.filter(u=>mentions(q,u.name)&&(!/^\d+$/.test(u.name)||q.includes('/ '+u.name)||q.includes('unit '+u.name)));
  const financial=has('rental_account')||has('arrears')||has('portfolio_financials');
@@ -80,7 +82,7 @@ export function matchesQuestion(calls,{question,data,today}){
    if([...tenants,...sites,...units].some(row=>!mentions(a.target,row.name)))return false;
    continue;
   }
-  if(a.property&&!mentions(q,a.property))return false;
+  if(a.property&&!mentionsProperty(q,a.property))return false;
   if(sites.length&&clean(a.property??'')!==clean(sites[0].name))return false;
   if(!a.property&&/\b(?:for|in|of) (?!all\b|our\b|the\b|this\b|last\b|previous\b|current\b|each\b|\d+\b|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?) \d{4})\p{L}/u.test(scope))return false;
   if(!a.property&&/\bat (?!all\b|the moment\b)|\b(?:for|in) (?:unit|flat|building|property|tenant) \S/.test(scope))return false;

@@ -1,3 +1,4 @@
+import {unsafePilotAction} from './propertyActionSafety.mjs';
 // Phase 2: a proposal planner, not an execution authority. The database owns
 // amounts, permissions, freshness, duplicate protection and confirmed writes.
 const max=99999999999;
@@ -46,7 +47,7 @@ export function parsePilotRentInstruction(question) {
  if(!actionVerbs.test(q)||!moneyWords.test(q))return {status:'read'};
  // A read-only question like "show payments recorded" is not a write instruction.
  if(/^(?:show|list|check|view|what|which|how much|who|tell me|give me|summarise|summarize)\b/i.test(q)&&!/^.+\b(?:and|then)\s+(?:record|generate|charge|capture|post)\b/i.test(q))return {status:'read'};
- if(blocked.test(q)||/\b(?:how to|how do i|how can i|what would happen|test whether)\b/i.test(q))return clarification(blockedMessage);
+ if(unsafePilotAction(q)||blocked.test(q)||/\b(?:how to|how do i|how can i|what would happen|test whether)\b/i.test(q))return clarification(blockedMessage);
  // A payment is not a rent charge. An amount-free payment instruction must
  // never be converted into an agreed monthly charge by the planner.
  if(receiptWords.test(q)&&!currencyAmounts(q).length)return clarification('Do you want to view the total payments already recorded, generate the rent charge due, or record a payment actually received? For a receipt, specify the exact amount received today. For a report, include the full tenant name and property / unit if names are shared. This pilot can only write to the designated test tenant. No changes made.');
@@ -91,14 +92,15 @@ export function validateRentDraft(raw,question){
  if(parsePilotRentInstruction(question).status!=='plan'||!goodTarget(d.target)||!mentions(question,d.target)||!((integer(d.rent))||d.rent==='lease')||!integer(d.receipt)||!(d.expected===null||integer(d.expected))||!(d.rent||d.receipt))return clarification(generalMessage);
  // Every monetary literal must be accounted for; never infer money or silently swap amounts.
  const actual=currencyAmounts(question).sort((a,b)=>a-b),claimed=[...(typeof d.rent==='number'&&d.rent>0?[d.rent]:[]),...(d.receipt>0?[d.receipt]:[]),...(d.expected!==null?[d.expected]:[])].sort((a,b)=>a-b);
- if(actual.some(n=>n===null)||JSON.stringify(actual)!==JSON.stringify(claimed))return clarification(generalMessage);
+ if(/\d/u.test(question.replace(moneyRE,'').replace(d.target,''))||actual.some(n=>n===null)||JSON.stringify(actual)!==JSON.stringify(claimed))return clarification(generalMessage);
  if(d.rent&&!d.receipt&&receiptWords.test(question))return clarification('A payment is not a rent charge. Please specify the exact receipt amount or separately request the rent charge. No changes made.');
  if(d.rent&&(!rentVerb.test(question)||!rentWords.test(question)||(d.rent==='lease'&&!leaseCue.test(question))))return clarification(generalMessage);
  if(d.receipt&&(!receiptVerb.test(question)||!receiptWords.test(question)))return clarification(generalMessage);
  // For two explicit money actions, independent clause binding is required. If
  // the local grammar could not verify both, ask rather than let a model swap them.
- if(d.rent&&d.receipt&&typeof d.rent==='number')return clarification('Please state the rent charge and receipt separately with their amounts and the same tenant. No changes made.');
- if(d.expected!==null&&!/\b(?:show|see|expect)\b.*\boutstanding\b/i.test(question))return clarification(generalMessage);
+ if(d.rent&&d.receipt)return clarification('Please state the rent charge and receipt separately with their amounts and the same tenant. No changes made.');
+ // Only the deterministic parser can bind an expected balance to its clause.
+ if(d.expected!==null)return clarification(generalMessage);
  // A clarification-only return is deliberate for fallback interpretations:
  // the person must assent to the model's interpretation by submitting the
  // suggested precise instruction. No RPC is invoked on a model's proposal.

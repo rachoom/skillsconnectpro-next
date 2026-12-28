@@ -13,7 +13,7 @@ begin
  insert into public.pm_units(id,organisation_id,site_id,name) values(unit_id,o,s,'Synthetic test unit');
  insert into public.pm_tenants(id,organisation_id,name,status) values(tenant_id,o,'Thabo Test Tenant','active');
  insert into public.pm_tenancies(id,organisation_id,unit_id,tenant_id,starts_on,rent_cents) values(tenancy_id,o,unit_id,tenant_id,current_date,500000);
- insert into public.pm_thabo_rent_pilot_grants(organisation_id,actor_id,test_tenant_name,expires_at,enabled) values(o,u,'Thabo Test Tenant',now()+interval '1 day',true);
+ insert into public.pm_thabo_rent_pilot_grants(organisation_id,actor_id,test_tenancy_id,test_tenant_name,expires_at,enabled) values(o,u,tenancy_id,'Thabo Test Tenant',now()+interval '1 day',true);
  perform set_config('request.jwt.claim.sub',u::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
  if (public.pm_thabo_statement_target(o,tenancy_id)->>'tenancyId')::uuid <> tenancy_id then raise exception 'statement mismatch'; end if;
