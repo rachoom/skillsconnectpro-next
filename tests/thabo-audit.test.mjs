@@ -570,3 +570,51 @@ if(process.env.THABO_LOCAL_BENCHMARK==='1')test('Astra – compare routing on a 
   console.log('SYNTHETIC_BENCHMARK',JSON.stringify({tier,complete,standard,reasoning,reserved,p50ms:times[59],p95ms:times[113]}));
  }
 });
+
+for(const [question,target] of [
+ ['Boek asseblief vandag se betaling van R619.83 vir my toetshuurder','my toetshuurder'],
+ ['Ngicela uqophe inkokhelo engu-R619.83 engiyithole namuhla kumqashi wami wokuhlola','kumqashi wami wokuhlola'],
+ ['Ke kopa o rekote tefo ya R619.83 eo ke e fumaneng kajeno ho mohiri wa ka wa teko','mohiri wa ka wa teko']
+])test('Multilingual pilot – verify original target and cents before review '+target,async()=>{
+ const raw=JSON.stringify({status:'action',rent:0,receipt:61983,expected:null,target});
+ const r=await ask(question,{...v2Live,raw});
+ assert.equal(r.suggestedRentCommand,'record R619.83 received for my test tenant',r.answer);
+ assert.ok(!r.proposal&&!r.operationProposal);
+ assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
+ const review=await ask(r.suggestedRentCommand,{...v2Live,body:{reviewSuggestedRent:true}});
+ assert.equal(review.proposal?.tenancyId,actionTenancy);
+ assert.equal(review.proposal?.receiptCents,61983);
+ assert.equal(review.proposal?.rentCents,0);
+ assert.ok(!review.rpc.some(x=>x.includes('finish')));
+ for(const altered of [question.replace(target,'Lebo'),question.replace('619.83','619.38'),question.replace('R619.83','-R619.83'),question+' at Fern Lodge',question+' on Monday']){
+  const denied=await ask(altered,{...v2Live,raw});
+  assert.ok(!denied.suggestedRentCommand&&!denied.proposal&&!denied.operationProposal,altered);
+ }
+});
+test('Multilingual pilot – accept isiZulu name prefix for scoped read only, declining name collisions',async()=>{
+ const q='ULebo Demo ukhokhe malini yerenti ngo-December 2026?';
+ const plan=[call('rental_account',{target:'Lebo Demo',month:'2026-12'})];
+ const r=await ask(q,{env:v2Preview,plan});
+ assert.equal(r.engine?.status,'complete',r.answer);
+ for(const amount of [453078,208053,245025])assert.ok(r.answer.includes(cash(amount)));
+ const names=[...fresh().tenants,{id:'other',name:'Ulebo Demo'}];
+ const collision=await ask(q,{env:v2Preview,plan,data:{tenants:names}});
+ assert.equal(collision.engine?.status,'clarify');assert.deepEqual(collision.engine.tools,[]);
+ const viewer=await ask(q,{env:v2Preview,plan,data:{role:'viewer'}});
+ assert.equal(viewer.code,403);assert.equal(viewer.calls.length,0);
+});
+
+test('Reject signed receipts and expenses even when the model interprets them as positive',async()=>{
+ const rent=JSON.stringify({status:'action',rent:0,receipt:61983,expected:null,target:'my test tenant'});
+ const expense=JSON.stringify({status:'operation',action:'expense',amountCents:61983,label:'Kitchen washer',target:null});
+ for(const amount of ['−R619.83','- R619.83','–R619.83','(R619.83)','minus R619.83','R−619.83']){
+  for(const [question,raw] of [
+   ['Could you capture '+amount+' as a test expense for Kitchen washer?',expense],
+   ['Please put '+amount+' down as rent received today from my test tenant.',rent]
+  ]){
+   const r=await ask(question,{...v2Live,raw});
+   assert.ok(!r.suggestedRentCommand&&!r.suggestedOperationCommand&&!r.proposal&&!r.operationProposal,question);
+   assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
+  }
+ }
+});

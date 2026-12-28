@@ -57,7 +57,10 @@ export function matchesQuestion(calls,{question,data,today}){
  const {costs,funds}=financeSignals(q);
  const dates=periods(q,today);
  const sites=data.sites.filter(s=>mentionsProperty(q,s.name));
- const tenants=data.tenants.filter(n=>mentions(q,n.name));
+ // isiZulu can attach a subject marker to a person's name. Only accept a
+ // complete registered name. Refuse collisions with another literal name.
+ const tenantMention=name=>mentions(q,name)||(/\b(?:ukhokhe|ukhokha|usakweleta|yerenti|irenti)\b/u.test(q)&&mentions(q,'u'+name));
+ const tenants=data.tenants.filter(n=>tenantMention(n.name));
  const units=data.units.filter(u=>mentions(q,u.name)&&(!/^\d+$/.test(u.name)||q.includes('/ '+u.name)||q.includes('unit '+u.name)));
  const financial=has('rental_account')||has('arrears')||has('portfolio_financials');
  if(calls.filter(c=>['arrears','rental_account','portfolio_financials'].includes(c.tool)).length>1)return false;
@@ -78,7 +81,7 @@ export function matchesQuestion(calls,{question,data,today}){
  const scope=account?q.replace(clean(account.args.target),' ' ):q;
  for(const {tool,args:a} of calls){
   if(tool==='rental_account'){
-   if(![...tenants,...units].length||!mentions(q,a.target)||dates.length>1||a.month!==month)return false;
+   if(![...tenants,...units].length||(!mentions(q,a.target)&&!tenants.some(t=>clean(t.name)===clean(a.target)))||dates.length>1||a.month!==month)return false;
    if([...tenants,...sites,...units].some(row=>!mentions(a.target,row.name)))return false;
    continue;
   }

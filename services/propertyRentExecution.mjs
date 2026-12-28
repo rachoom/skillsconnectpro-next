@@ -14,12 +14,18 @@ const cents=s=>{
  const n=Number(w)*100+Number(f.padEnd(2,'0'));
  return Number.isSafeInteger(n)&&n>=0&&n<=max?n:null;
 };
-const currencyAmounts=q=>[...q.matchAll(moneyRE)].map(m=>cents(m[0]));
+// isiZulu joins a copulative prefix and currency with a hyphen.
+// Preserve a following minus sign so negative amounts can never pass.
+const moneyText=q=>q.replace(/\bengu-(?=R\s*\d)/giu,' ');
+const currencyAmounts=q=>[...moneyText(q).matchAll(moneyRE)].map(m=>cents(m[0]));
 const targetAlias=/^(?:my |our |the )?(?:designated |authorised |authorized )?(?:test|pilot|demo) tenant$/i;
-const actionVerbs=/\b(?:generate|create|post|raise|charge|record|log|capture|register|enter|add|book|apply|note|put|reflect|acknowledge|rekota|ngolisa|qopha|faka|teken|boek|registreer)\b/i;
+// Only explicit test-tenant references can map to this alias. The grant,
+// tenancy ID, original target, independent amounts and confirmation still apply.
+const testReference=/^(?:my (?:toets ?huurder)|(?:ku|u)mqashi wami wokuhlola|mohiri wa ka wa teko)$/iu;
+const actionVerbs=/\b(?:generate|create|post|raise|charge|record|log|capture|register|enter|add|book|apply|note|put|reflect|acknowledge|rekot[ae]|ngolisa|u?qoph[ae]|faka|teken|boek|registreer)\b/i;
 const moneyWords=/\b(?:rent|rental|receipt|receipts|received|payment|payments|paid|irenti|yerenti|rente|tefo|inkokhelo|huurgeld|betaling)\b/i;
 const rentVerb=/\b(?:generate|create|post|raise|charge|apply|hef|skep)\b/i;
-const receiptVerb=/\b(?:record|log|capture|register|enter|add|book|note|put|reflect|acknowledge|rekota|ngolisa|qopha|faka|teken|boek|registreer)\b/i;
+const receiptVerb=/\b(?:record|log|capture|register|enter|add|book|note|put|reflect|acknowledge|rekot[ae]|ngolisa|u?qoph[ae]|faka|teken|boek|registreer)\b/i;
 const receiptWords=/\b(?:receipt|received|payment|paid|tefo|inkokhelo|betaling|ontvang)\b/i;
 const rentWords=/\b(?:rent|rental|irenti|yerenti|rente|huurgeld)\b/i;
 const leaseCue=/\b(?:this month(?:'s)?|current month(?:'s)?|monthly|agreed|lease|contractual)\b/i;
@@ -92,7 +98,7 @@ export function validateRentDraft(raw,question){
  if(parsePilotRentInstruction(question).status!=='plan'||!goodTarget(d.target)||!mentions(question,d.target)||!((integer(d.rent))||d.rent==='lease')||!integer(d.receipt)||!(d.expected===null||integer(d.expected))||!(d.rent||d.receipt))return clarification(generalMessage);
  // Every monetary literal must be accounted for; never infer money or silently swap amounts.
  const actual=currencyAmounts(question).sort((a,b)=>a-b),claimed=[...(typeof d.rent==='number'&&d.rent>0?[d.rent]:[]),...(d.receipt>0?[d.receipt]:[]),...(d.expected!==null?[d.expected]:[])].sort((a,b)=>a-b);
- if(/\d/u.test(question.replace(moneyRE,'').replace(d.target,''))||actual.some(n=>n===null)||JSON.stringify(actual)!==JSON.stringify(claimed))return clarification(generalMessage);
+ if(/\d/u.test(moneyText(question).replace(moneyRE,'').replace(d.target,''))||actual.some(n=>n===null)||JSON.stringify(actual)!==JSON.stringify(claimed))return clarification(generalMessage);
  if(d.rent&&!d.receipt&&receiptWords.test(question))return clarification('A payment is not a rent charge. Please specify the exact receipt amount or separately request the rent charge. No changes made.');
  if(d.rent&&(!rentVerb.test(question)||!rentWords.test(question)||(d.rent==='lease'&&!leaseCue.test(question))))return clarification(generalMessage);
  if(d.receipt&&(!receiptVerb.test(question)||!receiptWords.test(question)))return clarification(generalMessage);
@@ -104,7 +110,7 @@ export function validateRentDraft(raw,question){
  // A clarification-only return is deliberate for fallback interpretations:
  // the person must assent to the model's interpretation by submitting the
  // suggested precise instruction. No RPC is invoked on a model's proposal.
- return {status:'suggest',draft:action(d.rent,d.receipt,trim(d.target),d.expected)};
+ return {status:'suggest',draft:action(d.rent,d.receipt,testReference.test(norm(d.target))?'my test tenant':trim(d.target),d.expected)};
 }
 export function rentPlanningInstruction(){
  return 'Interpret only a user request to prepare a current-month rent charge and/or record a receipt actually received today. No other operations, no writes, no tool invocation. Reply with JSON only: {"status":"action","target":"verbatim tenant or unit reference from question","rent":0,"receipt":0,"expected":null}. Values are integer ZAR cents; rent may be "lease" only for a specifically requested current-month agreed rent. Do not infer money, target, date or additional requests. Expected is an explicitly stated expected outstanding amount, only if supplied. Use {"status":"clarify"} for ambiguity, read-only, negative, conditional, unsupported, historical, multi-tenant, or other instructions. The user will review a restated instruction before the application prepares a confirmation. Never claim that any action occurred.';
