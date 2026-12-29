@@ -947,3 +947,14 @@ test('V3 Afrikaans possessive omission needs explicit source evidence',async()=>
  assert.equal(r.proposal?.tenancyId,actionTenancy);
  assert.ok(!(await ask(q.replace('My ','Die '),{...v3,raw})).proposal);
 });
+test('V3 generic housing reference in a designated receipt cannot erase a specific unit',async()=>{
+ const prefix='My test tenant just handed me R143.59 for the ';
+ const raw=v3raw('My test tenant',14359,'handed me R143.59 for the flat',{unit:'flat'});
+ const good=await ask(prefix+'flat. Could you reflect that?',{...v3,raw});
+ assert.equal(good.proposal?.receiptCents,14359,good.answer);
+ assert.equal(good.proposal?.tenancyId,actionTenancy);
+ for(const suffix of ['flat 8.', 'flat in Fern Lodge.', 'flat. This is for another flat.']){
+  const r=await ask(prefix+suffix,{...v3,raw});
+  assert.ok(!r.proposal&&!r.rpc.includes('pm_thabo_prepare_rent'),r.answer);
+ }
+});

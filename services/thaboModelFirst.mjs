@@ -120,6 +120,15 @@ export function resolveModelTenancy({target,property=null,unit=null},question,da
  const rows=linkedRows(data);
  const alias=groundedAlias(target,question);
  const directory=data.tenants.filter(n=>personMatch(n,target));
+ // A common noun describing the purpose of a payment is not an address.
+ // Only the explicitly designated tenant can omit this redundant qualifier.
+ // Keep named/numeric qualifiers, collisions and any second reference intact.
+ if(alias&&!month&&!property&&unit&&/^(?:the )?(?:flat|apartment|house|unit|room)$/iu.test(unit)){
+  const noun=norm(unit).replace(/^the /,'');
+  const generic=norm(question).match(/\bfor the (flat|apartment|house|unit|room)(?=[.!?](?:\s|$)|$)/u);
+  if(generic?.[1]===noun&&!mentions(omit(question,generic[0]),noun)&&
+     !data.units.some(u=>same(u.name,noun)||same(u.name,'the '+noun)))unit=null;
+ }
  const matches=rows.filter(row=>(alias?row.t.id===pilotId:personMatch(row.n,target)||same(row.u.name,target))&&
    (!property||same(row.s.name,property))&&(!unit||same(row.u.name,unit)));
  const qualifiedScope=Boolean(property||unit||matches.some(row=>same(row.u.name,target)));
