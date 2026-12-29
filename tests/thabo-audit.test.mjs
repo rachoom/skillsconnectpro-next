@@ -806,6 +806,38 @@ for(const [question,target,amount,evidence,language] of [
  assert.equal(r.settled.length,1);assert.equal(r.proposal?.receiptCents,amount,r.answer);assert.equal(r.proposal?.tenancyId,actionTenancy);
  assert.equal(r.planning.version,3);assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
 });
+// Real-world owner feedback on 29 December: a month being paid FOR is
+// not the day money was received. Every assertion exercises the POST route.
+test('V3: exact Busi wording for this month previews received money, never writes',async()=>{
+ const busiId='10000000-0000-4000-8000-000000000094';
+ const data={...realData,tenants:[...realData.tenants,{id:'busi',name:'Busi Example'}],
+  tenancies:[...realData.tenancies,{id:busiId,tenant_id:'busi',unit_id:'v',starts_on:'2026-10-01',rent_cents:400000}]};
+ for(const [question,evidence] of [
+  ['Busi gave me an additional R200 for December rental','gave me an additional R200 for December rental'],
+  ['Busi gave me an additional R200 for December','gave me an additional R200 for December'],
+  ['Busi paid another R200 towards December rent','paid another R200 towards December rent'],
+ ]){
+  const r=await ask(question,{...v3,data,ownerGrant:{data:true},raw:v3raw('Busi',20000,evidence)});
+  assert.equal(r.proposal?.receiptCents,20000,question+': '+r.answer);
+  assert.equal(r.proposal?.tenancyId,busiId,question+': '+r.answer);
+  assert.equal(r.calls.length,1);assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+ }
+});
+test('V3: rental month wording cannot conceal a backdate or other month',async()=>{
+ for(const question of [
+  'Busi gave me an additional R200 for November rental',
+  'Busi paid R200 in December',
+  'Busi gave me R200 yesterday for December rent',
+  'Busi gave me R200 for December and January rent',
+  'Busi gave me R200 for December last year',
+  'Busi gave me R200 for December 2025 rental',
+  'Busi gave me R200 for December rent and refund it',
+ ]){
+  const r=await ask(question,{...v3,data:realData,raw:v3raw('Busi',20000,'gave me R200'),ownerGrant:{data:true}});
+  assert.equal(r.proposal,undefined,question+': '+r.answer);
+  assert.ok(!r.rpc.includes('pm_thabo_prepare_rent'),question);
+ }
+});
 test('V3 exactly understood real receipt: linked or actionable setup or ambiguity',async()=>{
  const q='River payed R500, please update the rental account';
  const raw=v3raw('River',50000,'payed R500');

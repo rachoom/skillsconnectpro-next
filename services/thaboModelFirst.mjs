@@ -60,7 +60,19 @@ function moneyGrounded(question,claimed,refs){
 const safetyText=q=>q.replace(/(\bumqashi(?:\s+wami)?(?:\s+wokuhlola)?\s+)ungikhokhele\b/giu,'$1ukhokhe');
 const chargeSignal=/\b(?:charg(?:e|ing)|rais(?:e|ing)|bill|debit|post|generate|levy|invoice|hef|debit[ae]er|faktureer|lefisa|khafisa|khokhisa|biza|ngicela ukhokhise)\b/iu;
 const debtSignal=/\b(?:owes?|owed|still due|outstanding|balance|verskuldig|agterstallig|skuld|kolota|usakweleta)\b/iu;
-const noAction=(q)=>unsafePilotAction(safetyText(q))||noWrite.test(q)||readQuestion.test(q)||/\b(?:not yet|not received|still to pay|will be paid|to be paid|amount due only|promised|conditional)\b/i.test(q);
+// An accounting period is not the receipt date. For receipt-only previews,
+// permit exactly one reference to the CURRENT rental month after a payment
+// allocation preposition. Keep all other temporal language intact for the
+// existing backdate/future-date veto. Never relax this for charges or reads.
+const calendarMonths=['january','february','march','april','may','june','july','august','september','october','november','december'];
+function currentMonthRentAllocation(q,today){
+ const current=calendarMonths[Number(String(today).slice(5,7))-1];
+ if(!current)return q;
+ const allocation=new RegExp('\\b(?:for|towards|against)\\s+(?:(?:the\\s+)?month\\s+of\\s+)?'+current+'\\b','giu');
+ const matches=[...q.matchAll(allocation)];
+ return matches.length===1?q.replace(allocation,'for the current rental period'):q;
+}
+const noAction=(q,permitCurrentRentalPeriod=false,today='')=>unsafePilotAction(safetyText(permitCurrentRentalPeriod?currentMonthRentAllocation(q,today):q))||noWrite.test(q)||readQuestion.test(q)||/\b(?:not yet|not received|still to pay|will be paid|to be paid|amount due only|promised|conditional)\b/i.test(q);
 
 // The provider sees ONLY the question and fixed tool catalogue, no directory,
 // ledger, contact details, IDs, grants, secrets or output from tools.
@@ -159,7 +171,7 @@ export function resolveModelTenancy({target,property=null,unit=null},question,da
 // protects money/identity. Every valid result is still ONLY a preview.
 /** @returns {{error:string,reasonCode?:string}|{draft:{status:'action',target:string,rent:number|'lease',receipt:number,expected:number|null},tenancyId:string}} */
 export function validateModelRent(d,question,data,today,pilotId){
- if(d.status!=='rent'||noAction(question))return invalid();
+ if(d.status!=='rent'||noAction(question,Boolean(d.receipt)&&!d.rent,today))return invalid();
  if(!((amount(d.rent))||d.rent==='lease')||!amount(d.receipt)||!(d.expected===null||amount(d.expected))||!(d.rent||d.receipt))return invalid();
  // Validate the whole utterance too. A cropped source quote must not
  // turn an amount owed, question or maintenance cost into money received.
