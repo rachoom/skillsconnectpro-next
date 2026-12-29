@@ -134,6 +134,8 @@ export async function POST(request:Request){
    }
    return reply({error:'Unsupported test operation. No changes made.'},400);
   }
+  if(!operationDecision&&!reviewOperation&&/\b(?:credit|krediteer|afslag|discount|waive)\b/i.test(q)&&/\b(?:rent|rental|account|huur|huurgeld|rekening)\b/i.test(q)&&/^(?:thabo[, ]+)?(?:please |asseblief )?(?:credit|apply (?:a |an )?credit|give (?:a |an )?discount|krediteer|waive)\b/i.test(q))
+   return reply({answer:'I understand you want to adjust a rental account, not record money received. Rental credits are not available as automated pilot actions. Use Rental ledger → Record payment / charge and select credit. No changes made.',reasonCode:'PILOT_UNSUPPORTED_CREDIT'});
   const parsed=parsePilotRentInstruction(q);
   if(b.reviewSuggestedRent===true&&parsed.status!=='action')return reply({answer:'The proposed instruction is no longer valid. Please edit your request. No ledger changes made.'},400);
   const label='Thabo · Controlled execution pilot\n\n';
@@ -218,7 +220,7 @@ export async function POST(request:Request){
  if(engineEnabled){
   const label=controlledLive?'Thabo · Controlled intelligence pilot\n\n':'';
   if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin request required.'},403);
-  const context={data:d,today:date,now:Date.now(),question:q,verify:matchesQuestion};
+  const context={data:d,today:date,now:Date.now(),question:q,verify:matchesQuestion,pilotTenancyId:controlledLive?process.env.THABO_RENT_PILOT_TENANCY_ID:undefined};
   if(/^lease expiration dates[.!?]?$/i.test(q))return reply({answer:label+'How many days should I check? For example, ask which leases expire within 30 days. No changes made.',engine:{version:THABO_ENGINE_VERSION,status:'clarify',tools:[]}});
   const quick=quickReport(q,date);
   if(quick){

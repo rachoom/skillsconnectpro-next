@@ -28,7 +28,7 @@ export function rentalAccountAnswer(q,d,today,cash,rent){
  return rentalAccountSummary(target,parts?.[2]??'',d,today,cash,rent);
 }
 /** @param {string} target @param {string} requestedMonth @param {{tenancies:any[],tenants:any[],units:any[],sites:any[],ledger:any[]}} d @param {string} today @param {(cents:number)=>string} cash @param {boolean} rent */
-export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent,onVerified=()=>{}){
+export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent,onVerified=()=>{},language="en",pilotTenancyId=null){
  if(!rent)return 'Rent records are unavailable for this workspace.';
  const month=period(requestedMonth,today);
  if(!month)return periodHint;
@@ -39,6 +39,7 @@ export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent,onV
  const end=monthEnd<today?monthEnd:today;
  const before=iso(new Date(Date.parse(start+'T00:00:00Z')-86400000));
  const aliases=d.tenancies.flatMap(t=>{
+  if(pilotTenancyId&&t.id!==pilotTenancyId)return [];
   const tenant=d.tenants.find(n=>n.id===t.tenant_id),unit=d.units.find(u=>u.id===t.unit_id),site=d.sites.find(s=>s.id===unit?.site_id);
   if(!tenant||!unit||!site)return [];
   const variants=[tenant.name,unit.name,site.name+' / '+unit.name,tenant.name+' / '+site.name+' / '+unit.name];
@@ -48,6 +49,8 @@ export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent,onV
   const hasEntries=rows.some(e=>e.effective_on>=start&&e.effective_on<=end);
   return (overlaps||hasEntries)?[{tenant,unit,site,rows}]:[];
  });
+ if(aliases.length!==1&&language==='af')return aliases.length?'Meer as een huurkontrak pas by dié naam. Gee asseblief die volle naam en eiendom / eenheid.':'Geen presiese huurkontrak pas by dié naam vir die tydperk nie. Gaan die naam en huurdatums na.';
+ if(aliases.length!==1&&language==='st')return aliases.length?'Ho na le bahiri ba fetang bonngoe ba nang le lebitso leo. Fana ka lebitso le felletseng le setša kapa yuniti.':'Ha ho tumellano ea rente e lumellanang le lebitso leo nakong ena. Lekola lebitso le matsatsi a rente.';
  if(aliases.length!==1)return aliases.length?'More than one tenancy matches that name in the requested period. '+periodHint:'No exact tenancy matches '+target+' for that period. Check the recorded name and lease dates. '+periodHint;
  const {tenant,unit,site,rows}=aliases[0];
  try{
@@ -63,7 +66,25 @@ export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent,onV
   const charges=closing.charged-opening.charged, payments=closing.paid-opening.paid, credits=closing.credited-opening.credited;
   const amounts=[rentCharged,charges,payments,credits,opening.balance,closing.balance,closing.arrears];
   if(amounts.some(n=>!Number.isSafeInteger(n)))throw Error('Invalid totals');
-  const report=[tenant.name+' · '+site.name+' / '+unit.name,
+  // Localise labels, not names or numeric values. All financial calculations
+  // remain in this verified ledger calculator, regardless of language.
+  const headings=language==='af'?[
+   'Aangetekende tydperk: ','Beginsaldo: ','Huur gehef in tydperk: ','Ander heffings in tydperk: ','Betalings aangeteken in tydperk: ','Krediete in tydperk: ','Uitstaande saldo op ','Kredietsaldo: ','Agterstallig op ',
+   'Bedrae is ná terugskrywings. Aangetekende betalings is nie met bankstate gerekonsilieer nie. Geen veranderinge aangebring nie.'
+  ]:language==='st'?[
+   'Nako e tlalehiloeng: ','Saldo ea pele: ','Rente e lefisitsoeng nakong ena: ','Litefiso tse ling: ','Litefo tse tlalehiloeng: ','Likhrediti nakong ena: ','Chelete e saletseng ka la ','Chelete e setseng e le mokitlane: ','Chelete e siiloeng ke nako ka la ',
+   'Lichelete li bontšitsoe ka mor’a litokiso tsa rekoto. Litefo ha lia netefatsoa le banka. Ha ho letho le fetotsoeng.'
+  ]:null;
+  const report=headings?[
+   tenant.name+' · '+site.name+' / '+unit.name,
+   headings[0]+start+' – '+end,
+   headings[1]+cash(opening.balance),headings[2]+cash(rentCharged),
+   ...(charges!==rentCharged?[headings[3]+cash(charges-rentCharged)]:[]),
+   headings[4]+cash(payments),...(credits!==0?[headings[5]+cash(credits)]:[]),
+   headings[6]+end+': '+cash(Math.max(0,closing.balance)),
+   ...(closing.balance<0?[headings[7]+cash(-closing.balance)]:[]),
+   headings[8]+end+': '+cash(closing.arrears),headings[9]
+  ].join('\n'):[tenant.name+' · '+site.name+' / '+unit.name,
    months[Number(month.slice(5))-1]+' '+month.slice(0,4)+' (recorded '+start+' to '+end+')',
    'Opening balance: '+cash(opening.balance),
    'Rent charged in period: '+cash(rentCharged),

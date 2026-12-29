@@ -1,6 +1,8 @@
 import {ledgerSummary} from './propertyFinance.js';
 import {portfolioOccupancy} from './propertyAnswers.mjs';
 import {rentalAccountSummary} from './propertyRentalAccount.mjs';
+import {reportLanguage,reportTarget} from './propertyReportPolicy.mjs';
+import {isPilotTenantAlias} from './propertyRentExecution.mjs';
 
 const MAX_ROWS=25;
 const norm=v=>String(v??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('en-ZA');
@@ -114,10 +116,13 @@ export const propertyToolRegistry=Object.freeze({
  rental_account:{
   mode:'read',allowed:c=>propertyAccess(c)&&finance(c),
   validate:a=>args(a,{target:nameValue,month:monthValue}),
-  run:({data,today},a)=>{
+  run:(context,a)=>{
+   const {data,today,question}=context;
    links(data);
+   const target=reportTarget(a.target,context);
+   if(!target)return clarify('Specify the exact tenant or authorised test tenancy.');
    let verified=false;
-   const text=rentalAccountSummary(a.target,a.month,data,today,money,true,()=>{verified=true;});
+   const text=rentalAccountSummary(target,a.month,data,today,money,true,()=>{verified=true;},reportLanguage(question),isPilotTenantAlias(a.target)?context.pilotTenancyId:null);
    return verified?ok(text):clarify(text);
   },
  },

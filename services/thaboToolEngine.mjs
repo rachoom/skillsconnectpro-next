@@ -1,4 +1,5 @@
 // Shared phase-1 engine: untrusted model output is a bounded read-only plan, never code.
+import {reportLanguage} from './propertyReportPolicy.mjs';
 export const THABO_ENGINE_VERSION=1;
 export const MAX_THABO_CALLS=4;
 const plainObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
@@ -43,5 +44,7 @@ export function executeToolPlan(raw,registry,context){
   }catch{results.push({tool:call.tool,status:'unavailable',text:'I could not verify the complete records for this report. Please review the workspace records.'});}
  }
  const complete=results.every(r=>r.status==='ok');
- return {status:complete?'complete':'partial',tools:results.map(({tool,status})=>({tool,status})),answer:results.map(r=>r.text).join('\n\n')+'\n\nRead-only results from the authorised workspace. No changes made.'};
+ const language=reportLanguage(context.question);
+ const footer=results.every(r=>r.tool==='rental_account')?(language==='af'?'Leesalleen-resultate uit die gemagtigde werkruimte. Geen veranderinge aangebring nie.':language==='st'?'Liphetho tsa ho bala feela tse tsoang sebakeng sa mosebetsi se lumelletsoeng. Ha ho letho le fetotsoeng.':null):null;
+ return {status:complete?'complete':'partial',tools:results.map(({tool,status})=>({tool,status})),answer:results.map(r=>r.text).join('\n\n')+'\n\n'+(footer??'Read-only results from the authorised workspace. No changes made.')};
 }

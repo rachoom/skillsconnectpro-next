@@ -16,17 +16,26 @@ const cents=s=>{
 };
 // isiZulu joins a copulative prefix and currency with a hyphen.
 // Preserve a following minus sign so negative amounts can never pass.
-const moneyText=q=>q.replace(/\bengu-(?=R\s*\d)/giu,' ');
+const moneyText=q=>q.replace(/\bengu-(?=R\s*\d)/giu,' ')
+ // Only an explicit rand amount with 1-2 trailing comma digits is decimal.
+ // Preserve US grouping and malformed separators for independent rejection.
+ .replace(/(?<=\d)[.,](?=\s|$)/gu,' ')
+ .replace(/(?<![\p{L}\d.,-])((?:R|ZAR)\s*\d+),(\d{1,2})(?![\d.,])/giu,'$1.$2');
 const currencyAmounts=q=>[...moneyText(q).matchAll(moneyRE)].map(m=>cents(m[0]));
 const targetAlias=/^(?:my |our |the )?(?:designated |authorised |authorized )?(?:test|pilot|demo) tenant$/i;
 // Only explicit test-tenant references can map to this alias. The grant,
 // tenancy ID, original target, independent amounts and confirmation still apply.
-const testReference=/^(?:my (?:toets ?huurder)|(?:ku|u)mqashi wami wokuhlola|mohiri wa ka wa teko)$/iu;
+export const testReference=/^(?:my (?:toets ?huurder)|(?:ku|u)mqashi wami wokuhlola|mohiri [ow]a ka [ow]a teko)$/iu;
+export const isPilotTenantAlias=t=>targetAlias.test(norm(t))||testReference.test(norm(t));
 const actionVerbs=/\b(?:generate|create|post|raise|charge|record|log|capture|register|enter|add|book|apply|note|put|reflect|acknowledge|rekot[ae]|ngolisa|u?qoph[ae]|faka|teken|boek|registreer)\b/i;
-const moneyWords=/\b(?:rent|rental|receipt|receipts|received|payment|payments|paid|irenti|yerenti|rente|tefo|inkokhelo|huurgeld|betaling)\b/i;
+const moneyWords=/\b(?:rent|rental|receipt|receipts|received|payment|payments|paid|irenti|yerenti|rente|tefo|inkokhelo|huurgeld|huur|betaling|betaal|ontvang)\b/i;
+// A positive statement of an already received payment is not a request to
+// transfer money. Route it to the model for review; never execute it directly.
+const reportedReceipt=q=>!/[?]/.test(q)&&!/^\s*(?:did|has|have|was|were|is|how|what|when|who|which|whether|show|check|view|tell|list|hoeveel|het|is|wanneer|wie|watter|ke mang|bokae)\b/i.test(q)&&
+ /\b(?:paid (?:me|us|(?:the |their |his |her )?rent(?:al)?|R\s*\d)|(?:has|have) paid|(?:I|we) received|(?:het|reeds) (?:my |ons )?betaal|betaal (?:my|ons|huur|huurgeld|R\s*\d)|(?:het|reeds) ontvang)\b/i.test(q);
 const rentVerb=/\b(?:generate|create|post|raise|charge|apply|hef|skep)\b/i;
 const receiptVerb=/\b(?:record|log|capture|register|enter|add|book|note|put|reflect|acknowledge|rekot[ae]|ngolisa|u?qoph[ae]|faka|teken|boek|registreer)\b/i;
-const receiptWords=/\b(?:receipt|received|payment|paid|tefo|inkokhelo|betaling|ontvang)\b/i;
+const receiptWords=/\b(?:receipt|received|payment|paid|tefo|inkokhelo|betaling|ontvang|betaal|ukhokhe|lefile)\b/i;
 const rentWords=/\b(?:rent|rental|irenti|yerenti|rente|huurgeld)\b/i;
 const leaseCue=/\b(?:this month(?:'s)?|current month(?:'s)?|monthly|agreed|lease|contractual)\b/i;
 const blocked=/\b(?:not|never|don't|dont|without|if|unless|hypothetical|imagine|suppose|instead|maybe|or|undo|reverse|refund|delete|remove|transfer|send|message|email|whatsapp|notify|approve|schedule|pay|change|adjust|cancel|waive|credit|discount|deposit|arrears fee|late fee|yesterday|tomorrow|last|previous|next|ago|backdate|future|january|february|march|april|may|june|july|august|september|october|november|december|usd|eur|gbp|dollars?|euros?|pounds?)\b|\b\d{4}-\d{1,2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|[$€£]/i;
@@ -50,10 +59,10 @@ const expectedTail=new RegExp('(?:[,.]?\\s+(?:and|then)\\s+(?:see|show)\\s+('+mo
  * @param {string} question @returns {RentDraft|Clarification|{status:'read'|'plan'}} */
 export function parsePilotRentInstruction(question) {
  let q=norm(question).replace(/[’]/g,"'");
- if(!actionVerbs.test(q)||!moneyWords.test(q))return {status:'read'};
+ if((!actionVerbs.test(q)&&!reportedReceipt(q))||!moneyWords.test(q))return {status:'read'};
  // A read-only question like "show payments recorded" is not a write instruction.
  if(/^(?:show|list|check|view|what|which|how much|who|tell me|give me|summarise|summarize)\b/i.test(q)&&!/^.+\b(?:and|then)\s+(?:record|generate|charge|capture|post)\b/i.test(q))return {status:'read'};
- if(unsafePilotAction(q)||blocked.test(q)||/\b(?:how to|how do i|how can i|what would happen|test whether)\b/i.test(q))return clarification(blockedMessage);
+ if(unsafePilotAction(q)||blocked.test(q)||/\b(?:januarie|februarie|maart|mei|junie|julie|augustus|oktober|desember|verlede|vorige|volgende|later|earlier|weeks? (?:back|ago)|days? back|pending|promised|expected to pay)\b/i.test(q)||/\b(?:how to|how do i|how can i|what would happen|test whether)\b/i.test(q))return clarification(blockedMessage);
  // A payment is not a rent charge. An amount-free payment instruction must
  // never be converted into an agreed monthly charge by the planner.
  if(receiptWords.test(q)&&!currencyAmounts(q).length)return clarification('Do you want to view the total payments already recorded, generate the rent charge due, or record a payment actually received? For a receipt, specify the exact amount received today. For a report, include the full tenant name and property / unit if names are shared. This pilot can only write to the designated test tenant. No changes made.');
@@ -101,7 +110,7 @@ export function validateRentDraft(raw,question){
  if(/\d/u.test(moneyText(question).replace(moneyRE,'').replace(d.target,''))||actual.some(n=>n===null)||JSON.stringify(actual)!==JSON.stringify(claimed))return clarification(generalMessage);
  if(d.rent&&!d.receipt&&receiptWords.test(question))return clarification('A payment is not a rent charge. Please specify the exact receipt amount or separately request the rent charge. No changes made.');
  if(d.rent&&(!rentVerb.test(question)||!rentWords.test(question)||(d.rent==='lease'&&!leaseCue.test(question))))return clarification(generalMessage);
- if(d.receipt&&(!receiptVerb.test(question)||!receiptWords.test(question)))return clarification(generalMessage);
+ if(d.receipt&&((!receiptVerb.test(question)&&!reportedReceipt(question))||!receiptWords.test(question)))return clarification(generalMessage);
  // For two explicit money actions, independent clause binding is required. If
  // the local grammar could not verify both, ask rather than let a model swap them.
  if(d.rent&&d.receipt)return clarification('Please state the rent charge and receipt separately with their amounts and the same tenant. No changes made.');
@@ -136,7 +145,7 @@ export function resolvePilotTenancy(data,target,date,allowedId){
  const allowed=rows.find(r=>r.t.id===allowedId);
  if(!allowed)return {error:'The designated test tenancy is not available. Check the pilot configuration.'};
  const value=norm(target.replace(/^the tenant in\s+/i,''));
- if(!targetAlias.test(value)){
+ if(!isPilotTenantAlias(value)){
   // Exact qualified names take precedence. Partial first names have to be
   // unique across all current tenancies; never silently choose a match.
   const aliases=r=>[r.n.name,r.u.name,r.s.name+' / '+r.u.name,r.n.name+' / '+r.s.name+' / '+r.u.name].map(norm);
@@ -150,7 +159,7 @@ export function resolvePilotTenancy(data,target,date,allowedId){
    if(directoryMatches.length)return {error:'The tenant is in your directory, but no matching tenancy was found. The write pilot is limited to the designated test tenant; review leases & occupancy for other tenants.'};
    return {error:'No tenancy matches that reference. Enter the full recorded name or “my test tenant”. The write pilot is limited to the designated test tenant.'};
   }
-  if(selected[0].t.id!==allowedId)return {error:'Rental actions remain restricted to the designated test tenant.'};
+  if(selected[0].t.id!==allowedId)return {error:'Rental actions remain restricted to the designated test tenant. To record a real tenant payment, open the rental ledger and use Record payment / charge.'};
  }
  if(!allowed.active)return {error:'The designated test tenancy is not active today. Review its dates in the tenancy record before asking to record rent or a receipt.'};
  const lease=Number(allowed.t.rent_cents);
@@ -166,5 +175,9 @@ export function rentProposalArgs(draft,data,date,allowedId){
  if(rent===null||!integer(rent)||!integer(draft.receipt)||(!rent&&!draft.receipt))return {error:'The agreed rent or receipt amount could not be verified. Review the tenancy record.'};
  if(rent&&rent!==match.leaseRent)return {error:'The requested rent differs from the agreed lease amount. Review the tenancy record.'};
  if(!match.id)return {error:'The designated tenancy could not be verified.'};
+ // Mirror the database's conservative same-day check even for model drafts.
+ // This is an early warning only; both prepare and confirm still check under lock.
+ if(draft.receipt>0&&data.ledger?.some(e=>e.tenancy_id===match.id&&e.kind==='payment'&&e.effective_on===date&&Number(e.amount_cents)===-draft.receipt))
+  return {error:'A matching receipt is already recorded today. Review the rental ledger; use the manual form only for a genuinely separate receipt.'};
  return {id:match.id,rent,receipt:draft.receipt,expected:draft.expected};
 }

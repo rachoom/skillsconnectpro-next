@@ -618,3 +618,101 @@ test('Reject signed receipts and expenses even when the model interprets them as
   }
  }
 });
+
+// Regression cases from the 28 December human-in-the-loop test, with a
+// synthetic fixture and novel paraphrases. No provider, DB or customer writes.
+const feedbackData={...v2Live.data,ledger:fresh().ledger.map(e=>({...e,tenancy_id:actionTenancy}))};
+const feedbackLive={...v2Live,data:feedbackData};
+test('Feedback – Afrikaans and Sesotho exact current balance answers, including authorised alias',async()=>{
+ for(const [q,label] of [
+  ['Hoeveel skuld Lebo Demo?','Uitstaande saldo op'],
+  ['Hoeveel skuld my toetshuurder nog?','Uitstaande saldo op'],
+  ['Mohiri oa ka oa teko o ntse a kolota bokae?','Chelete e saletseng ka la'],
+  ['Mohiri wa ka wa teko o kolota bokae?','Chelete e saletseng ka la'],
+  ['How much does my test tenant still owe?','Outstanding balance as at']
+ ]){
+  const r=await ask(q,feedbackLive);
+  assert.equal(r.engine?.status,'complete',r.answer);
+  assert.ok(r.answer.includes(label),q);
+  assert.ok(r.answer.includes(cash(245025)),q);
+  assert.equal(r.calls.length,0,q);
+  assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
+ }
+});
+test('Feedback – unfamiliar Afrikaans phrasing is model-planned, dates and totals remain trusted local values',async()=>{
+ const q='Watter bedrag is Lebo Demo nog verskuldig vir Desember 2026?';
+ const plan=[call('rental_account',{target:'Lebo Demo',month:'2026-12'})];
+ const r=await ask(q,{...feedbackLive,plan});
+ assert.equal(r.engine?.status,'complete',r.answer);
+ assert.match(r.answer,/Uitstaande saldo op/);assert.ok(r.answer.includes(cash(245025)));
+ assert.equal(r.calls.length,1);assert.equal(r.calls[0].model,'gemini-3.8-flash');
+ const denied=await ask(q,{...feedbackLive,plan:[call('rental_account',{target:'Lebo Demo',month:'2026-11'})]});
+ assert.equal(denied.engine?.status,'clarify');assert.equal(denied.engine.tools.length,0);
+});
+test('Feedback – bound aliases cannot be invented, widened or read by unauthorised viewer',async()=>{
+ const q='Wat is die huidige saldo van my toetshuurder?';
+ const plan=[call('rental_account',{target:'my toetshuurder',month:'2026-12'})];
+ const permitted=await ask(q,{...feedbackLive,plan});
+ assert.equal(permitted.engine?.status,'complete',permitted.answer);
+ for(const [question,opts] of [
+  [q,{env:v2Preview,plan}],
+  [q,{...feedbackLive,data:{...feedbackData,role:'viewer'},plan}],
+  [q,{...feedbackLive,plan:[call('arrears')]}],
+  ['Wat is my saldo?',{...feedbackLive,plan}],
+  [q+' en Fern Lodge',{...feedbackLive,plan}],
+ ]){
+  const r=await ask(question,opts);
+  assert.ok(r.code===403||r.engine?.status==='clarify',r.answer);
+  assert.ok(!r.answer?.includes(cash(245025)));
+ }
+});
+test('Feedback – reported receipt, rather than canned command, is interpreted for explicit review',async()=>{
+ const q='Lebo Demo paid me R137.42 today. Please update their account.';
+ const raw=JSON.stringify({status:'action',target:'Lebo Demo',rent:0,receipt:13742,expected:null});
+ const r=await ask(q,{...feedbackLive,raw});
+ assert.equal(r.suggestedRentCommand,'record R137.42 received for Lebo Demo',r.answer);
+ assert.equal(r.proposal,undefined);
+ assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
+ for(const altered of [q.replace('137.42','137.24'),q.replace('today','yesterday'),q.replace('paid me','will pay me'),q+' Do not record it.',q+' and refund it']){
+  const denied=await ask(altered,{...feedbackLive,raw});
+  assert.ok(!denied.suggestedRentCommand&&!denied.proposal,altered);
+ }
+ const duplicate={...feedbackData,ledger:[...feedbackData.ledger,entry('already','payment',-13742,'2026-12-26',{tenancy_id:actionTenancy})]};
+ const blocked=await ask(q,{...feedbackLive,data:duplicate,raw});
+ assert.match(blocked.answer,/matching receipt is already recorded today/);
+ assert.ok(!blocked.suggestedRentCommand&&!blocked.proposal);
+ assert.ok(!blocked.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
+});
+test('Feedback – Afrikaans decimal comma is independently verified, never rounded or treated as thousands',async()=>{
+ const q='Boek asseblief vandag se betaling van R137,42 vir my toetshuurder';
+ const raw=JSON.stringify({status:'action',target:'my toetshuurder',rent:0,receipt:13742,expected:null});
+ const r=await ask(q,{...feedbackLive,raw});
+ assert.equal(r.suggestedRentCommand,'record R137.42 received for my test tenant',r.answer);
+ for(const value of ['R137,420','R137,42.5','-R137,42','R137,24','R137,42 en R7']){
+  const denied=await ask(q.replace('R137,42',value),{...feedbackLive,raw});
+  assert.ok(!denied.suggestedRentCommand&&!denied.proposal,value);
+ }
+});
+test('Feedback – distinct rental credit and non-pilot receipts do not gain write privileges',async()=>{
+ const data={...feedbackData,tenants:[...fresh().tenants,{id:'real',name:'Other Renter'}],tenancies:[...feedbackData.tenancies,{id:'real-tenancy',tenant_id:'real',unit_id:'v',starts_on:'2026-12-01',rent_cents:25000}]};
+ const raw=JSON.stringify({status:'action',target:'Other',rent:0,receipt:25000,expected:null});
+ const r=await ask('Other has paid rental of R250.',{...feedbackLive,data,raw});
+ assert.match(r.answer,/restricted to the designated test tenant/);
+ const credit=await ask('Please credit Other Renter’s rental account by R250.',{...feedbackLive,data,raw});
+ assert.match(credit.answer,/Rental credits are not available/);
+ for(const result of [r,credit]){
+  assert.ok(!result.suggestedRentCommand&&!result.proposal);
+  assert.ok(!result.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
+ }
+});
+test('Feedback – a test alias cannot select an earlier tenancy at the same unit',async()=>{
+ const existing={...feedbackData.tenancies[0],starts_on:'2026-12-01'};
+ const old={...existing,id:'previous-tenancy',starts_on:'2026-01-01',ends_on:'2026-11-30'};
+ const data={...feedbackData,tenancies:[existing,old],ledger:[...feedbackData.ledger,entry('old','rent',900000,'2026-11-01',{tenancy_id:old.id})].map(e=>e.tenancy_id===existing.id?{...e,effective_on:'2026-12-01'}:e)};
+ const q='Hoeveel was my toetshuurder verskuldig in November 2026?';
+ const r=await ask(q,{...feedbackLive,data,plan:[call('rental_account',{target:'my toetshuurder',month:'2026-11'})]});
+ assert.equal(r.engine?.status,'partial',r.answer);
+ assert.ok(!r.answer.includes(cash(900000)));
+ const widened=await ask(q,{...feedbackLive,data,plan:[call('rental_account',{target:'Lebo Demo / Quartz Mews / Flat 7',month:'2026-11'})]});
+ assert.equal(widened.engine?.status,'clarify',widened.answer);
+});
