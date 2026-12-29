@@ -664,7 +664,12 @@ test('Feedback – reported receipt, rather than canned command, is interpreted 
  const r=await ask(q,{...feedbackLive,raw});
  assert.equal(r.proposal?.receiptCents,13742,r.answer);
  assert.ok(r.rpc.includes('pm_thabo_prepare_rent'));assert.ok(!r.rpc.some(x=>x.includes('finish')));
- for(const altered of [q.replace('137.42','137.24'),q.replace('today','yesterday'),q.replace('paid me','will pay me'),q+' Do not record it.',q+' and refund it']){
+ // The deterministic local parser now safely prepares the amount actually
+ // stated by the user; a stale model response must not override it.
+ const changed=await ask(q.replace('137.42','137.24'),{...feedbackLive,raw});
+ assert.equal(changed.proposal?.receiptCents,13724);
+ assert.equal(changed.calls.length,0);assert.equal(changed.settled.length,0);
+ for(const altered of [q.replace('today','yesterday'),q.replace('paid me','will pay me'),q+' Do not record it.',q+' and refund it']){
   const denied=await ask(altered,{...feedbackLive,raw});
   assert.ok(!denied.suggestedRentCommand&&!denied.proposal,altered);
  }
@@ -716,12 +721,16 @@ test('Owner pilot – previously unseen wording, duplicate names, and scoped rea
  const granted=await ask(q,{...feedbackLive,data,raw,ownerGrant:{data:true}});
  assert.equal(granted.proposal?.tenancyId,realId,granted.answer);
  assert.equal(granted.proposal.receiptCents,50000);
- assert.equal(granted.calls.length,1);assert.equal(granted.settled.length,1);
+ assert.equal(granted.calls.length,0);assert.equal(granted.settled.length,0); // bounded local interpretation avoids AI spend
  assert.ok(granted.rpc.includes('pm_thabo_owner_ledger_enabled'));assert.ok(!granted.rpc.includes('pm_thabo_finish_rent'));
- for(const opts of [{ownerGrant:{data:false}},{ownerGrant:{error:{message:'unavailable'}}},{data:{...data,role:'manager'}},{data:{...data,tenants:[...data.tenants,{id:'duplicate',name:'Busi Example'}]}},{raw:JSON.stringify({...JSON.parse(raw),target:'my test tenant'})}]){
+ for(const opts of [{ownerGrant:{data:false}},{ownerGrant:{error:{message:'unavailable'}}},{data:{...data,role:'manager'}},{data:{...data,tenants:[...data.tenants,{id:'duplicate',name:'Busi Example'}]}}]){
   const denied=await ask(q,{...feedbackLive,data,raw,ownerGrant:{data:true},...opts});
   assert.ok(!denied.proposal,denied.answer);assert.ok(!denied.rpc.includes('pm_thabo_prepare_rent'));
  }
+ // The untrusted model draft cannot override a verified locally parsed tenant.
+ const modelInjection=await ask(q,{...feedbackLive,data,raw:JSON.stringify({...JSON.parse(raw),target:'my test tenant'}),ownerGrant:{data:true}});
+ assert.equal(modelInjection.proposal?.tenancyId,realId);
+ assert.equal(modelInjection.calls.length,0);
  for(const text of [q+' at Quartz Mews',q+' and refund it',q+' tomorrow',q+' if received',q+' for Lebo Demo']){
   const denied=await ask(text,{...feedbackLive,data,raw,ownerGrant:{data:true}});
   assert.ok(!denied.proposal,text);assert.ok(!denied.rpc.includes('pm_thabo_prepare_rent'));
