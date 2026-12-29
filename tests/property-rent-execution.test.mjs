@@ -80,3 +80,28 @@ test('tenant directory without lease offers accurate tenancy setup guidance, not
  assert.equal(resolve(linked,'Tawanda',today,'pilot',true).id,'tawanda-lease');
  assert.match(resolve(linked,'Tawanda',today,'pilot',false).error,/restricted/i);
 });
+
+for(const [question,receipt,target] of [
+ ['Busi payed R500 monthly rental',50000,'busi'],
+ ['Tawanda payed R500 monthly rental',50000,'tawanda'],
+ ['Busi paid R500 monthly rental',50000,'busi'],
+ ['Tawanda has paid R91.35 for her rent',9135,'tawanda'],
+ ['My test tenant payed R125.75 monthly rental today.',12575,'my test tenant'],
+ ['Busi has just paid R137,42 monthly rental',13742,'busi']
+])test('human test: natural rental receipt with informal spelling - '+question,()=>{
+ assert.deepEqual(parse(question),{status:'action',rent:0,receipt,target,expected:null});
+});
+for(const question of [
+ 'Did Busi payed R500 monthly rental?',
+ 'Has Busi paid R500 monthly rental?',
+ 'Tawanda payed R500 monthly rental yesterday',
+ 'Tawanda payed R500 monthly rental if the bank confirms',
+ 'Busi payed R500 monthly rental and Tawanda payed R250 monthly rental',
+ 'Busi payed R500 monthly rental or Tawanda',
+ 'Busi payed R-500 monthly rental',
+ 'Busi payed R500 monthly rental. Do not record this',
+ 'Busi will pay R500 monthly rental',
+ 'Busi payed R500 monthly rental and then reverse it'
+])test('human test: cannot create an action from unsafe or read-only payment wording - '+question,()=>{
+ assert.notEqual(parse(question).status,'action');
+});
