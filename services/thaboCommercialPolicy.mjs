@@ -52,9 +52,9 @@ export function unifiedPropertyPlanningInstruction(today, catalogue, allowPilotW
     'Read-only schema {"status":"plan","calls":[{"tool":"tool_name","args":{}}]}. Select up to four distinct tools. Use exact supplied targets and YYYY-MM periods. For a simple debt or balance question without a period use the current month. Copy a designated test-tenant alias verbatim in any supported language; the server, not you, resolves it. Only the application calculates totals. No IDs, SQL or answers.',
     ...catalogue,
     ...(allowPilotWrites ? [
-      'For a single explicit current-month rent charge OR payment received today for the designated test tenancy use {"status":"action","target":"verbatim tenant or unit","rent":0,"receipt":0,"expected":null}. Amounts are integer ZAR cents. Set only one positive amount. For explicitly agreed monthly rent only, rent may be "lease". Never treat a credit, waiver, discount or reversal as a payment. Treat a clear statement that a payment was already received as a possible receipt request, not a bank transfer. Copy the tenant reference exactly, even if it is informal or multilingual. Never infer money or a test tenant.',
+      'For a single explicit current-month rent charge OR payment received today for the tenant named in the request use {"status":"action","target":"verbatim tenant or unit","rent":0,"receipt":0,"expected":null}. Amounts are integer ZAR cents. Set only one positive amount. For explicitly agreed monthly rent only, rent may be "lease". Never treat a credit, waiver, discount or reversal as a payment. Treat a clear statement that a payment was already received as a possible receipt request, not a bank transfer. Copy the tenant reference exactly, even if it is informal or multilingual. Never infer money or a test tenant.',
       'For an explicitly synthetic operation use {"status":"operation","action":"statement|maintenance|tenant|unit|expense","target":null,"label":null,"amountCents":null}. Choose one action. Statement and internal maintenance require a verbatim test tenant reference as target. Others use the designated test property. Except for statements, copy a continuous exact label from the request. Only vacant units and general expenses require integer ZAR cents for asking rent or expense incurred today respectively. New tenants are prospective.',
-      'Only propose drafts for human review. Clarify negative, conditional, historical or multiple actions. External communication, bank payments, real customer changes and permission changes are unsupported.',
+      'Only propose drafts for human review. Clarify negative, conditional, historical or multiple actions. The server independently resolves tenant identity and determines whether the actor may prepare a real or synthetic ledger action. Never refuse merely because the user names a real tenant; draft only the supported intent. External communication, bank payments and permission changes are unsupported.',
     ] : ['Do not propose any write.']),
     'For unclear requests return {"status":"clarify","calls":[]}. For unsupported requests return {"status":"unsupported","calls":[]}.',
     'If a read-only request in any language cannot be captured confidently using the schemas, you may return {"status":"read_restatement","request":"one precise English read-only request"}. Preserve every named target, period and restriction. A human will review this text before resubmitting; never suggest a write in this schema.',
@@ -100,4 +100,19 @@ export function conflictingPilotTarget(question,data,tenancyId) {
   return data.sites.some(s=>s.id!==unit.site_id&&[s.name,'e'+s.name,'kwa'+s.name].some(mentioned))||
     data.units.some(u=>u.id!==unit.id&&(/^\d+$/.test(u.name)?mentioned('unit '+u.name):mentioned(u.name)))||
     data.tenants.some(n=>n.id!==tenancy.tenant_id&&mentioned(n.name));
+}
+
+// The assistant may copy a short target but may not drop any other known
+// tenant, property or unit reference. Do not send directory data to the model.
+export function conflictingRentTarget(question,data,tenancyId){
+ const t=data.tenancies.find(t=>t.id===tenancyId);
+ const unit=data.units.find(u=>u.id===t?.unit_id),tenant=data.tenants.find(n=>n.id===t?.tenant_id);
+ if(!t||!unit||!tenant)return true;
+ const normalized=x=>' '+String(x??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
+ const q=normalized(question),mentions=x=>!!x&&normalized(x).trim()!==''&&q.includes(normalized(x));
+ const first=x=>String(x??'').trim().split(/\s+/)[0];
+ return data.sites.some(s=>s.id!==unit.site_id&&[s.name,'e'+s.name,'kwa'+s.name].some(mentions))||
+ data.units.some(u=>u.id!==unit.id&&(/^[0-9]+$/.test(u.name)?mentions('unit '+u.name):mentions(u.name)))||
+ data.tenants.some(n=>n.id!==tenant.id&&normalized(n.name)!==normalized(tenant.name)&&
+  (mentions(n.name)||(normalized(first(n.name))!==normalized(first(tenant.name))&&mentions(first(n.name)))));
 }

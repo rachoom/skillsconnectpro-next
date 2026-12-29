@@ -43,7 +43,7 @@ async function ask(question,opts={}){
   'next/server':{NextResponse:Response},'@google/genai':{GoogleGenAI,ThinkingLevel:{LOW:'LOW',MEDIUM:'MEDIUM'}},
   '@/services/supabase/config':{getSupabasePublicConfig:()=>({url:opts.url??'https://bvzsbcpoxdvuvpskavho.supabase.co'})},
   '@/services/propertyWorkspace':{loadPropertyWorkspace:async id=>id===(opts.allowedOrg??org)?{data}:{status:403,error:'Denied'}},
-  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async (name,args)=>{rpc.push(name);if(name==='pm_thabo_ai_plan')return opts.entitlement??{data:null};if(name==='pm_thabo_prepare_rent')return opts.prepare??{data:{id:'proposal',tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:245025+args.p_rent-args.p_receipt}};if(name==='pm_thabo_statement_target')return opts.statement??{data:{tenancyId:args.p_tenancy}};
+  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async (name,args)=>{rpc.push(name);if(name==='pm_thabo_owner_ledger_enabled')return opts.ownerGrant??{data:false};if(name==='pm_thabo_ai_plan')return opts.entitlement??{data:null};if(name==='pm_thabo_prepare_rent')return opts.prepare??{data:{id:org,tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:245025+args.p_rent-args.p_receipt}};if(name==='pm_thabo_statement_target')return opts.statement??{data:{tenancyId:args.p_tenancy}};
 if(name==='pm_thabo_prepare_operation')return opts.opPreview??{data:{id:org,tenancyId:args.p_tenancy,action:args.p_action,...args.p_values}};
 if(name==='pm_thabo_finish_operation')return opts.opFinish??{data:args.p_confirm?{status:'recorded',id:org,action:'expense',label:'Thabo Test Demo expense'}:{status:'cancelled'}};
 return opts.pilot??{data:true}}}})},
@@ -410,18 +410,17 @@ test('pilot override is scoped and does not grant writes or change allowance',as
  const bad=await ask('Record R250 received for my test tenant',{...v2Live,env:{...v2Live.env,THABO_PILOT_QUALITY_TIER:'gold'},pilot:{data:false}});
  assert.equal(bad.code,403);assert.equal(bad.proposal,undefined);assert.equal(bad.calls.length,0);
 });
-test('v2 single structured planner handles novel receipt wording and property actions; review remains local',async()=>{
+test('v2 single structured planner prepares verified previews in one step',async()=>{
  const q="Could you put today's R250 rent payment against my test tenant?";
  const r=await ask(q,{...v2Live,raw:JSON.stringify({status:'action',rent:0,receipt:25000,expected:null,target:'my test tenant'})});
- assert.equal(r.suggestedRentCommand,'record R250.00 received for my test tenant');
+ assert.equal(r.proposal.receiptCents,25000);
  assert.equal(r.calls.length,1);assert.equal(r.settled.length,1);
  assert.match(r.calls[0].config.systemInstruction,/read-only schema/i);
- assert.ok(!r.rpc.includes('pm_thabo_prepare_rent'));assert.equal(r.proposal,undefined);
- const next=await ask(r.suggestedRentCommand,{...v2Live,body:{reviewSuggestedRent:true}});
- assert.equal(next.proposal.receiptCents,25000);assert.equal(next.calls.length,0);
+ assert.ok(r.rpc.includes('pm_thabo_prepare_rent'));assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+ assert.equal(r.suggestedRentCommand,undefined);
  const expense=await ask('Could you capture R189.45 as a test expense for Kitchen washer?',{...v2Live,raw:JSON.stringify({status:'operation',action:'expense',amountCents:18945,label:'Kitchen washer',target:null})});
- assert.equal(expense.suggestedOperationCommand,'Record a test expense of R189.45 for Kitchen washer');
- assert.equal(expense.operationProposal,undefined);assert.ok(!expense.rpc.includes('pm_thabo_prepare_operation'));
+ assert.equal(expense.operationProposal?.amountCents,18945);
+ assert.equal(expense.suggestedOperationCommand,undefined);assert.ok(expense.rpc.includes('pm_thabo_prepare_operation'));assert.ok(!expense.rpc.includes('pm_thabo_finish_operation'));
 });
 test('v2 multilingual read restatement is editable only; no inferred writes or report execution',async()=>{
  const r=await ask('Ke kopa o mpontshe diyuniti tse se nang bahiri',{...v2Live,raw:JSON.stringify({status:'read_restatement',request:'Which units are unoccupied?'})});
@@ -517,13 +516,10 @@ for(const q of [
  'Boek asseblief R318.27 as betaling vir my test tenant'
 ])test('Astra – mixed-language receipt still requires review and confirmation '+q,async()=>{
  const r=await ask(q,{...v2Live,raw:astraDraft});
- assert.equal(r.suggestedRentCommand,'record R318.27 received for my test tenant',r.answer);
+ assert.equal(r.proposal?.receiptCents,31827,r.answer);
  assert.equal(r.calls.length,1);assert.equal(r.calls[0].model,'gemini-3.8-flash');
- assert.ok(!r.rpc.includes('pm_thabo_prepare_rent'));
- const review=await ask(r.suggestedRentCommand,{...v2Live,body:{reviewSuggestedRent:true}});
- assert.equal(review.calls.length,0);assert.equal(review.proposal.tenancyId,actionTenancy);
- assert.equal(review.proposal.receiptCents,31827);assert.equal(review.proposal.rentCents,0);
- assert.ok(!review.rpc.includes('pm_thabo_finish_rent'));
+ assert.equal(r.proposal.tenancyId,actionTenancy);assert.equal(r.proposal.rentCents,0);
+ assert.ok(r.rpc.includes('pm_thabo_prepare_rent'));assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
 });
 test('Astra – never drop property or extra monetary qualifiers from a draft',async()=>{
  const expense=JSON.stringify({status:'operation',action:'expense',amountCents:9731,label:'Filter insert',target:null});
@@ -578,14 +574,10 @@ for(const [question,target] of [
 ])test('Multilingual pilot – verify original target and cents before review '+target,async()=>{
  const raw=JSON.stringify({status:'action',rent:0,receipt:61983,expected:null,target});
  const r=await ask(question,{...v2Live,raw});
- assert.equal(r.suggestedRentCommand,'record R619.83 received for my test tenant',r.answer);
- assert.ok(!r.proposal&&!r.operationProposal);
- assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
- const review=await ask(r.suggestedRentCommand,{...v2Live,body:{reviewSuggestedRent:true}});
- assert.equal(review.proposal?.tenancyId,actionTenancy);
- assert.equal(review.proposal?.receiptCents,61983);
- assert.equal(review.proposal?.rentCents,0);
- assert.ok(!review.rpc.some(x=>x.includes('finish')));
+ assert.equal(r.proposal?.tenancyId,actionTenancy,r.answer);
+ assert.equal(r.proposal?.receiptCents,61983);
+ assert.equal(r.proposal?.rentCents,0);
+ assert.ok(r.rpc.includes('pm_thabo_prepare_rent'));assert.ok(!r.rpc.some(x=>x.includes('finish')));
  for(const altered of [question.replace(target,'Lebo'),question.replace('619.83','619.38'),question.replace('R619.83','-R619.83'),question+' at Fern Lodge',question+' on Monday']){
   const denied=await ask(altered,{...v2Live,raw});
   assert.ok(!denied.suggestedRentCommand&&!denied.proposal&&!denied.operationProposal,altered);
@@ -670,9 +662,8 @@ test('Feedback – reported receipt, rather than canned command, is interpreted 
  const q='Lebo Demo paid me R137.42 today. Please update their account.';
  const raw=JSON.stringify({status:'action',target:'Lebo Demo',rent:0,receipt:13742,expected:null});
  const r=await ask(q,{...feedbackLive,raw});
- assert.equal(r.suggestedRentCommand,'record R137.42 received for Lebo Demo',r.answer);
- assert.equal(r.proposal,undefined);
- assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
+ assert.equal(r.proposal?.receiptCents,13742,r.answer);
+ assert.ok(r.rpc.includes('pm_thabo_prepare_rent'));assert.ok(!r.rpc.some(x=>x.includes('finish')));
  for(const altered of [q.replace('137.42','137.24'),q.replace('today','yesterday'),q.replace('paid me','will pay me'),q+' Do not record it.',q+' and refund it']){
   const denied=await ask(altered,{...feedbackLive,raw});
   assert.ok(!denied.suggestedRentCommand&&!denied.proposal,altered);
@@ -687,7 +678,7 @@ test('Feedback – Afrikaans decimal comma is independently verified, never roun
  const q='Boek asseblief vandag se betaling van R137,42 vir my toetshuurder';
  const raw=JSON.stringify({status:'action',target:'my toetshuurder',rent:0,receipt:13742,expected:null});
  const r=await ask(q,{...feedbackLive,raw});
- assert.equal(r.suggestedRentCommand,'record R137.42 received for my test tenant',r.answer);
+ assert.equal(r.proposal?.receiptCents,13742,r.answer);assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
  for(const value of ['R137,420','R137,42.5','-R137,42','R137,24','R137,42 en R7']){
   const denied=await ask(q.replace('R137,42',value),{...feedbackLive,raw});
   assert.ok(!denied.suggestedRentCommand&&!denied.proposal,value);
@@ -715,4 +706,41 @@ test('Feedback – a test alias cannot select an earlier tenancy at the same uni
  assert.ok(!r.answer.includes(cash(900000)));
  const widened=await ask(q,{...feedbackLive,data,plan:[call('rental_account',{target:'Lebo Demo / Quartz Mews / Flat 7',month:'2026-11'})]});
  assert.equal(widened.engine?.status,'clarify',widened.answer);
+});
+
+test('Owner pilot – previously unseen wording, duplicate names, and scoped real tenancy preview',async()=>{
+ const realId='10000000-0000-4000-8000-000000000010';
+ const data={...feedbackData,tenants:[...fresh().tenants,{id:'real',name:'Busi Example'}],tenancies:[...feedbackData.tenancies,{id:realId,tenant_id:'real',unit_id:'v',starts_on:'2026-12-01',rent_cents:400000}]};
+ const q='Busi made R500 monthly rental payment, update her account';
+ const raw=JSON.stringify({status:'action',target:'Busi',rent:0,receipt:50000,expected:null});
+ const granted=await ask(q,{...feedbackLive,data,raw,ownerGrant:{data:true}});
+ assert.equal(granted.proposal?.tenancyId,realId,granted.answer);
+ assert.equal(granted.proposal.receiptCents,50000);
+ assert.equal(granted.calls.length,1);assert.equal(granted.settled.length,1);
+ assert.ok(granted.rpc.includes('pm_thabo_owner_ledger_enabled'));assert.ok(!granted.rpc.includes('pm_thabo_finish_rent'));
+ for(const opts of [{ownerGrant:{data:false}},{ownerGrant:{error:{message:'unavailable'}}},{data:{...data,role:'manager'}},{data:{...data,tenants:[...data.tenants,{id:'duplicate',name:'Busi Example'}]}},{raw:JSON.stringify({...JSON.parse(raw),target:'my test tenant'})}]){
+  const denied=await ask(q,{...feedbackLive,data,raw,ownerGrant:{data:true},...opts});
+  assert.ok(!denied.proposal,denied.answer);assert.ok(!denied.rpc.includes('pm_thabo_prepare_rent'));
+ }
+ for(const text of [q+' at Quartz Mews',q+' and refund it',q+' tomorrow',q+' if received',q+' for Lebo Demo']){
+  const denied=await ask(text,{...feedbackLive,data,raw,ownerGrant:{data:true}});
+  assert.ok(!denied.proposal,text);assert.ok(!denied.rpc.includes('pm_thabo_prepare_rent'));
+ }
+});
+test('Afrikaans novel balance question – current month and verified alias',async()=>{
+ const r=await ask('Watter bedrag is my toetshuurder nog verskuldig?',feedbackLive);
+ assert.equal(r.engine?.status,'complete',r.answer);
+ assert.match(r.answer,/Uitstaande saldo/);assert.equal(r.calls.length,0);
+});
+test('Unseen receipt descriptions use model planning without a second submission',async()=>{
+ for(const q of [
+  'Lebo Demo handed me R96.18 for rent; please update the account',
+  'Lebo Demo has paid R96.18 towards the rent, please reflect it',
+  'Lebo Demo het vandag R96,18 huur betaal. Werk die rekening by.'
+ ]){
+  const raw=JSON.stringify({status:'action',target:'Lebo Demo',rent:0,receipt:9618,expected:null});
+  const r=await ask(q,{...feedbackLive,raw});
+  assert.equal(r.proposal?.receiptCents,9618,q+' '+r.answer);
+  assert.equal(r.calls.length,1);assert.equal(r.settled.length,1);assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+ }
 });

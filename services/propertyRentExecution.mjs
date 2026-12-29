@@ -27,18 +27,18 @@ const targetAlias=/^(?:my |our |the )?(?:designated |authorised |authorized )?(?
 // tenancy ID, original target, independent amounts and confirmation still apply.
 export const testReference=/^(?:my (?:toets ?huurder)|(?:ku|u)mqashi wami wokuhlola|mohiri [ow]a ka [ow]a teko)$/iu;
 export const isPilotTenantAlias=t=>targetAlias.test(norm(t))||testReference.test(norm(t));
-const actionVerbs=/\b(?:generate|create|post|raise|charge|record|log|capture|register|enter|add|book|apply|note|put|reflect|acknowledge|rekot[ae]|ngolisa|u?qoph[ae]|faka|teken|boek|registreer)\b/i;
-const moneyWords=/\b(?:rent|rental|receipt|receipts|received|payment|payments|paid|irenti|yerenti|rente|tefo|inkokhelo|huurgeld|huur|betaling|betaal|ontvang)\b/i;
+const actionVerbs=/\b(?:generate|create|post|raise|charge|record|log|capture|register|enter|add|book|apply|note|put|reflect|acknowledge|update|opdateer|bywerk|rekot[ae]|ngolisa|u?qoph[ae]|faka|teken|boek|registreer)\b/i;
+const moneyWords=/\b(?:rent|rental|receipt|receipts|received|payment|payments|paid|ukhokhe|lefile|irenti|yerenti|rente|tefo|inkokhelo|huurgeld|huur|betaling|betaal|ontvang)\b/i;
 // A positive statement of an already received payment is not a request to
 // transfer money. Route it to the model for review; never execute it directly.
 const reportedReceipt=q=>!/[?]/.test(q)&&!/^\s*(?:did|has|have|was|were|is|how|what|when|who|which|whether|show|check|view|tell|list|hoeveel|het|is|wanneer|wie|watter|ke mang|bokae)\b/i.test(q)&&
- /\b(?:paid (?:me|us|(?:the |their |his |her )?rent(?:al)?|R\s*\d)|(?:has|have) paid|(?:I|we) received|(?:het|reeds) (?:my |ons )?betaal|betaal (?:my|ons|huur|huurgeld|R\s*\d)|(?:het|reeds) ontvang)\b/i.test(q);
+ /\b(?:paid (?:me|us|(?:the |their |his |her )?rent(?:al)?|R\s*\d+)|(?:has|have) paid|made (?:an? |the )?(?:R\s*[\d,.]+\s+)?(?:monthly )?(?:rent(?:al)? )?payment|(?:I|we) received|(?:gave|handed) (?:me|us) (?:R\s*\d+|(?:the |their |his |her )?rent)|rent(?:al)? payment (?:came in|was received)|(?:het|reeds) (?:my |ons )?betaal|het [^.!?;]{0,80}\bbetaal|ukhokhe|lefile|betaal (?:my|ons|huur|huurgeld|R\s*\d+)|(?:het|reeds) ontvang)\b/i.test(q);
 const rentVerb=/\b(?:generate|create|post|raise|charge|apply|hef|skep)\b/i;
 const receiptVerb=/\b(?:record|log|capture|register|enter|add|book|note|put|reflect|acknowledge|rekot[ae]|ngolisa|u?qoph[ae]|faka|teken|boek|registreer)\b/i;
 const receiptWords=/\b(?:receipt|received|payment|paid|tefo|inkokhelo|betaling|ontvang|betaal|ukhokhe|lefile)\b/i;
 const rentWords=/\b(?:rent|rental|irenti|yerenti|rente|huurgeld)\b/i;
 const leaseCue=/\b(?:this month(?:'s)?|current month(?:'s)?|monthly|agreed|lease|contractual)\b/i;
-const blocked=/\b(?:not|never|don't|dont|without|if|unless|hypothetical|imagine|suppose|instead|maybe|or|undo|reverse|refund|delete|remove|transfer|send|message|email|whatsapp|notify|approve|schedule|pay|change|adjust|cancel|waive|credit|discount|deposit|arrears fee|late fee|yesterday|tomorrow|last|previous|next|ago|backdate|future|january|february|march|april|may|june|july|august|september|october|november|december|usd|eur|gbp|dollars?|euros?|pounds?)\b|\b\d{4}-\d{1,2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|[$€£]/i;
+const blocked=/\b(?:evict|terminate|close|archive|suspend|invite|contact|text|call|publish|export|download|email|whatsapp|cancel|not|never|don't|dont|without|if|unless|hypothetical|imagine|suppose|instead|maybe|or|undo|reverse|refund|delete|remove|transfer|send|message|email|whatsapp|notify|approve|schedule|pay|change|adjust|cancel|waive|credit|discount|deposit|arrears fee|late fee|yesterday|tomorrow|last|previous|next|ago|backdate|future|january|february|march|april|may|june|july|august|september|october|november|december|usd|eur|gbp|dollars?|euros?|pounds?)\b|\b\d{4}-\d{1,2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|[$€£]/i;
 const badTarget=/\b(?:and|then|also|plus|or|except|for|today|month|received|payment|rent|balance|ignore|permission)\b/i;
 const goodTarget=t=>typeof t==='string'&&t.length>0&&t.length<=160&&/^[\p{L}\p{N} ./'’_-]+$/u.test(t)&&!badTarget.test(t)&&!/^\d+$/.test(t);
 /** @typedef {{status:'action',rent:number|'lease',receipt:number,target:string,expected:number|null}} RentDraft */
@@ -47,7 +47,7 @@ const goodTarget=t=>typeof t==='string'&&t.length>0&&t.length<=160&&/^[\p{L}\p{N
 const action=(rent,receipt,target,expected=null)=>({status:'action',rent,receipt,target,expected});
 /** @param {string} message @returns {Clarification} */
 const clarification=message=>({status:'clarify',message});
-const blockedMessage='I can only prepare current-month rent and a receipt actually received today, for the designated pilot tenant. Separate other instructions or dates. No changes made.';
+const blockedMessage='I can only prepare current-month rent and a receipt actually received today, for a permitted tenancy. Separate other instructions or dates. No changes made.';
 const generalMessage='Please specify the tenant and the rent or payment instruction. For a receipt, include the exact rand amount. No changes made.';
 const receiptPattern=new RegExp('^(?:record|log|capture|register|enter|add|book) (?:an? |the )?(?:(?:rent(?:al)? )?(?:payment|receipt) (?:of|for) ('+money+')|('+money+') (?:as (?:an? )?)?(?:rent(?:al)? payment|payment(?: received)?|receipt|received|rent received))(?: today)?$','i');
 const chargeAmount=new RegExp('^(?:generate|create|post|raise|charge|apply) (?:an? |the )?('+money+') (?:in )?(?:rent(?:al)?(?: charge)?)(?: (?:this month|for this month))?$','i');
@@ -108,9 +108,10 @@ export function validateRentDraft(raw,question){
  // Every monetary literal must be accounted for; never infer money or silently swap amounts.
  const actual=currencyAmounts(question).sort((a,b)=>a-b),claimed=[...(typeof d.rent==='number'&&d.rent>0?[d.rent]:[]),...(d.receipt>0?[d.receipt]:[]),...(d.expected!==null?[d.expected]:[])].sort((a,b)=>a-b);
  if(/\d/u.test(moneyText(question).replace(moneyRE,'').replace(d.target,''))||actual.some(n=>n===null)||JSON.stringify(actual)!==JSON.stringify(claimed))return clarification(generalMessage);
+ if(/\b(?:my |our |the )(?:designated |authorised |authorized )?(?:test|pilot|demo) tenant\b|\bmy toets ?huurder\b|\bmohiri [ow]a ka [ow]a teko\b|\b(?:ku|u)mqashi wami wokuhlola\b/iu.test(question)&&!isPilotTenantAlias(d.target))return clarification('The request includes a designated test tenancy; please name just one tenancy. No changes made.');
  if(d.rent&&!d.receipt&&receiptWords.test(question))return clarification('A payment is not a rent charge. Please specify the exact receipt amount or separately request the rent charge. No changes made.');
  if(d.rent&&(!rentVerb.test(question)||!rentWords.test(question)||(d.rent==='lease'&&!leaseCue.test(question))))return clarification(generalMessage);
- if(d.receipt&&((!receiptVerb.test(question)&&!reportedReceipt(question))||!receiptWords.test(question)))return clarification(generalMessage);
+ if(d.receipt&&((!receiptVerb.test(question)&&!reportedReceipt(question))||(!receiptWords.test(question)&&!reportedReceipt(question))||/\b(?:will|going to|intend to|due to|not yet|might|may|could|would) (?:pay|receive)\b/i.test(question)))return clarification(generalMessage);
  // For two explicit money actions, independent clause binding is required. If
  // the local grammar could not verify both, ask rather than let a model swap them.
  if(d.rent&&d.receipt)return clarification('Please state the rent charge and receipt separately with their amounts and the same tenant. No changes made.');
@@ -137,12 +138,12 @@ export function suggestRentCommand(d){
  * checks the actual grant/name, role, tenant, active date and ledger lock.
  * @param {any} data @param {string} target @param {string} date @param {string} allowedId
  * @returns {{error:string,id?:never,leaseRent?:never}|{id:string,leaseRent:number|null,error?:never}} */
-export function resolvePilotTenancy(data,target,date,allowedId){
+export function resolvePilotTenancy(data,target,date,allowedId,allowReal=false){
  const rows=data.tenancies.flatMap(t=>{
   const n=data.tenants.find(x=>x.id===t.tenant_id),u=data.units.find(x=>x.id===t.unit_id&&!x.archived_at),s=data.sites.find(x=>x.id===u?.site_id&&!x.archived_at);
   return n&&u&&s?[{t,n,u,s,active:!!t.starts_on&&t.starts_on<=date&&(!t.ends_on||t.ends_on>=date)}]:[];
  });
- const allowed=rows.find(r=>r.t.id===allowedId);
+ let allowed=rows.find(r=>r.t.id===allowedId);
  if(!allowed)return {error:'The designated test tenancy is not available. Check the pilot configuration.'};
  const value=norm(target.replace(/^the tenant in\s+/i,''));
  if(!isPilotTenantAlias(value)){
@@ -151,6 +152,12 @@ export function resolvePilotTenancy(data,target,date,allowedId){
   const aliases=r=>[r.n.name,r.u.name,r.s.name+' / '+r.u.name,r.n.name+' / '+r.s.name+' / '+r.u.name].map(norm);
   const exact=rows.filter(r=>aliases(r).includes(value));
   const matched=exact.length?exact:rows.filter(r=>norm(r.n.name).split(' ')[0]===value);
+  const directoryMatches=data.tenants.filter(n=>norm(n.name)===value||norm(n.name).split(' ')[0]===value);
+  // Duplicate directory names must be resolved even if only one has an active tenancy.
+  if(allowReal&&directoryMatches.length>1){
+   const choices=matched.map(r=>r.n.name+' / '+r.s.name+' / '+r.u.name);
+   return {error:'More than one tenant matches that name. Specify the property and unit'+(choices.length?': '+[...new Set(choices)].join('; '):'')+'.'};
+  }
   const current=matched.filter(r=>r.active);
   const selected=current.length?current:matched;
   if(selected.length!==1){
@@ -159,7 +166,8 @@ export function resolvePilotTenancy(data,target,date,allowedId){
    if(directoryMatches.length)return {error:'The tenant is in your directory, but no matching tenancy was found. The write pilot is limited to the designated test tenant; review leases & occupancy for other tenants.'};
    return {error:'No tenancy matches that reference. Enter the full recorded name or “my test tenant”. The write pilot is limited to the designated test tenant.'};
   }
-  if(selected[0].t.id!==allowedId)return {error:'Rental actions remain restricted to the designated test tenant. To record a real tenant payment, open the rental ledger and use Record payment / charge.'};
+  if(selected[0].t.id!==allowedId&&!allowReal)return {error:'Rental actions remain restricted to the designated test tenant. To record a real tenant payment, open the rental ledger and use Record payment / charge.'};
+  if(allowReal)allowed=selected[0];
  }
  if(!allowed.active)return {error:'The designated test tenancy is not active today. Review its dates in the tenancy record before asking to record rent or a receipt.'};
  const lease=Number(allowed.t.rent_cents);
@@ -168,8 +176,8 @@ export function resolvePilotTenancy(data,target,date,allowedId){
 /** Final conversion into the existing prepare RPC's fixed integer arguments.
  * @param {RentDraft} draft @param {any} data @param {string} date @param {string} allowedId
  * @returns {{error:string,id?:never,rent?:never,receipt?:never,expected?:never}|{id:string,rent:number,receipt:number,expected:number|null,error?:never}} */
-export function rentProposalArgs(draft,data,date,allowedId){
- const match=resolvePilotTenancy(data,draft.target,date,allowedId);
+export function rentProposalArgs(draft,data,date,allowedId,allowReal=false){
+ const match=resolvePilotTenancy(data,draft.target,date,allowedId,allowReal);
  if(match.error)return {error:match.error};
  const rent=draft.rent==='lease'?match.leaseRent:draft.rent;
  if(rent===null||!integer(rent)||!integer(draft.receipt)||(!rent&&!draft.receipt))return {error:'The agreed rent or receipt amount could not be verified. Review the tenancy record.'};

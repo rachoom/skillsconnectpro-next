@@ -32,7 +32,7 @@ function pilotTarget(data,pilotTenancyId){
 }
 export function reportTarget(target,{question,data,pilotTenancyId}){
  if(!isPilotTenantAlias(target))return target;
- return question&&mentions(question,target)?pilotTarget(data,pilotTenancyId):null;
+ return question&&(mentions(question,target)||[...clean(question).matchAll(readAlias)].length===1)?pilotTarget(data,pilotTenancyId):null;
 }
 function periods(q,today){
  const current=today.slice(0,7);
@@ -61,7 +61,7 @@ export function quickReport(question,today){
  if(leases)return local('lease_expiry',{days:Number(leases[1]),direction:'upcoming'});
  // A plain current-balance request needs no AI token or reporting period.
  // Any additional date, comparison, or scope is left to the model and verifier.
- const balance=q.match(/^(?:how much does (.+?) (?:still )?owe|hoeveel skuld (.+?)(?: nog)?|(.+?) o ntse a kolota bokae|(.+?) (?:o|o ntse a) kolota bokae)$/u);
+ const balance=q.match(/^(?:how much does (.+?) (?:still )?owe|hoeveel skuld (.+?)(?: nog)?|watter bedrag is (.+?) nog verskuldig|wat is (.+?) se uitstaande saldo|(.+?) o ntse a kolota bokae|(.+?) (?:o|o ntse a) kolota bokae)$/u);
  const target=balance?.slice(1).find(Boolean);
  if(target&&!/\b(?:and|or|for|in|at|on|by|since|en|of|teen|sedert|maand|month|year|jaar|today|tomorrow|yesterday|gister|môre|vandag|desember|december)\b|[;:]/u.test(target))
   return local('rental_account',{target,month:today.slice(0,7)});
@@ -79,7 +79,7 @@ export function matchesQuestion(calls,{question,data,today,pilotTenancyId}){
  const bound=pilotTarget(data,pilotTenancyId);
  const original=clean(question);
  const explicitAlias=[...original.matchAll(readAlias)];
- if(explicitAlias.length&&(!bound||!calls.some(c=>c.tool==='rental_account'&&isPilotTenantAlias(c.args.target)&&mentions(original,c.args.target))))return false;
+ if(explicitAlias.length&&(!bound||!calls.some(c=>c.tool==='rental_account'&&isPilotTenantAlias(c.args.target))))return false;
  const q=explicitAlias.length?original.replace(readAlias,()=>clean(bound)):original;
  // Independently validate alias-to-record mapping; unrelated names and periods
  // must still match the exact scoped target.

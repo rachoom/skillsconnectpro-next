@@ -1,4 +1,4 @@
-import {conflictingPilotTarget,resolvePropertyQualityTier,propertyPlanningSignals,unifiedPropertyPlanningInstruction,readRestatement,planningTelemetry} from '@/services/thaboCommercialPolicy.mjs';
+import {conflictingRentTarget,conflictingPilotTarget,resolvePropertyQualityTier,propertyPlanningSignals,unifiedPropertyPlanningInstruction,readRestatement,planningTelemetry} from '@/services/thaboCommercialPolicy.mjs';
 import {parsePropertyOperation,validatePropertyOperationDraft,operationPlanningInstruction,operationPilotBoundary} from '@/services/propertyThaboOperations.mjs';
 import {quickReport,matchesQuestion,asksFinance} from '@/services/propertyReportPolicy.mjs';
 import {executeToolPlan,THABO_ENGINE_VERSION} from '@/services/thaboToolEngine.mjs';
@@ -90,6 +90,26 @@ export async function POST(request:Request){
    controlledLive=true;engineEnabled=true;
   }
  }
+ // Only the approved owner can obtain real-tenant previews, and only when the
+ // database explicitly permits them. All other pilot grants stay synthetic.
+ async function prepareVerifiedRent(draft:Parameters<typeof rentProposalArgs>[0],pilotTenancy:string,modelPlanned=false){
+  const label='Thabo · Controlled execution pilot\n\n';
+  const args=rentProposalArgs(draft,d,date,pilotTenancy,commercialRouting&&controlledLive&&d.role==='owner');
+  if(args.error)return {body:{answer:label+args.error+' No changes made.'},status:200,outcome:'clarify'};
+  if(conflictingRentTarget(q,d,args.id))return {body:{answer:label+'The request refers to another tenant, property or unit. Specify exactly one tenancy. No changes made.',reasonCode:'PILOT_SCOPE_MISMATCH'},status:200,outcome:'clarify'};
+  const {supabase,user}=await getAuthenticatedAccount();
+  if(!user)return {body:{error:'Please sign in.'},status:401,outcome:'denied'};
+  if(args.id!==pilotTenancy){
+   if(!commercialRouting||!controlledLive||d.role!=='owner')return {body:{answer:label+'Rental actions remain restricted to the designated test tenant. No changes made.'},status:403,outcome:'denied'};
+   const grant=await supabase.rpc('pm_thabo_owner_ledger_enabled',{p_org:b.organisationId});
+   if(grant.error||grant.data!==true)return {body:{answer:label+'I identified the receipt or rent charge, but rental actions remain restricted to the designated test tenant. Use the rental ledger for real tenants. No changes made.'},status:200,outcome:'denied'};
+  }
+  const result=await supabase.rpc('pm_thabo_prepare_rent',{p_org:b.organisationId,p_tenancy:args.id,p_rent:args.rent,p_receipt:args.receipt});
+  if(result.error)return {body:safeActionErrors.includes(result.error.message)?{answer:label+result.error.message+' No ledger changes made.'}:{error:'The action could not be verified. Check the rental ledger before retrying.'},status:safeActionErrors.includes(result.error.message)?200:409,outcome:'clarify'};
+  const proposal=result.data;
+  if(!proposal?.id||!uuid.test(proposal.id)||proposal.tenancyId!==args.id||Number(proposal.rentCents)!==args.rent||Number(proposal.receiptCents)!==args.receipt)return {body:{error:'The proposal could not be verified. Check the ledger before retrying.'},status:503,outcome:'unavailable'};
+  return {body:{answer:label+'I prepared the rental ledger action for the identified tenancy. Review the exact tenant, dates and amounts below before confirming. Nothing has been recorded yet.'+(modelPlanned?'':'\n\nLocal action plan · No AI model call.'),proposal,warning:args.expected!==null&&args.expected!==Number(proposal.balanceAfter)?'Your requested outstanding amount differs from the calculated ledger balance. Review the actual balance before confirming.':null},status:200,outcome:'preview_rent'};
+ }
  // The review button may prepare a fresh local preview only in the same pilot.
  // Never invoke a model, legacy fallback or finish RPC from this path.
  if(operationDecision&&!controlledLive)return reply({error:'Test operations are not enabled for this account and workspace.'},403);
@@ -144,20 +164,10 @@ export async function POST(request:Request){
    if(!pilotTenancy||!uuid.test(pilotTenancy))return reply({answer:label+'The designated test tenancy is not configured. No changes made.'},503);
    if(parsed.status==='clarify')return reply({answer:label+parsed.message});
    if(parsed.status==='action'){
-    const args=rentProposalArgs(parsed,d,date,pilotTenancy);
-    if(args.error)return reply({answer:label+args.error+' No changes made.'});
-    const {supabase,user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
-    const result=await supabase.rpc('pm_thabo_prepare_rent',{p_org:b.organisationId,p_tenancy:args.id,p_rent:args.rent,p_receipt:args.receipt});
-    if(result.error){
-     if(safeActionErrors.includes(result.error.message))return reply({answer:label+result.error.message+' No ledger changes made.'});
-     return actionError(result.error);
-    }
-    const proposal=result.data;
-    if(!proposal?.id||proposal.tenancyId!==args.id||Number(proposal.rentCents)!==args.rent||Number(proposal.receiptCents)!==args.receipt)return reply({error:'The proposal could not be verified. Check the ledger before retrying.'},503);
-    return reply({answer:label+'I found the authorised test tenancy and prepared the requested ledger action. Review the tenant, amounts and dates below. Nothing has been recorded yet.\n\nLocal action plan · No AI model call.',proposal,
-     warning:args.expected!==null&&args.expected!==Number(proposal.balanceAfter)?'Your requested outstanding amount differs from the calculated ledger balance. Review the actual balance before confirming.':null});
+    const prepared=await prepareVerifiedRent(parsed,pilotTenancy);
+    return reply(prepared.body,prepared.status);
    }
-   if(conflicts())return reply({answer:conflictMessage,reasonCode:'PILOT_SCOPE_MISMATCH'});
+   if(!commercialRouting&&conflicts())return reply({answer:conflictMessage,reasonCode:'PILOT_SCOPE_MISMATCH'});
    if(!commercialRouting){
    // Unfamiliar language can be interpreted once, within the existing budget.
    // The model can suggest a restatement but cannot supply executable RPC input.
@@ -263,14 +273,8 @@ export async function POST(request:Request){
      if(!pilotTenancy||!uuid.test(pilotTenancy))return tracked({error:'The designated test tenancy is not configured. No changes made.'},503,'unavailable');
      const draft=validateRentDraft(raw,q);
      if(draft.status==='suggest'&&draft.draft){
-      const args=rentProposalArgs(draft.draft,d,date,pilotTenancy);
-      if(args.error)return tracked({answer:label+args.error+' No changes made.'});
-      const suggestedRentCommand=suggestRentCommand(draft.draft),roundTrip=parsePilotRentInstruction(suggestedRentCommand);
-      if(roundTrip.status==='action'&&roundTrip.rent===draft.draft.rent&&roundTrip.receipt===draft.draft.receipt&&roundTrip.expected===draft.draft.expected){
-       const checked=rentProposalArgs(roundTrip,d,date,pilotTenancy);
-       if(!checked.error&&checked.id===args.id&&checked.rent===args.rent&&checked.receipt===args.receipt&&checked.expected===args.expected)
-        return tracked({answer:label+'Review the interpreted instruction to check the tenant, date, amount and balance. Nothing has been recorded.\n\n'+suggestedRentCommand,suggestedRentCommand},200,'suggest_rent');
-      }
+      const prepared=await prepareVerifiedRent(draft.draft,pilotTenancy,true);
+      return tracked(prepared.body,prepared.status,prepared.outcome);
      }
      return tracked({answer:label+(draft.status==='clarify'?draft.message:'Please clarify the exact tenant and amount. No changes made.')});
     }
@@ -288,6 +292,23 @@ export async function POST(request:Request){
    }
    if(controlledLive){
     const draft=validatePropertyOperationDraft(response.text??'',q);
+    if(draft.status==='suggest'&&commercialRouting){
+     const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
+     if(!pilotTenancy||!uuid.test(pilotTenancy)||conflictingPilotTarget(q,d,pilotTenancy))return tracked({answer:label+'The test action is outside the approved scope. No changes made.'},403,'denied');
+     const op=parsePropertyOperation(draft.command);
+     if(op.status==='statement'){
+      const result=await supabase.rpc('pm_thabo_statement_target',{p_org:b.organisationId,p_tenancy:pilotTenancy});
+      if(result.error||result.data?.tenancyId!==pilotTenancy)return tracked({error:'Statement target could not be verified.'},503,'unavailable');
+      return tracked({answer:label+'I verified the designated test tenancy. Open its statement. No records changed.',statementHref:'/business/property/statement/'+pilotTenancy+'?org='+b.organisationId},200,'statement');
+     }
+     if(op.status!=='prepare'||!op.action||!op.values)return tracked({answer:label+'The requested operation could not be verified. No changes made.'});
+     if(op.action!=='expense'&&!['owner','manager'].includes(d.role)||op.action==='expense'&&!d.workspace.modules.includes('expenses'))return tracked({error:'This action requires the relevant module and permission. No changes made.'},403,'denied');
+     const result=await supabase.rpc('pm_thabo_prepare_operation',{p_org:b.organisationId,p_tenancy:pilotTenancy,p_action:op.action,p_values:op.values});
+     if(result.error)return tracked({error:operationErrors.has(result.error.message)?result.error.message+'. Review the workspace.':'Test operation outcome not verified. Check the workspace before retrying.'},409,'clarify');
+     const preview=result.data;
+     if(!preview||typeof preview.id!=='string'||!uuid.test(preview.id)||preview.tenancyId!==pilotTenancy||preview.action!==op.action||preview.label!==op.values.label||(op.values.amountCents!==undefined&&Number(preview.amountCents)!==op.values.amountCents))return tracked({error:'Test preview could not be verified. Nothing confirmed.'},503,'unavailable');
+     return tracked({answer:label+'I prepared the test record. Check the details and confirm below. No property records have been saved.',operationProposal:preview},200,'preview_operation');
+    }
     if(draft.status==='suggest')return tracked({answer:label+'I understood your request as the instruction below. Review it to see the exact test record before confirming. Nothing has been saved.\n\n'+draft.command,suggestedOperationCommand:draft.command},200,'suggest_operation');
     if(draft.status==='clarify')return tracked({answer:label+draft.message});
     if(parsePropertyOperation(q).status==='plan')return tracked({answer:label+operationPilotBoundary(q)});
