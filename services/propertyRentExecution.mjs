@@ -55,16 +55,35 @@ const leasePattern=/^(?:generate|create|post|raise|charge|apply) (?:the )?(?:(?:
 const balanceTail=/(?:[,.]?\s+(?:and|then|and then)\s+(?:show|tell|give|calculate|check|see)\s+(?:me\s+)?(?:the\s+)?(?:(?:new|updated|remaining|outstanding|current|resulting|rental|rent|account)\s+){0,4}balance(?:\s+(?:afterwards|afterward|after recording|after that))?)$/i;
 const expectedTail=new RegExp('(?:[,.]?\\s+(?:and|then)\\s+(?:see|show)\\s+('+money+')\\s+outstanding)$','i');
 
+// A completed receipt may be described naturally, rather than as "record R...".
+// Match bounded single-tenant statements locally without charging AI tokens.
+// This prepares a preview ONLY; permission, lease identity, amount, deduplication
+// and explicit confirmation remain enforced by the database.
+const spokenReceiptTail='(?: (?:please )?(?:update|record|reflect) (?:the |his |her |their )?(?:(?:rent|rental) )?account)?';
+const spokenGiven=new RegExp('^(.+?) (?:has (?:just )?given|have (?:just )?given|gave|has (?:just )?paid|have (?:just )?paid|paid|handed) (?:me |us )?('+money+')(?: (?:towards?|for|against) (?:their |his |her |the )?(?:rent|rental)(?: account)?)?(?: today)?'+spokenReceiptTail+'$','iu');
+const spokenMade=new RegExp('^(.+?) (?:has (?:just )?made|have (?:just )?made|made) ('+money+') (?:monthly )?(?:rent(?:al)? )?payment(?: today)?'+spokenReceiptTail+'$','iu');
+function naturalReceivedReceipt(q){
+ if(q.includes(';'))return null;
+ // Remove sentence punctuation, but NEVER the decimal point in a rand amount.
+ const sentence=q.replace(/(?<=[\p{L}\d])[.!?](?=\s|$)/gu,' ').replace(/(?<=\p{L}),(?=\s)/gu,' ').replace(/\s+/g,' ').trim();
+ const m=sentence.match(spokenGiven)??sentence.match(spokenMade);
+ if(!m||!goodTarget(m[1]))return null;
+ const received=cents(m[2]);
+ return received? action(0,received,m[1]):null;
+}
+
 /** Parse independent action clauses, then resolve the shared target locally.
  * @param {string} question @returns {RentDraft|Clarification|{status:'read'|'plan'}} */
 export function parsePilotRentInstruction(question) {
  let q=norm(question).replace(/[’]/g,"'");
- if((!actionVerbs.test(q)&&!reportedReceipt(q))||!moneyWords.test(q))return {status:'read'};
+ const spoken=naturalReceivedReceipt(q);
+ if((!actionVerbs.test(q)&&!reportedReceipt(q)&&!spoken)||!moneyWords.test(q))return {status:'read'};
  // A read-only question like "show payments recorded" is not a write instruction.
  if(/^(?:show|list|check|view|what|which|how much|who|tell me|give me|summarise|summarize)\b/i.test(q)&&!/^.+\b(?:and|then)\s+(?:record|generate|charge|capture|post)\b/i.test(q))return {status:'read'};
  if(unsafePilotAction(q)||blocked.test(q)||/\b(?:januarie|februarie|maart|mei|junie|julie|augustus|oktober|desember|verlede|vorige|volgende|later|earlier|weeks? (?:back|ago)|days? back|pending|promised|expected to pay)\b/i.test(q)||/\b(?:how to|how do i|how can i|what would happen|test whether)\b/i.test(q))return clarification(blockedMessage);
  // A payment is not a rent charge. An amount-free payment instruction must
  // never be converted into an agreed monthly charge by the planner.
+ if(spoken)return spoken;
  if(receiptWords.test(q)&&!currencyAmounts(q).length)return clarification('Do you want to view the total payments already recorded, generate the rent charge due, or record a payment actually received? For a receipt, specify the exact amount received today. For a report, include the full tenant name and property / unit if names are shared. This pilot can only write to the designated test tenant. No changes made.');
  q=trim(q).replace(/^(?:thabo[, ]+)?(?:(?:could|can|would|will) you (?:please )?|please )?/,'');
  // The original compound format may state the expected figure before the target.
@@ -155,21 +174,23 @@ export function resolvePilotTenancy(data,target,date,allowedId,allowReal=false){
   const directoryMatches=data.tenants.filter(n=>norm(n.name)===value||norm(n.name).split(' ')[0]===value);
   // Duplicate directory names must be resolved even if only one has an active tenancy.
   if(allowReal&&directoryMatches.length>1){
-   const choices=matched.map(r=>r.n.name+' / '+r.s.name+' / '+r.u.name);
-   return {error:'More than one tenant matches that name. Specify the property and unit'+(choices.length?': '+[...new Set(choices)].join('; '):'')+'.'};
+   const linked=rows.filter(r=>directoryMatches.some(n=>n.id===r.n.id));
+   if(!linked.length)return {error:'More than one directory record matches that name, and none is linked to a tenancy. Open Leases & occupancy, assign the correct person to a property and unit, and confirm the lease dates before recording rent. No changes made.'};
+   const choices=linked.map(r=>r.n.name+' / '+r.s.name+' / '+r.u.name);
+   return {error:'More than one tenant matches that name. Specify the property and unit'+(choices.length?': '+[...new Set(choices)].join('; '):'')+'. No changes made.'};
   }
   const current=matched.filter(r=>r.active);
   const selected=current.length?current:matched;
   if(selected.length!==1){
    const directoryMatches=data.tenants.filter(n=>norm(n.name)===value||norm(n.name).split(' ')[0]===value);
-   if(selected.length||directoryMatches.length>1)return {error:'More than one tenant or tenancy matches that name. Use the full recorded tenant name and property / unit for a report. The write pilot is limited to the designated test tenant.'};
-   if(directoryMatches.length)return {error:'The tenant is in your directory, but no matching tenancy was found. The write pilot is limited to the designated test tenant; review leases & occupancy for other tenants.'};
-   return {error:'No tenancy matches that reference. Enter the full recorded name or “my test tenant”. The write pilot is limited to the designated test tenant.'};
+   if(selected.length||directoryMatches.length>1)return {error:'More than one tenancy matches that name. Specify the full tenant name, property and unit in Leases & occupancy before recording rent. No changes made.'};
+   if(directoryMatches.length)return {error:'This person is registered in your Tenant directory but has no linked tenancy. Open Leases & occupancy and assign the tenant to the correct property and unit, with verified lease dates. Then try again. No changes made.'};
+   return {error:'No tenancy matches that reference. Check the full tenant name and Leases & occupancy. For the designated test tenant, you can say “my test tenant”. No changes made.'};
   }
   if(selected[0].t.id!==allowedId&&!allowReal)return {error:'Rental actions remain restricted to the designated test tenant. To record a real tenant payment, open the rental ledger and use Record payment / charge.'};
   if(allowReal)allowed=selected[0];
  }
- if(!allowed.active)return {error:'The designated test tenancy is not active today. Review its dates in the tenancy record before asking to record rent or a receipt.'};
+ if(!allowed.active)return {error:allowReal?'The selected tenancy is not active today. Check its start and end dates under Leases & occupancy before recording rent. No changes made.':'The designated test tenancy is not active today. Review its dates in the tenancy record before asking to record rent or a receipt.'};
  const lease=Number(allowed.t.rent_cents);
  return {id:allowed.t.id,leaseRent:integer(lease)&&lease>0?lease:null};
 }

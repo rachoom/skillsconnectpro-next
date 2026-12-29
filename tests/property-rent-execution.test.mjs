@@ -53,3 +53,30 @@ test('unfamiliar language only produces a validated restatement, not executable 
 test('model cannot discard an extra amount or date or invent permission',()=>{
  for(const text of [q+' And R10',q+' yesterday',q+' and send a message',q+' if received',q+' or Lebo Real'])assert.equal(validateRentDraft(JSON.stringify(draft),text).status,'clarify');
 });
+
+for(const [question,receipt,target] of [
+ ['My test tenant has just given me R125.75 towards their rent. Please update their account.',12575,'my test tenant'],
+ ['Busi made R500 monthly rental payment. Update her account.',50000,'busi'],
+ ['Tawanda made R500 monthly rental payment. Update her account.',50000,'tawanda'],
+ ['Busi Manqele paid me R1,000.50 today. Update her account.',100050,'busi manqele'],
+ ['Thabo Test Tenant has just paid me R73.50 towards their rent.',7350,'thabo test tenant']
+])test('natural receipt prepares one exact preview: '+question,()=>{
+ assert.deepEqual(parse(question),{status:'action',rent:0,receipt,target,expected:null});
+});
+for(const q of [
+ 'My test tenant has just given me R-125.75 towards their rent. Please update their account.',
+ 'My test tenant has just given me R125.75 yesterday towards their rent. Please update their account.',
+ 'My test tenant has just given me R125.75 if the bank confirms. Please update their account.',
+ 'My test tenant has just given me R125.75 and Busi gave me R500. Update their accounts.',
+ 'Busi made R500 monthly rental payment. Do not update her account.',
+ 'Busi made R500 monthly rental payment and Tawanda made R250 monthly rental payment.'
+])test('unsafe or multi-tenant natural receipt never previews: '+q,()=>assert.notEqual(parse(q).status,'action'));
+test('tenant directory without lease offers accurate tenancy setup guidance, not a false pilot restriction',()=>{
+ const unlinked={...data,tenants:[...data.tenants,{id:'busi-1',name:'Busi Manqele'},{id:'busi-2',name:'Busi Manqele'},{id:'tawanda',name:'Tawanda Khellah'}]};
+ assert.match(resolve(unlinked,'Busi',today,'pilot',true).error,/none is linked to a tenancy/i);
+ assert.match(resolve(unlinked,'Tawanda',today,'pilot',true).error,/no linked tenancy/i);
+ assert.doesNotMatch(resolve(unlinked,'Busi',today,'pilot',true).error,/limited to the designated test tenant/i);
+ const linked={...unlinked,tenancies:[...data.tenancies,{id:'tawanda-lease',tenant_id:'tawanda',unit_id:'v',starts_on:'2026-12-01',rent_cents:125000}]};
+ assert.equal(resolve(linked,'Tawanda',today,'pilot',true).id,'tawanda-lease');
+ assert.match(resolve(linked,'Tawanda',today,'pilot',false).error,/restricted/i);
+});

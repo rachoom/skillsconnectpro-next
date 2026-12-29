@@ -95,7 +95,10 @@ export async function POST(request:Request){
  async function prepareVerifiedRent(draft:Parameters<typeof rentProposalArgs>[0],pilotTenancy:string,modelPlanned=false){
   const label='Thabo · Controlled execution pilot\n\n';
   const args=rentProposalArgs(draft,d,date,pilotTenancy,commercialRouting&&controlledLive&&d.role==='owner');
-  if(args.error)return {body:{answer:label+args.error+' No changes made.'},status:200,outcome:'clarify'};
+  if(args.error){
+   const tenancySetupRequired=/linked tenancy|linked to a tenancy|no tenancy matches that reference/i.test(args.error);
+   return {body:{answer:label+args.error+' No changes made.',...(tenancySetupRequired?{reasonCode:'TENANCY_SETUP_REQUIRED'}:{})},status:200,outcome:'clarify'};
+  }
   if(conflictingRentTarget(q,d,args.id))return {body:{answer:label+'The request refers to another tenant, property or unit. Specify exactly one tenancy. No changes made.',reasonCode:'PILOT_SCOPE_MISMATCH'},status:200,outcome:'clarify'};
   const {supabase,user}=await getAuthenticatedAccount();
   if(!user)return {body:{error:'Please sign in.'},status:401,outcome:'denied'};
