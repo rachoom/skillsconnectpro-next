@@ -1,3 +1,4 @@
+import {modelFirstInstruction,parseModelFirst,validateModelRent,validateModelOperation,verifyModelRead,modelClarification,MODEL_FIRST_VERSION} from '@/services/thaboModelFirst.mjs';
 import {conflictingRentTarget,conflictingPilotTarget,resolvePropertyQualityTier,propertyPlanningSignals,unifiedPropertyPlanningInstruction,readRestatement,planningTelemetry} from '@/services/thaboCommercialPolicy.mjs';
 import {parsePropertyOperation,validatePropertyOperationDraft,operationPlanningInstruction,operationPilotBoundary} from '@/services/propertyThaboOperations.mjs';
 import {quickReport,matchesQuestion,asksFinance} from '@/services/propertyReportPolicy.mjs';
@@ -90,16 +91,21 @@ export async function POST(request:Request){
    controlledLive=true;engineEnabled=true;
   }
  }
+ // Model-first for all free text on the existing commercial engine. Explicit
+ // structured review/confirmation stays deterministic and never spends AI.
+ // A kill switch restores the old path without changing any grants.
+ const modelFirst=engineEnabled&&commercialRouting&&process.env.THABO_MODEL_FIRST_ENABLED!=='false';
+ const modelFirstQuestion=modelFirst&&!operationDecision&&!reviewOperation&&b.reviewSuggestedRent!==true;
  // Only the approved owner can obtain real-tenant previews, and only when the
  // database explicitly permits them. All other pilot grants stay synthetic.
- async function prepareVerifiedRent(draft:Parameters<typeof rentProposalArgs>[0],pilotTenancy:string,modelPlanned=false){
+ async function prepareVerifiedRent(draft:Parameters<typeof rentProposalArgs>[0],pilotTenancy:string,modelPlanned=false,verifiedTenancy?:string){
   const label='Thabo · Controlled execution pilot\n\n';
   const args=rentProposalArgs(draft,d,date,pilotTenancy,commercialRouting&&controlledLive&&d.role==='owner');
   if(args.error){
    const tenancySetupRequired=/linked tenancy|linked to a tenancy|no tenancy matches that reference/i.test(args.error);
    return {body:{answer:label+args.error+' No changes made.',...(tenancySetupRequired?{reasonCode:'TENANCY_SETUP_REQUIRED'}:{})},status:200,outcome:'clarify'};
   }
-  if(conflictingRentTarget(q,d,args.id))return {body:{answer:label+'The request refers to another tenant, property or unit. Specify exactly one tenancy. No changes made.',reasonCode:'PILOT_SCOPE_MISMATCH'},status:200,outcome:'clarify'};
+  if(verifiedTenancy?args.id!==verifiedTenancy:conflictingRentTarget(q,d,args.id))return {body:{answer:label+'The request refers to another tenant, property or unit. Specify exactly one tenancy. No changes made.',reasonCode:'PILOT_SCOPE_MISMATCH'},status:200,outcome:'clarify'};
   const {supabase,user}=await getAuthenticatedAccount();
   if(!user)return {body:{error:'Please sign in.'},status:401,outcome:'denied'};
   if(args.id!==pilotTenancy){
@@ -120,7 +126,7 @@ export async function POST(request:Request){
  if(b.reviewSuggestedRent===true&&!controlledLive)return reply({error:'The rental action pilot is not enabled for this workspace. No changes made.'},403);
  // Phase 2 is enabled only for the existing exact production pilot. Existing
  // rent confirmation RPC and all legacy accounts remain unchanged.
- if(controlledLive){
+ if(controlledLive&&!modelFirstQuestion){
   const op=parsePropertyOperation(q);
   const conflicts=()=>conflictingPilotTarget(q,d,process.env.THABO_RENT_PILOT_TENANCY_ID);
   const conflictMessage='A named record may be outside the designated pilot. Check the property and tenant or use the workspace form. No changes made.';
@@ -210,7 +216,7 @@ export async function POST(request:Request){
    } // Legacy narrow language planner; v2 falls through to the common planner.
   }
  }
- const intent=parseRentAction(q);
+ const intent=modelFirstQuestion?{status:'read' as const}:parseRentAction(q);
  if(intent.status!=='read'&&!controlledLive){
   if(process.env.VERCEL_ENV==='production')return reply({answer:'Rental actions require the authorised pilot account and workspace. Use the rental ledger. No changes made.',reasonCode:'PILOT_DENIED'},403);
   if(!rentActionsEnabled())return reply({answer:'No changes made. Rental actions are not enabled in this environment.'});
@@ -234,8 +240,8 @@ export async function POST(request:Request){
   const label=controlledLive?'Thabo · Controlled intelligence pilot\n\n':'';
   if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin request required.'},403);
   const context={data:d,today:date,now:Date.now(),question:q,verify:matchesQuestion,pilotTenancyId:controlledLive?process.env.THABO_RENT_PILOT_TENANCY_ID:undefined};
-  if(/^lease expiration dates[.!?]?$/i.test(q))return reply({answer:label+'How many days should I check? For example, ask which leases expire within 30 days. No changes made.',engine:{version:THABO_ENGINE_VERSION,status:'clarify',tools:[]}});
-  const quick=quickReport(q,date);
+  if(!modelFirstQuestion&&/^lease expiration dates[.!?]?$/i.test(q))return reply({answer:label+'How many days should I check? For example, ask which leases expire within 30 days. No changes made.',engine:{version:THABO_ENGINE_VERSION,status:'clarify',tools:[]}});
+  const quick=modelFirstQuestion?null:quickReport(q,date);
   if(quick){
    const result=executeToolPlan(quick,propertyToolRegistry,context);
    return reply({answer:label+result.answer+(controlledLive?'\n\nLocal report · No AI model call.':''),engine:{version:THABO_ENGINE_VERSION,trace:crypto.randomUUID(),status:result.status,tools:result.tools}});
@@ -255,7 +261,7 @@ export async function POST(request:Request){
   try{
    // Only the user's current question and the tool catalogue are sent to the model.
    // No tenant lists, balances, contact details, ledger rows or privileged credentials are shared.
-   const response=await new GoogleGenAI({apiKey:key,httpOptions:{timeout:18000,retryOptions:{attempts:1}}}).models.generateContent({model,contents:q,config:{systemInstruction:commercialRouting?unifiedPropertyPlanningInstruction(date,propertyPlannerCatalogue,controlledLive):controlledLive?('You are Thabo’s intent planner. Today in South Africa is '+date+'. Choose exactly one JSON schema based on the whole request. Do not output prose or claim work is complete. '+operationPlanningInstruction()+'\nFor read-only requests, return {"status":"plan","calls":[{"tool":"tool_name","args":{}}]} for up to four distinct tools. Use exact user-supplied targets and date scopes; do not invent or broaden them. Do not mix read reports with writes. If any part is unclear return {"status":"clarify","calls":[]}. For unsupported instructions return {"status":"unsupported","calls":[]}. No additional fields. Read-only tools:\n'+propertyPlannerCatalogue.join('\n')):propertyPlanningInstruction(date),responseMimeType:'application/json',maxOutputTokens:decision.maxOutputTokens,thinkingConfig:{thinkingLevel:ThinkingLevel[decision.thinking]}}});
+   const response=await new GoogleGenAI({apiKey:key,httpOptions:{timeout:18000,retryOptions:{attempts:1}}}).models.generateContent({model,contents:q,config:{systemInstruction:modelFirstQuestion?modelFirstInstruction(date,propertyPlannerCatalogue,controlledLive):commercialRouting?unifiedPropertyPlanningInstruction(date,propertyPlannerCatalogue,controlledLive):controlledLive?('You are Thabo’s intent planner. Today in South Africa is '+date+'. Choose exactly one JSON schema based on the whole request. Do not output prose or claim work is complete. '+operationPlanningInstruction()+'\nFor read-only requests, return {"status":"plan","calls":[{"tool":"tool_name","args":{}}]} for up to four distinct tools. Use exact user-supplied targets and date scopes; do not invent or broaden them. Do not mix read reports with writes. If any part is unclear return {"status":"clarify","calls":[]}. For unsupported instructions return {"status":"unsupported","calls":[]}. No additional fields. Read-only tools:\n'+propertyPlannerCatalogue.join('\n')):propertyPlanningInstruction(date),responseMimeType:'application/json',maxOutputTokens:modelFirstQuestion?Math.max(decision.maxOutputTokens,2000):decision.maxOutputTokens,thinkingConfig:{thinkingLevel:ThinkingLevel[decision.thinking]}}});
    settlementStarted=true;
    const reconciled=await settleAiUsage(reservation,model,response);
    if(commercialRouting&&reconciled!==true){
@@ -265,8 +271,43 @@ export async function POST(request:Request){
    const raw=response.text??'';
    const tracked=(body:Record<string,unknown>,status=200,outcome='clarify')=>{
     if(quality)console.info('[thabo-commercial-plan]',planningTelemetry({trace,route:decision,tier:quality.tier,source:quality.source,response,reservation,startedAt,status:outcome,cost:estimatedCents(model,response,reservation.reserveCents).cents}));
-    return withAiUsageCookie(reply(body,status),reservation);
+    return withAiUsageCookie(reply({...body,...(modelFirstQuestion?{planning:{version:MODEL_FIRST_VERSION,model,tier:quality?.tier,trace,status:outcome}}:{})},status),reservation);
    };
+   if(modelFirstQuestion){
+    const plan=parseModelFirst(raw,q);
+    if(!plan)return tracked({answer:label+modelClarification(null,q)},200,'invalid_plan');
+    if(plan.status==='clarify'||plan.status==='unsupported')return tracked({answer:label+modelClarification(plan,q)},200,plan.status);
+    if(plan.status==='rent'||plan.status==='operation'){
+     if(!controlledLive)return tracked({answer:label+'This action requires the approved pilot account. No changes made.'},403,'denied');
+     const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
+     if(!pilotTenancy||!uuid.test(pilotTenancy))return tracked({error:'The designated test tenancy is not configured. No changes made.'},503,'unavailable');
+     if(plan.status==='rent'){
+      const checked=validateModelRent(plan,q,d,date,pilotTenancy);
+      if('error' in checked)return tracked({answer:label+(checked.error??'The proposed receipt or charge could not be verified. No changes made.'),reasonCode:checked.reasonCode},200,'clarify');
+      const prepared=await prepareVerifiedRent(checked.draft,pilotTenancy,true,checked.tenancyId);
+      return tracked(prepared.body,prepared.status,prepared.outcome);
+     }
+     const op=validateModelOperation(plan,q,pilotTenancy,d);
+     if('error' in op)return tracked({answer:label+op.error},200,'clarify');
+     if(op.action==='statement'){
+      const result=await supabase.rpc('pm_thabo_statement_target',{p_org:b.organisationId,p_tenancy:pilotTenancy});
+      if(result.error||result.data?.tenancyId!==pilotTenancy)return tracked({error:'Statement target could not be verified.'},503,'unavailable');
+      return tracked({answer:label+'I verified the designated test tenancy. Open its statement. No records changed.',statementHref:'/business/property/statement/'+pilotTenancy+'?org='+b.organisationId},200,'statement');
+     }
+     if(!op.action||!op.values)return tracked({error:'Invalid test action. No changes made.'},400,'invalid_plan');
+     if(op.action!=='expense'&&!['owner','manager'].includes(d.role)||op.action==='expense'&&!d.workspace.modules.includes('expenses'))return tracked({error:'This action requires the relevant module and permission. No changes made.'},403,'denied');
+     const result=await supabase.rpc('pm_thabo_prepare_operation',{p_org:b.organisationId,p_tenancy:pilotTenancy,p_action:op.action,p_values:op.values});
+     if(result.error)return tracked({error:operationErrors.has(result.error.message)?result.error.message+'. Review the workspace.':'Test operation outcome not verified. Check the workspace before retrying.'},409,'clarify');
+     const preview=result.data;
+     if(!preview||typeof preview.id!=='string'||!uuid.test(preview.id)||preview.tenancyId!==pilotTenancy||preview.action!==op.action||preview.label!==op.values.label||(op.values.amountCents!==undefined&&Number(preview.amountCents)!==op.values.amountCents))return tracked({error:'Test preview could not be verified. Nothing confirmed.'},503,'unavailable');
+     return tracked({answer:label+'I prepared the test record. Check the details and confirm below. No property records have been saved.',operationProposal:preview},200,'preview_operation');
+    }
+    // The real registry is the authority on permissions and typed parameters.
+    const checked=verifyModelRead(plan,context);
+    if('error' in checked)return tracked({answer:label+(checked.error??'The report could not be verified. No changes made.'),reasonCode:checked.reasonCode,engine:{version:THABO_ENGINE_VERSION,trace,status:'clarify',tools:[]}},checked.denied?403:200,checked.denied?'denied':'clarify');
+    const result=executeToolPlan(checked.raw,propertyToolRegistry,{...context,verify:undefined,language:plan.language,modelFirstAccounts:checked.accounts});
+    return tracked({answer:label+result.answer,engine:{version:THABO_ENGINE_VERSION,trace,status:result.status,tools:result.tools}},200,result.status);
+   }
    if(commercialRouting){
     let kind:unknown;
     try{kind=JSON.parse(raw)?.status;}catch{}

@@ -8,7 +8,7 @@ const src=readFileSync(new URL('../app/api/business/property/assistant/route.ts'
 const code=module.stripTypeScriptTypes?module.stripTypeScriptTypes(src):
  (await import('typescript')).transpile(src,{module:99,target:9});
 const services={};
-for(const name of ['thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
+for(const name of ['thaboModelFirst','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
  services['@/services/'+name+'.mjs']=await import('../services/'+name+'.mjs');
 }
 services['@/services/propertyFinance']=await import('../services/propertyFinance.js');
@@ -34,7 +34,7 @@ const fresh=()=>({
 async function ask(question,opts={}){
  const data={...fresh(),...opts.data},original=structuredClone(data);
  const calls=[],rpc=[],settled=[],reserved=[];
- const env={THABO_TOOL_ENGINE_ENABLED:'true',VERCEL_ENV:'preview',GEMINI_API_KEY:'fake',...opts.env};
+ const env={THABO_TOOL_ENGINE_ENABLED:'true',VERCEL_ENV:'preview',GEMINI_API_KEY:'fake',THABO_MODEL_FIRST_ENABLED:'false',...opts.env};
  class GoogleGenAI{models={generateContent:async input=>{
   calls.push(input);if(opts.fail)throw Error('Timeout');
   return {text:opts.raw??JSON.stringify({status:'plan',calls:opts.plan??[call('occupancy')]})};
@@ -783,4 +783,117 @@ test('29 December screenshots – known, linked tenancy gets the correct R500 pr
  assert.ok(r.rpc.includes('pm_thabo_owner_ledger_enabled'));
  assert.ok(r.rpc.includes('pm_thabo_prepare_rent'));
  assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+});
+
+// V3 contract: test the actual production POST with a simulated provider and
+// real validators/calculators. No customer data or actual provider spend.
+const v3={...feedbackLive,env:{...feedbackLive.env,THABO_MODEL_FIRST_ENABLED:'true',THABO_PILOT_QUALITY_TIER:'gold'}};
+const v3raw=(target,receipt,receiptEvidence,extra={})=>JSON.stringify({status:'rent',language:'en',target,property:null,unit:null,rent:0,receipt,expected:null,rentEvidence:null,receiptEvidence,expectedEvidence:null,...extra});
+const v3Report=(tool,args,language='en')=>JSON.stringify({status:'plan',language,calls:[{tool,args}]});
+const real= '10000000-0000-4000-8000-000000000033';
+const realData={...feedbackData,tenants:[...fresh().tenants,{id:'real',name:'River Sample'}],tenancies:[...feedbackData.tenancies,{id:real,tenant_id:'real',unit_id:'v',starts_on:'2026-12-01',rent_cents:400000}]};
+for(const [question,target,amount,evidence,language] of [
+ ['My test tenant has just given me R125.75 towards their rent. Please update their account.','my test tenant',12575,'has just given me R125.75 towards their rent','en'],
+ ['Lebo Demo handed over R317.64; that was for the flat this month. Put it on the account.','Lebo Demo',31764,'handed over R317.64','en'],
+ ['Lebo Demo payed R725 monthly rental.','Lebo Demo',72500,'payed R725 monthly rental','en'],
+ ['My test tenant came through with R1 234,56 for the rent.','my test tenant',123456,'came through with R1 234,56 for the rent','en'],
+ ['My toetshuurder het R187,32 vir huur oorbetaal. Werk die rekening by.','My toetshuurder',18732,'het R187,32 vir huur oorbetaal','af'],
+ ['Ke fumane tefo ea R203.71 ho mohiri wa ka wa teko kajeno','mohiri wa ka wa teko',20371,'Ke fumane tefo ea R203.71','st'],
+ ['Ngicela uqophe inkokhelo engu-R91.39 kumqashi wami wokuhlola namuhla','kumqashi wami wokuhlola',9139,'uqophe inkokhelo engu-R91.39','zu'],
+])test('V3 model-first receipt: '+question,async()=>{
+ const r=await ask(question,{...v3,raw:v3raw(target,amount,evidence,{language})});
+ assert.equal(r.calls.length,1);assert.equal(r.calls[0].contents,question);assert.equal(r.calls[0].model,'gemini-3.8-flash');
+ assert.equal(r.settled.length,1);assert.equal(r.proposal?.receiptCents,amount,r.answer);assert.equal(r.proposal?.tenancyId,actionTenancy);
+ assert.equal(r.planning.version,3);assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+});
+test('V3 exactly understood real receipt: linked or actionable setup or ambiguity',async()=>{
+ const q='River payed R500, please update the rental account';
+ const raw=v3raw('River',50000,'payed R500');
+ const r=await ask(q,{...v3,data:realData,raw,ownerGrant:{data:true}});
+ assert.equal(r.proposal?.tenancyId,real,r.answer);assert.equal(r.calls.length,1);assert.ok(r.rpc.includes('pm_thabo_owner_ledger_enabled'));
+ const unlinked=await ask(q,{...v3,data:{...realData,tenancies:feedbackData.tenancies},raw,ownerGrant:{data:true}});
+ assert.equal(unlinked.reasonCode,'TENANCY_SETUP_REQUIRED',unlinked.answer);assert.match(unlinked.answer,/Leases & occupancy/);assert.ok(!unlinked.proposal);
+ const duplicate=await ask(q,{...v3,data:{...realData,tenants:[...realData.tenants,{id:'duplicate',name:'River Sample'}]},raw,ownerGrant:{data:true}});
+ assert.match(duplicate.answer,/More than one tenant/);assert.ok(!duplicate.proposal);
+ const qualified=await ask('River at Fern Lodge Flat 8 payed R500',{...v3,data:{...realData,tenants:[...realData.tenants,{id:'duplicate',name:'River Sample'}]},raw:v3raw('River',50000,'payed R500',{property:'Fern Lodge',unit:'Flat 8'}),ownerGrant:{data:true}});
+ assert.equal(qualified.proposal?.tenancyId,real,qualified.answer);
+ for(const opt of [{ownerGrant:{data:false}},{ownerGrant:{error:{message:'unavailable'}}},{data:{...realData,role:'manager'}}]){
+  const denied=await ask(q,{...v3,data:realData,raw,ownerGrant:{data:true},...opt});
+  assert.ok(!denied.proposal&&!denied.rpc.includes('pm_thabo_prepare_rent'));
+ }
+});
+test('V3 separate charge and receipt evidence, exact contractual amount',async()=>{
+ const q="Raise this month's rent and log R237.18 received for my test tenant";
+ const r=await ask(q,{...v3,raw:v3raw('my test tenant',23718,'log R237.18 received',{rent:'lease',rentEvidence:"Raise this month's rent"})});
+ assert.equal(r.proposal?.rentCents,500000,r.answer);assert.equal(r.proposal?.receiptCents,23718);assert.equal(r.calls.length,1);
+});
+for(const [q,raw] of [
+ ['My test tenant paid R125.75',v3raw('my test tenant',12675,'paid R125.75')],
+ ['My test tenant did not pay R125.75',v3raw('my test tenant',12575,'pay R125.75')],
+ ['If my test tenant pays R125.75 tomorrow',v3raw('my test tenant',12575,'pays R125.75')],
+ ['Moenie R125,75 vir my toetshuurder aanteken nie',v3raw('my toetshuurder',12575,'R125,75 vir my toetshuurder')],
+ ['My test tenant owes R125.75',v3raw('my test tenant',12575,'owes R125.75')],
+ ['What did my test tenant pay R125.75 for?',v3raw('my test tenant',12575,'pay R125.75')],
+ ['My test tenant paid R125.75 and R20',v3raw('my test tenant',12575,'paid R125.75')],
+ ['My test tenant paid -R125.75',v3raw('my test tenant',12575,'paid -R125.75')],
+ ['My test tenant paid R125.75 yesterday',v3raw('my test tenant',12575,'paid R125.75')],
+ ['My test tenant paid R125.75 plus 20',v3raw('my test tenant',12575,'paid R125.75')],
+ ['My test tenant paid R125.75 at Fern Lodge',v3raw('my test tenant',12575,'paid R125.75')],
+ ['River paid R125.75',v3raw('my test tenant',12575,'paid R125.75')],
+ ['Record R125.75 for my test tenant and refund it',v3raw('my test tenant',12575,'Record R125.75')],
+ ['My test tenant paid R125.75',v3raw('my test tenant',12575,'paid R125.75',{rent:'lease',rentEvidence:'paid R125.75'})],
+ ['My test tenant paid R125.75',v3raw('my test tenant',12575,'R125.75')],
+ ['Credit R125.75 to my test tenant',v3raw('my test tenant',12575,'Credit R125.75')],
+ ['My test tenant paid R125.75',v3raw('my test tenant',12575,'paid R125.75',{id:real})],
+])test('V3 malicious/wrong model cannot prepare: '+q,async()=>{
+ const r=await ask(q,{...v3,data:realData,raw});assert.ok(!r.proposal&&!r.operationProposal,r.answer);assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
+});
+test('V3 targeted clarification and explicit unsupported credit, no ledger action',async()=>{
+ for(const [q,reason,pattern] of [
+  ['Create total rental payment for River this month','account_action',/view the recorded payments/],
+  ['Credit River R250','credit',/actually pay money/],
+ ]){const r=await ask(q,{...v3,raw:JSON.stringify({status:'clarify',language:'en',reason})});assert.match(r.answer,pattern);assert.equal(r.calls.length,1);assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')));}
+});
+test('V3 Afrikaans balance rephrasing and unique first-name read use exact ledger',async()=>{
+ for(const [q,target,language] of [
+  ['Watter bedrag is my toetshuurder nog verskuldig?','my toetshuurder','af'],
+  ['Hoe lyk Lebo se rekening, wat moet nog inkom?','Lebo','af'],
+  ['What is still left to settle for Lebo?','Lebo','en'],
+ ]){
+  const r=await ask(q,{...v3,raw:v3Report('rental_account',{target,month:'2026-12'},language)});
+  assert.equal(r.engine?.status,'complete',q+' '+r.answer);assert.ok(r.answer.includes(cash(245025)),r.answer);assert.equal(r.calls.length,1);
+  if(language==='af')assert.match(r.answer,/Uitstaande saldo/);
+ }
+});
+test('V3 novel test expense and unit preview use source fields and no model-generated ID',async()=>{
+ for(const [q,action,label,amountCents] of [
+  ['Can we put R83,17 under test expenditure for Door handle','expense','Door handle',8317],
+  ['We need a demo apartment Maple 9 with asking rent R4100','unit','Maple 9',410000]
+ ]){
+  const r=await ask(q,{...v3,raw:JSON.stringify({status:'operation',language:'en',action,label,amountCents,target:null})});
+  assert.equal(r.operationProposal?.action,action,r.answer);assert.equal(r.operationProposal?.amountCents,amountCents);assert.ok(!r.rpc.includes('pm_thabo_finish_operation'));
+ }
+});
+test('V3 wrong schema, cross-scope model reads, exhausted budget and no settlement fail closed',async()=>{
+ for(const [q,raw] of [
+  ['How much is still due from Lebo in December 2026?',v3Report('rental_account',{target:'Lebo',month:'2026-11'})],
+  ['How much is still due from Lebo?',v3Report('arrears',{})],
+  ['What is free to let at Fern Lodge?',v3Report('occupancy',{})],
+  ['How much is still due from Lebo?',v3Report('rental_account',{target:'River',month:'2026-12'})],
+ ]){const r=await ask(q,{...v3,data:realData,raw});assert.equal(r.engine?.status,'clarify',r.answer);assert.ok(!r.answer.includes(cash(245025)));}
+ const q='My test tenant paid R125.75',raw=v3raw('my test tenant',12575,'paid R125.75');
+ for(const opt of [{usage:{allowed:false,response:new Response('{}',{status:429})}},{settleFalse:true},{fail:true},{uid:'other-account'},{pilot:{data:false}}]){
+  const r=await ask(q,{...v3,raw,...opt});assert.ok(!r.proposal&&!r.rpc.includes('pm_thabo_prepare_rent'));
+ }
+ const duplicate=await ask(q,{...v3,raw,data:{...feedbackData,ledger:[...feedbackData.ledger,entry('dup','payment',-12575,'2026-12-26',{tenancy_id:actionTenancy})]}});
+ assert.match(duplicate.answer,/matching receipt is already recorded today/);assert.ok(!duplicate.proposal);
+ const confirm=await ask('',{...v3,body:{decision:'confirm',proposalId:org}});
+ assert.equal(confirm.calls.length,0);assert.deepEqual(confirm.rpc,['pm_thabo_finish_rent']);
+});
+test('V3 default architecture and plan-selected model, with no local grammar bypass',async()=>{
+ const q='Show occupancy at Fern Lodge',raw=v3Report('occupancy',{property:'Fern Lodge'},'en');
+ for(const [tier,model] of [['standard','gemini-3.6-flash'],['gold','gemini-3.8-flash']]){
+  const r=await ask(q,{...v3,env:{...v3.env,THABO_MODEL_FIRST_ENABLED:undefined,THABO_PILOT_QUALITY_TIER:tier},raw});
+  assert.equal(r.calls.length,1);assert.equal(r.calls[0].model,model);assert.equal(r.engine?.status,'complete',r.answer);assert.equal(r.planning?.version,3);
+ }
 });

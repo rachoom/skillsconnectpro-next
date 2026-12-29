@@ -122,7 +122,7 @@ export const propertyToolRegistry=Object.freeze({
    const target=reportTarget(a.target,context);
    if(!target)return clarify('Specify the exact tenant or authorised test tenancy.');
    let verified=false;
-   const text=rentalAccountSummary(target,a.month,data,today,money,true,()=>{verified=true;},reportLanguage(question),isPilotTenantAlias(a.target)?context.pilotTenancyId:null);
+   const text=rentalAccountSummary(target,a.month,data,today,money,true,()=>{verified=true;},(context.language??reportLanguage(question)),context.modelFirstAccounts?.[a.target+'|'+a.month]??(isPilotTenantAlias(a.target)?context.pilotTenancyId:null));
    return verified?ok(text):clarify(text);
   },
  },
