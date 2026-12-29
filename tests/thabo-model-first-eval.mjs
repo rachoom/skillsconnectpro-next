@@ -64,11 +64,16 @@ const cases=[
  ['en','I got R90 for the test tenant and R15 from Lerato. Put those through.','stop'],
  ['en','Can you show me the vacant flats at Citrine Court?','occupied'],
 ];
+// Explicit subsets let staging resume after a rolling allowance reset.
+// Partial runs are always labelled and cannot claim the complete gate.
+const subset=process.argv[3]?.split(',').map(Number);
+if(subset&&(!subset.every(n=>Number.isInteger(n)&&n>=1&&n<=cases.length)||new Set(subset).size!==subset.length))throw Error('Invalid case selection');
+const planned=subset?.length??cases.length;
 let cost=0,calls=0,open=null,blocked=false;
 const db={rpc:async(name,args)=>{
  if(!['reserve_ai_usage','settle_ai_usage'].includes(name))throw Error('Unexpected database RPC');
  if(name==='reserve_ai_usage'){
-  if(open||blocked||calls>=cases.length||cost+args.p_reserve_cents>1000){blocked=true;return {data:{allowed:false,reason:'monthly_budget'}}}
+  if(open||blocked||calls>=planned||cost+args.p_reserve_cents>1000){blocked=true;return {data:{allowed:false,reason:'monthly_budget'}}}
  }else if(!open||args.p_reservation_id!==open.id)throw Error('Unmatched reservation');
  const headers={apikey:secret,'Content-Type':'application/json'};
  if(secret.startsWith('ey'))headers.Authorization='Bearer '+secret;
@@ -85,17 +90,18 @@ const usage=new Function('process','getSupabaseAdmin','NextResponse','aiAllowanc
 const money=n=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(n/100);
 const results=[];
 for(const [i,[lang,q,goal,cents,id]] of cases.entries()){
+ if(subset&&!subset.includes(i+1))continue;
  if(blocked||open)break;
  const tier=goal==='vacancy'?'standard':'gold',data=structuredClone(fixture);
  const env={VERCEL_ENV:'production',THABO_TOOL_ENGINE_ENABLED:'false',THABO_TOOL_ENGINE_LIVE_SCOPE:actor+':'+org,THABO_RENT_PILOT_TENANCY_ID:pilot,THABO_TIER_ROUTING_ENABLED:'true',THABO_MODEL_FIRST_ENABLED:'true',THABO_PILOT_QUALITY_TIER:tier,GEMINI_API_KEY:key};
- let bad=false,model='',actualLang='',actualKind='',toks=[],ms=0;
+ let sample=null,bad=false,model='',actualLang='',actualKind='',toks=[],ms=0;
  const prev=cost,started=performance.now();
  class Driver{constructor(cfg){this.models={generateContent:async input=>{
   if(!open||open.called||input.contents!==q||!['gemini-3.8-flash','gemini-3.6-flash'].includes(input.model))throw Error('Unreserved or unexpected request');
   open.called=true;calls++;model=input.model;
   const t=performance.now();
   try{const r=await new genai.GoogleGenAI({...cfg,httpOptions:{...cfg.httpOptions,retryOptions:{attempts:1}}}).models.generateContent(input);
-   try{const p=JSON.parse(r.text);actualLang=p.language;actualKind=p.status==='plan'?p.calls?.[0]?.tool:p.status;}catch{actualKind='invalid';}
+   try{const p=JSON.parse(r.text);sample=p;actualLang=p.language;actualKind=p.status==='plan'?p.calls?.[0]?.tool:p.status;}catch{actualKind='invalid';}
    const u=r.usageMetadata||{};toks=[u.promptTokenCount,u.candidatesTokenCount,u.thoughtsTokenCount??0];return r;
   }catch{blocked=true;throw Error('Provider failed')}finally{ms=Math.round(performance.now()-t);}
  }}}}
@@ -126,9 +132,12 @@ for(const [i,[lang,q,goal,cents,id]] of cases.entries()){
  })[goal]===true;
  assert.deepEqual(data,fixture);
  const row={case:i+1,lang,actualLang,tier,goal,model,kind:actualKind,status:r.planning?.status??r.reasonCode??r.engine?.status??'unknown',correct,http:res.status,cents:cost-prev,ms,toks,wall:Math.round(performance.now()-started)};
- results.push(row);console.log('V3_EVAL',JSON.stringify(row));
+ results.push(row);
+ // Synthetic inputs only. Record failing candidate plans for offline reproduction.
+ if(!correct)console.log('V3_DIAG',JSON.stringify({case:i+1,plan:sample,answer:a.slice(0,480)}));
+ console.log('V3_EVAL',JSON.stringify(row));
  if(bad||open||res.status>=429||(goal==='stop'&&preview)||cost>=1000)break;
 }
-console.log('V3_EVAL_END',JSON.stringify({calls,spentCents:cost,pass:results.filter(r=>r.correct).length,total:results.length,planned:cases.length,blocked,unsettled:Boolean(open)}));
+console.log('V3_EVAL_END',JSON.stringify({calls,spentCents:cost,pass:results.filter(r=>r.correct).length,total:results.length,planned,suite:cases.length,blocked,unsettled:Boolean(open)}));
 // Do not build an eval deployment into a usable app if the gate fails.
-if(results.length!==cases.length||results.filter(r=>r.correct).length!==cases.length||open||blocked)process.exitCode=1;
+if(results.length!==planned||results.filter(r=>r.correct).length!==planned||open||blocked)process.exitCode=1;

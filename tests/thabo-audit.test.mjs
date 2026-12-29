@@ -927,3 +927,23 @@ test('Astra: distinguish affirmative isiZulu and display a localised verified ba
  const a=await ask('ULebo usakweleta malini?',{...v3,raw:v3Report('rental_account',{target:'Lebo',month:'2026-12'},'zu')});
  assert.equal(a.engine?.status,'complete',a.answer);assert.match(a.answer,/Ibhalansi esele/);assert.ok(a.answer.includes(cash(245025)));
 });
+test('V3 a polite follow-up can request a preview, but cannot turn a question into a payment',async()=>{
+ const opening='My test tenant handed me R125.75 for the flat.';
+ const raw=v3raw('my test tenant',12575,'handed me R125.75');
+ for(const last of ['Could you reflect that?', 'Would you update the ledger?']){
+  const r=await ask(opening+' '+last,{...v3,raw});
+  assert.equal(r.proposal?.receiptCents,12575,r.answer);
+ }
+ for(const q of [opening+' Can you check that?',opening+' Can you tell me the balance?',opening+' Did it clear?',opening+' Is that right? Could you post it?']){
+  const r=await ask(q,{...v3,raw});
+  assert.ok(!r.proposal&&!r.rpc.includes('pm_thabo_prepare_rent'));
+ }
+});
+test('V3 Afrikaans possessive omission needs explicit source evidence',async()=>{
+ const q='My toetshuurder het R218,63 inbetaal vir sy huur. Werk sy rekening by.';
+ const raw=v3raw('toetshuurder',21863,'het R218,63 inbetaal vir sy huur',{language:'af'});
+ const r=await ask(q,{...v3,raw});
+ assert.equal(r.proposal?.receiptCents,21863,r.answer);
+ assert.equal(r.proposal?.tenancyId,actionTenancy);
+ assert.ok(!(await ask(q.replace('My ','Die '),{...v3,raw})).proposal);
+});

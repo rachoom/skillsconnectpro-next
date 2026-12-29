@@ -56,10 +56,11 @@ grant usage on schema auth to authenticated;
   '20261227153228_thabo_test_operations.sql',
   '20261228110000_property_ai_quality_entitlements.sql',
   '20261228120000_thabo_pilot_scope.sql',
+  '20261229100000_thabo_owner_ledger_pilot.sql',
  ];
  await sql(setup);
  for(const name of migrations)await sql(readFileSync(resolve('supabase/migrations',name),'utf8'));
- for(const name of ['thabo-quality-entitlements-staging.sql','thabo-test-operations-staging.sql']){
+ for(const name of ['thabo-owner-ledger-pilot.sql','thabo-quality-entitlements-staging.sql','thabo-test-operations-staging.sql']){
   const results=await pool.query(readFileSync(resolve('tests/sql',name),'utf8'));
   console.log(name,results.flatMap(x=>x.rows));
  }
@@ -79,7 +80,7 @@ try{
  const prepare=(r,p,who)=>asUser('pm_thabo_prepare_rent($1,$2,$3,$4)',[org,lease,r,p],who);
  const finish=(id,who)=>asUser('pm_thabo_finish_rent($1,$2,true)',[org,id],who);
  await assert.rejects(prepare(712345,0,viewer),/permission/i);
- await assert.rejects(prepare(712345,0),/designated test tenant/i);
+ await assert.rejects(prepare(712345,0),/rental pilot access is not enabled/i);
  await sql('update pm_thabo_rent_pilot_grants set test_tenancy_id=$1',[lease]);
  const preview=await prepare(712345,175029);
  const [otherUnit,otherTenant,otherLease]=Array.from({length:3},()=>randomUUID());
