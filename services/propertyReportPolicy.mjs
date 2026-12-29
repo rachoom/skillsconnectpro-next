@@ -34,7 +34,7 @@ export function reportTarget(target,{question,data,pilotTenancyId}){
  if(!isPilotTenantAlias(target))return target;
  return question&&(mentions(question,target)||[...clean(question).matchAll(readAlias)].length===1)?pilotTarget(data,pilotTenancyId):null;
 }
-function periods(q,today){
+export function periods(q,today){
  const current=today.slice(0,7);
  const previous=new Date(current+'-01T00:00:00Z');
  previous.setUTCMonth(previous.getUTCMonth()-1);

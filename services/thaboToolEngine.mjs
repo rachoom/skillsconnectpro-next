@@ -44,7 +44,7 @@ export function executeToolPlan(raw,registry,context){
   }catch{results.push({tool:call.tool,status:'unavailable',text:'I could not verify the complete records for this report. Please review the workspace records.'});}
  }
  const complete=results.every(r=>r.status==='ok');
- const language=reportLanguage(context.question);
- const footer=results.every(r=>r.tool==='rental_account')?(language==='af'?'Leesalleen-resultate uit die gemagtigde werkruimte. Geen veranderinge aangebring nie.':language==='st'?'Liphetho tsa ho bala feela tse tsoang sebakeng sa mosebetsi se lumelletsoeng. Ha ho letho le fetotsoeng.':null):null;
+ const language=context.language??reportLanguage(context.question);
+ const footer=results.every(r=>r.tool==='rental_account')?(language==='af'?'Leesalleen-resultate uit die gemagtigde werkruimte. Geen veranderinge aangebring nie.':language==='st'?'Liphetho tsa ho bala feela tse tsoang sebakeng sa mosebetsi se lumelletsoeng. Ha ho letho le fetotsoeng.':language==='zu'?'Imiphumela yokufunda kuphela. Akukho okushintshiwe.':null):null;
  return {status:complete?'complete':'partial',tools:results.map(({tool,status})=>({tool,status})),answer:results.map(r=>r.text).join('\n\n')+'\n\n'+(footer??'Read-only results from the authorised workspace. No changes made.')};
 }
