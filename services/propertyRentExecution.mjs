@@ -60,10 +60,15 @@ const expectedTail=new RegExp('(?:[,.]?\\s+(?:and|then)\\s+(?:see|show)\\s+('+mo
 // This prepares a preview ONLY; permission, lease identity, amount, deduplication
 // and explicit confirmation remain enforced by the database.
 const spokenReceiptTail='(?: (?:please )?(?:update|record|reflect) (?:the |his |her |their )?(?:(?:rent|rental) )?account)?';
-const spokenGiven=new RegExp('^(.+?) (?:has (?:just )?given|have (?:just )?given|gave|has (?:just )?paid|have (?:just )?paid|paid|handed) (?:me |us )?('+money+')(?: (?:towards?|for|against) (?:their |his |her |the )?(?:rent|rental)(?: account)?)?(?: today)?'+spokenReceiptTail+'$','iu');
+// Keep the spellcheck alias separate from money/date parsing. It never grants write authority.
+const normalisePaidSpelling=q=>q.replace(/\bpayed\b/giu,'paid');
+// A tenant can say "paid R500 monthly rental" without appending "payment".
+const receivedRentSuffix='(?: (?:towards?|for|against|as) (?:their |his |her |the )?(?:monthly )?(?:rent|rental)(?: account| payment)?| (?:monthly )?(?:rent|rental)(?: payment)?)?';
+const spokenGiven=new RegExp('^(.+?) (?:has (?:just )?given|have (?:just )?given|gave|has (?:just )?paid|have (?:just )?paid|paid|handed) (?:me |us )?('+money+')'+receivedRentSuffix+'(?: today)?'+spokenReceiptTail+'$','iu');
 const spokenMade=new RegExp('^(.+?) (?:has (?:just )?made|have (?:just )?made|made) ('+money+') (?:monthly )?(?:rent(?:al)? )?payment(?: today)?'+spokenReceiptTail+'$','iu');
 function naturalReceivedReceipt(q){
- if(q.includes(';'))return null;
+ // A question about a payment is read-only, never a proposed ledger write.
+ if(q.includes(';')||q.includes('?')||/^(?:did|has|have|was|were|is|what|who|when|which|how|would|could|can)\s/iu.test(q))return null;
  // Remove sentence punctuation, but NEVER the decimal point in a rand amount.
  const sentence=q.replace(/(?<=[\p{L}\d])[.!?](?=\s|$)/gu,' ').replace(/(?<=\p{L}),(?=\s)/gu,' ').replace(/\s+/g,' ').trim();
  const m=sentence.match(spokenGiven)??sentence.match(spokenMade);
@@ -75,7 +80,7 @@ function naturalReceivedReceipt(q){
 /** Parse independent action clauses, then resolve the shared target locally.
  * @param {string} question @returns {RentDraft|Clarification|{status:'read'|'plan'}} */
 export function parsePilotRentInstruction(question) {
- let q=norm(question).replace(/[’]/g,"'");
+ let q=normalisePaidSpelling(norm(question).replace(/[’]/g,"'"));
  const spoken=naturalReceivedReceipt(q);
  if((!actionVerbs.test(q)&&!reportedReceipt(q)&&!spoken)||!moneyWords.test(q))return {status:'read'};
  // A read-only question like "show payments recorded" is not a write instruction.
@@ -130,7 +135,7 @@ export function validateRentDraft(raw,question){
  if(/\b(?:my |our |the )(?:designated |authorised |authorized )?(?:test|pilot|demo) tenant\b|\bmy toets ?huurder\b|\bmohiri [ow]a ka [ow]a teko\b|\b(?:ku|u)mqashi wami wokuhlola\b/iu.test(question)&&!isPilotTenantAlias(d.target))return clarification('The request includes a designated test tenancy; please name just one tenancy. No changes made.');
  if(d.rent&&!d.receipt&&receiptWords.test(question))return clarification('A payment is not a rent charge. Please specify the exact receipt amount or separately request the rent charge. No changes made.');
  if(d.rent&&(!rentVerb.test(question)||!rentWords.test(question)||(d.rent==='lease'&&!leaseCue.test(question))))return clarification(generalMessage);
- if(d.receipt&&((!receiptVerb.test(question)&&!reportedReceipt(question))||(!receiptWords.test(question)&&!reportedReceipt(question))||/\b(?:will|going to|intend to|due to|not yet|might|may|could|would) (?:pay|receive)\b/i.test(question)))return clarification(generalMessage);
+ if(d.receipt&&((!receiptVerb.test(question)&&!reportedReceipt(normalisePaidSpelling(question)))||(!receiptWords.test(question)&&!reportedReceipt(normalisePaidSpelling(question)))||/\b(?:will|going to|intend to|due to|not yet|might|may|could|would) (?:pay|receive)\b/i.test(question)))return clarification(generalMessage);
  // For two explicit money actions, independent clause binding is required. If
  // the local grammar could not verify both, ask rather than let a model swap them.
  if(d.rent&&d.receipt)return clarification('Please state the rent charge and receipt separately with their amounts and the same tenant. No changes made.');
