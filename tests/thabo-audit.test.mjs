@@ -755,7 +755,7 @@ test('Unseen receipt descriptions use model planning without a second submission
 });
 
 test('29 December screenshots – Busi and Tawanda paid/payed R500 rental produce accurate tenancy recovery, no AI or writes',async()=>{
- const data={...feedbackData,tenants:[...feedbackData.tenants,
+ const data={...feedbackData,tenants:[...fresh().tenants,
   {id:'busi-1',name:'Busi Manqele'},{id:'busi-2',name:'Busi Manqele'},
   {id:'tawanda',name:'Tawanda Khellah'}]};
  for(const q of ['Busi payed R500 monthly rental','Tawanda payed R500 monthly rental']){
@@ -772,7 +772,7 @@ test('29 December screenshots – Busi and Tawanda paid/payed R500 rental produc
 });
 test('29 December screenshots – known, linked tenancy gets the correct R500 preview, explicit confirmation still required',async()=>{
  const realId='10000000-0000-4000-8000-000000000092';
- const data={...feedbackData,tenants:[...feedbackData.tenants,{id:'tawanda',name:'Tawanda Khellah'}],
+ const data={...feedbackData,tenants:[...fresh().tenants,{id:'tawanda',name:'Tawanda Khellah'}],
   tenancies:[...feedbackData.tenancies,{id:realId,tenant_id:'tawanda',unit_id:'v',starts_on:'2026-12-01',rent_cents:220000}]};
  const r=await ask('Tawanda payed R500 monthly rental',{...feedbackLive,data,ownerGrant:{data:true},raw:'{"status":"clarify"}'});
  assert.equal(r.code,200,r.answer);
