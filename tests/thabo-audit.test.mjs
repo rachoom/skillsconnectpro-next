@@ -753,3 +753,34 @@ test('Unseen receipt descriptions use model planning without a second submission
   assert.equal(r.calls.length,1);assert.equal(r.settled.length,1);assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
  }
 });
+
+test('29 December screenshots – Busi and Tawanda paid/payed R500 rental produce accurate tenancy recovery, no AI or writes',async()=>{
+ const data={...feedbackData,tenants:[...feedbackData.tenants,
+  {id:'busi-1',name:'Busi Manqele'},{id:'busi-2',name:'Busi Manqele'},
+  {id:'tawanda',name:'Tawanda Khellah'}]};
+ for(const q of ['Busi payed R500 monthly rental','Tawanda payed R500 monthly rental']){
+  const r=await ask(q,{...feedbackLive,data,ownerGrant:{data:true},raw:'{"status":"clarify"}'});
+  assert.equal(r.code,200,r.answer);
+  assert.equal(r.reasonCode,'TENANCY_SETUP_REQUIRED',r.answer);
+  assert.match(r.answer,/Leases & occupancy/);
+  assert.ok(!/Please specify the tenant and the rent or payment instruction/.test(r.answer),r.answer);
+  assert.equal(r.proposal,undefined);
+  assert.equal(r.calls.length,0);
+  assert.equal(r.reserved.length,0);
+  assert.ok(!r.rpc.some(name=>name.includes('prepare')||name.includes('finish')));
+ }
+});
+test('29 December screenshots – known, linked tenancy gets the correct R500 preview, explicit confirmation still required',async()=>{
+ const realId='10000000-0000-4000-8000-000000000092';
+ const data={...feedbackData,tenants:[...feedbackData.tenants,{id:'tawanda',name:'Tawanda Khellah'}],
+  tenancies:[...feedbackData.tenancies,{id:realId,tenant_id:'tawanda',unit_id:'v',starts_on:'2026-12-01',rent_cents:220000}]};
+ const r=await ask('Tawanda payed R500 monthly rental',{...feedbackLive,data,ownerGrant:{data:true},raw:'{"status":"clarify"}'});
+ assert.equal(r.code,200,r.answer);
+ assert.equal(r.proposal?.tenancyId,realId,r.answer);
+ assert.equal(r.proposal?.receiptCents,50000);
+ assert.equal(r.proposal?.rentCents,0);
+ assert.equal(r.calls.length,0);
+ assert.ok(r.rpc.includes('pm_thabo_owner_ledger_enabled'));
+ assert.ok(r.rpc.includes('pm_thabo_prepare_rent'));
+ assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+});
