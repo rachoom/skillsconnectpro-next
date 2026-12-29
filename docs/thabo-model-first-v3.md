@@ -27,10 +27,10 @@ There is one provider call per request. Confirmation does not call the model.
   staging-accounting credentials. This evaluates actual model interpretations
   against synthetic fixtures, never real customer data or records. Staging
   monthly budget ceiling R20; per-run conservative reservation ceiling R10;
-  no more than 20 calls; stop on unsafe proposal or unverified accounting.
+  no more than 27 calls; stop on unsafe proposal or unverified accounting.
 - Independent review of permissions, source grounding, date handling, monetary
   integrity, tool scopes, and language quality. Do not merge/release until
-  this review is approved and all 20 paid evaluation cases pass. Keep production writes
+  this review is approved and all 27 paid evaluation cases pass. Keep production writes
   limited to existing approved owner ledger pilot and synthetic other actions.
 - After release, test approved real ledger previews with the owner without
   recording fictitious payments; verify synthetic confirmation and resulting
@@ -42,7 +42,7 @@ There is one provider call per request. Confirmation does not call the model.
 Known limits: current-day receipts and current-month charges only; non-cash
 credit needs a supported manual ledger workflow. Test-only non-ledger writes.
 No arbitrary SQL or external communication. Reports remain deterministic;
-Afrikaans, Sesotho and isiZulu rental-account text and clarification are
+Afrikaans, Sesotho and isiZulu rental-account text and selected clarifications are
 supported; other reports/preview UI may remain English. No test demonstrates
 perfect comprehension of all future utterances. The evaluation is a release
 gate, not a guarantee; separately verify actual production configuration.

@@ -897,3 +897,33 @@ test('V3 default architecture and plan-selected model, with no local grammar byp
   assert.equal(r.calls.length,1);assert.equal(r.calls[0].model,model);assert.equal(r.engine?.status,'complete',r.answer);assert.equal(r.planning?.version,3);
  }
 });
+test('Astra: misleading evidence cannot propose a debt as cash, turn a repair into rent or swap two postings',async()=>{
+ for(const [q,raw] of [
+  ['My test tenant owes R500 for rent',v3raw('my test tenant',50000,'R500 for rent')],
+  ['My test tenant paid R500 for rent?',v3raw('my test tenant',50000,'paid R500')],
+  ['My test tenant has a broken gate',v3raw('my test tenant',0,null,{rent:'lease',rentEvidence:'broken gate'})],
+  ['Charge rent of R200. My test tenant paid R5000.',v3raw('my test tenant',20000,'rent of R200',{rent:500000,rentEvidence:'paid R5000'})],
+  ['Umqashi wami wokuhlola ungikhokhele engu-R50. Ungayifaki.',v3raw('Umqashi wami wokuhlola',5000,'ungikhokhele engu-R50',{language:'zu'})],
+ ]){
+  const r=await ask(q,{...v3,raw});
+  assert.ok(!r.proposal&&!r.operationProposal&&!r.rpc.some(n=>n.includes('prepare')||n.includes('finish')),q);
+ }
+});
+test('Astra: a single-tenant report cannot include additional tools or widen the scope',async()=>{
+ const single=call('rental_account',{target:'Lebo',month:'2026-12'});
+ for(const [q,calls] of [
+  ['How much does Lebo owe?',[single,call('arrears')]],
+  ['How much does Lebo owe?',[single,call('occupancy')]],
+  ['Vacancies at Unknownville',[call('occupancy')]],
+  ['Show costs for the last 4 months',[call('portfolio_financials',{startMonth:'2026-12',endMonth:'2026-12',groupBy:'month'})]],
+ ]){
+  const r=await ask(q,{...v3,raw:JSON.stringify({status:'plan',language:'en',calls})});
+  assert.equal(r.engine?.status,'clarify',r.answer);assert.deepEqual(r.engine?.tools,[]);
+ }
+});
+test('Astra: distinguish affirmative isiZulu and display a localised verified balance',async()=>{
+ const r=await ask('Umqashi wami wokuhlola ungikhokhele irenti engu-R185,20 namuhla.',{...v3,raw:v3raw('Umqashi wami wokuhlola',18520,'ungikhokhele irenti engu-R185,20',{language:'zu'})});
+ assert.equal(r.proposal?.receiptCents,18520,r.answer);
+ const a=await ask('ULebo usakweleta malini?',{...v3,raw:v3Report('rental_account',{target:'Lebo',month:'2026-12'},'zu')});
+ assert.equal(a.engine?.status,'complete',a.answer);assert.match(a.answer,/Ibhalansi esele/);assert.ok(a.answer.includes(cash(245025)));
+});

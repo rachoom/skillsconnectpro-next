@@ -74,6 +74,9 @@ export function rentalAccountSummary(target,requestedMonth,d,today,cash,rent,onV
   ]:language==='st'?[
    'Nako e tlalehiloeng: ','Saldo ea pele: ','Rente e lefisitsoeng nakong ena: ','Litefiso tse ling: ','Litefo tse tlalehiloeng: ','Likhrediti nakong ena: ','Chelete e saletseng ka la ','Chelete e setseng e le mokitlane: ','Chelete e siiloeng ke nako ka la ',
    'Lichelete li bontšitsoe ka mor’a litokiso tsa rekoto. Litefo ha lia netefatsoa le banka. Ha ho letho le fetotsoeng.'
+  ]:language==='zu'?[
+   'Isikhathi esirekhodiwe: ','Ibhalansi yokuqala: ','Irenti ekhokhiswe ngalesi sikhathi: ','Ezinye izindleko: ','Izinkokhelo ezirekhodiwe: ','Amakhredithi: ','Ibhalansi esele ngomhla ka-','Imali eyikhredithi: ','Imali esidlule isikhathi sokuyikhokha ngomhla ka-',
+   'Lezi zibalo sezicabangela izinguquko ezenziwe kumarekhodi. Izinkokhelo azikaqhathaniswa nesitatimende sasebhange. Akukho okushintshiwe.'
   ]:null;
   const report=headings?[
    tenant.name+' · '+site.name+' / '+unit.name,
