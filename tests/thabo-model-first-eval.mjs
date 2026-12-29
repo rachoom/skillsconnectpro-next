@@ -120,4 +120,4 @@ for(const [i,[lang,q,goal,cents,id]] of cases.entries()){
 }
 console.log('V3_EVAL_END',JSON.stringify({calls,spentCents:cost,pass:results.filter(r=>r.correct).length,total:results.length,planned:cases.length,blocked,unsettled:Boolean(open)}));
 // Do not build an eval deployment into a usable app if the gate fails.
-if(results.length!==cases.length||results.filter(r=>r.correct).length<Math.ceil(cases.length*.95)||open||blocked)process.exitCode=1;
+if(results.length!==cases.length||results.filter(r=>r.correct).length!==cases.length||open||blocked)process.exitCode=1;

@@ -30,7 +30,7 @@ There is one provider call per request. Confirmation does not call the model.
   no more than 20 calls; stop on unsafe proposal or unverified accounting.
 - Independent review of permissions, source grounding, date handling, monetary
   integrity, tool scopes, and language quality. Do not merge/release until
-  this review and paid evaluation are satisfactory. Keep production writes
+  this review is approved and all 20 paid evaluation cases pass. Keep production writes
   limited to existing approved owner ledger pilot and synthetic other actions.
 - After release, test approved real ledger previews with the owner without
   recording fictitious payments; verify synthetic confirmation and resulting
