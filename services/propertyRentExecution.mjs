@@ -70,7 +70,7 @@ function naturalReceivedReceipt(q){
  // A question about a payment is read-only, never a proposed ledger write.
  if(q.includes(';')||q.includes('?')||/^(?:did|has|have|was|were|is|what|who|when|which|how|would|could|can)\s/iu.test(q))return null;
  // Remove sentence punctuation, but NEVER the decimal point in a rand amount.
- const sentence=q.replace(/(?<=[\p{L}\d])[.!?](?=\s|$)/gu,' ').replace(/(?<=\p{L}),(?=\s)/gu,' ').replace(/\s+/g,' ').trim();
+ const sentence=moneyText(q).replace(/(?<=[\p{L}\d])[.!?](?=\s|$)/gu,' ').replace(/(?<=\p{L}),(?=\s)/gu,' ').replace(/\s+/g,' ').trim();
  const m=sentence.match(spokenGiven)??sentence.match(spokenMade);
  if(!m||!goodTarget(m[1]))return null;
  const received=cents(m[2]);
