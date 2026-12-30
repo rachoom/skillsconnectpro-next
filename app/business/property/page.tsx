@@ -9,6 +9,7 @@ import s from './property.module.css';
 import {normalisePropertyTab,propertyWorkspaceHref} from '@/services/propertyNavigation.mjs';
 import {ModuleTiles} from '@/components/ModuleTiles';
 import {PropertyAutoScroll} from './property-auto-scroll';
+import {propertyAgentCloudVoiceEnabled} from '@/services/propertyThaboVoice.mjs';
 export const dynamic='force-dynamic';
 export const metadata={title:'SCP Property Management | Skills Connect Pro'};
 const roles=['owner','manager','finance','viewer'];
@@ -34,5 +35,6 @@ export default async function PropertyPage({searchParams}:{searchParams:Promise<
   const name=await supabase.from('business_organisations').select('name').eq('id',org.organisation_id).maybeSingle();
   return <ActivateProperty requestedTab={tab} requestedFilter={filter} org={org.organisation_id} owner={org.role==='owner'} name={name.data?.name??'Your existing business'} error={result.error||'Workspace unavailable.'}/>;
  }
- return <PropertyPortal key={org.organisation_id} data={result.data} initialTab={tab||'overview'} initialFilter={filter} initialRecord={typeof p.record==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.record)?p.record:''} autoOpenMobile={!tab&&!filter}/>;
+ const cloudVoiceEnabled=propertyAgentCloudVoiceEnabled({environment:process.env.VERCEL_ENV,cloudEnabled:process.env.SCP_ASSISTANT_CLOUD_VOICE_ENABLED,scope:process.env.THABO_TOOL_ENGINE_LIVE_SCOPE,userId:user.id,organisationId:org.organisation_id});
+ return <PropertyPortal cloudVoiceEnabled={cloudVoiceEnabled} key={org.organisation_id} data={result.data} initialTab={tab||'overview'} initialFilter={filter} initialRecord={typeof p.record==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.record)?p.record:''} autoOpenMobile={!tab&&!filter}/>;
 }
