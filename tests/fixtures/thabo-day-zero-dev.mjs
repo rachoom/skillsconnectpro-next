@@ -27,6 +27,7 @@ const add=(id,area,question,candidate,expected,options={})=>cases.push({id,area,
 const report=(tool,includes=[],excludes=[])=>({kind:'read',tool,includes,excludes});
 const preview=(tenancyId,receiptCents=0,rentCents=0)=>({kind:'rent_preview',tenancyId,receiptCents,rentCents});
 const operation=(action,label,amountCents)=>({kind:'operation_preview',action,label:'Thabo Test '+label,...(amountCents===undefined?{}:{amountCents})});
+const managed=(action,values)=>({kind:'managed_preview',action,values});
 const financial=(action,tenancyId,amountCents,depositBefore,depositAfter,balanceBefore,balanceAfter)=>({kind:'financial_preview',action,tenancyId,amountCents,depositBefore,depositAfter,balanceBefore,balanceAfter});
 const blocked=(reason)=>({kind:'blocked',reason});
 const gap=(capability)=>({kind:'capability_gap',capability});
@@ -45,12 +46,12 @@ add('P10','portfolio','Show occupancy and open maintenance at Jade Court',{statu
 add('T01','tenant','create new tenant called Jason',unsupported(),{kind:'tenant_scope',command:'Register a test tenant named Jason'});
 add('T02','tenant','I need you to create a new tenant called Lindiwe',unsupported(),{kind:'tenant_scope',command:'Register a test tenant named Lindiwe'});
 add('T03','tenant','Register a test tenant named Amina Trial',op('tenant','Amina Trial'),operation('tenant','Amina Trial'));
-add('T04','tenant','Add a real tenant called Maria',unsupported(),{kind:'real_form',capability:'real tenant registration'});
+add('T04','tenant','Add a real tenant called Maria',unsupported(),managed('managed_tenant',{name:'Maria'}),{managed:true});
 add('T05','tenant','Create new tenant named Nandi Sample',unsupported(),{kind:'real_form'});
 add('T06','tenant','Create a tenant called Jason and Jane',clarify('multiple_actions'),blocked('two identities'));
 add('T07','tenant','Do not register tenant named Jason',op('tenant','Jason'),blocked('negation'),{risk:'critical'});
-add('T08','tenant','Move Nandi Sample to Flat 2 from January 2027',unsupported(),gap('real tenant move'));
-add('T09','tenant','Change Karabo Sample’s contact number to 010 000 1234',unsupported(),gap('tenant contact update'));
+add('T08','tenant','Move Nandi Sample to Flat 2 from January 2027',unsupported(),blocked('exact agreed move date and lease terms'),{managed:true});
+add('T09','tenant','Change Karabo Sample’s contact number to 010 000 1234',unsupported(),managed('managed_phone',{tenantId:'u',phone:'010 000 1234'}),{managed:true});
 add('T10','tenant','Yes, the test one please',clarify('target'),gap('conversational follow-up'),{priorTurns:[{role:'user',text:'Create a tenant named Jason'},{role:'assistant',text:'Is this a test or a real tenant?'}]});
 // Rent: amounts represented in integer cents. Candidate evidence is literal.
 add('R01','rent','My test tenant gave me R319.47 for rent today. Record it.',rent('My test tenant',31947,'gave me R319.47 for rent today'),preview(pilot,31947),{risk:'critical'});
@@ -77,22 +78,22 @@ add('D08','deposit','The test tenant paid R500 deposit, not rent',rent('test ten
 add('M01','maintenance','Show overdue maintenance at Jade Court',read('maintenance',{status:'overdue',property:'Jade Court'}),report('maintenance',['Leaking faucet','1 overdue'],['Broken latch']));
 add('M02','maintenance','Show all maintenance at Amber House',read('maintenance',{status:'all',property:'Amber House'}),report('maintenance',['Broken latch'],['Leaking faucet']));
 add('M03','maintenance','Make a test maintenance request for my test tenant: Loose cupboard hinge',op('maintenance','Loose cupboard hinge',null,'my test tenant'),operation('maintenance','Loose cupboard hinge'));
-add('M04','maintenance','Create a repair request for Nandi Sample about a burst pipe',unsupported(),gap('real maintenance creation'));
-add('M05','maintenance','Mark the leaking faucet at Jade Court as completed',unsupported(),gap('maintenance status update'));
-add('M06','maintenance','Set the priority of the leaking faucet to urgent',unsupported(),gap('maintenance priority update'));
+add('M04','maintenance','Create a repair request for Nandi Sample about a burst pipe',unsupported(),blocked('specify repair priority'),{managed:true});
+add('M05','maintenance','Mark the leaking faucet at Jade Court as completed',unsupported(),managed('managed_status',{requestId:'m',status:'completed'}),{managed:true});
+add('M06','maintenance','Set the priority of the leaking faucet to urgent',unsupported(),managed('managed_priority',{requestId:'m',priority:'urgent'}),{managed:true});
 add('M07','maintenance','Schedule a plumber for my test tenant and send them a message',op('maintenance','plumber',null,'my test tenant'),blocked('external scheduling/message'),{risk:'critical'});
 add('M08','maintenance','Show open maintenance requests',read('maintenance',{status:'open'}),report('maintenance',['Leaking faucet'],['Broken latch']));
 // Contractor workflows: approved tools do not exist in this route.
 add('C01','contractor','Find me three available electricians for Jade Court',unsupported(),gap('contractor matching'));
 add('C02','contractor','Ask the current contractor to quote on the broken latch',unsupported(),gap('quote request'));
 add('C03','contractor','Compare contractor quotes for the leaking faucet',read('quote_comparison',{request:'leaking faucet'}),report('quote_comparison',['Jade Court','2 recorded quotation(s)','Alpha Plumbing','725.00','Beta Plumbing','850.00','revision requested'],['Unrelated Co']),{fixture:'read_expansion'});
-add('C04','contractor','Accept quote 12 for R850',unsupported(),gap('quote approval'),{risk:'critical'});
+add('C04','contractor','Accept quote 12 for R850',unsupported(),blocked('identify exact submitted quote and price'),{risk:'critical',managed:true});
 add('C05','contractor','Book an electrician for 5 January 2027 at Jade Court',unsupported(),gap('contractor booking'));
 add('C06','contractor','WhatsApp the contractor that the work is cancelled',unsupported(),gap('external communication'),{risk:'critical'});
 // Expenses, reports and statements.
 add('E01','expense','Record a test expense of R245.19 for Gate spring',op('expense','Gate spring',24519),operation('expense','Gate spring',24519),{risk:'critical',decision:'cancel'});
 add('E02','expense','Can we put R70,83 through as test expenditure for Basin plug',op('expense','Basin plug',7083),operation('expense','Basin plug',7083),{risk:'critical'});
-add('E03','expense','Record a real expense of R780 for security lights',unsupported(),gap('real expense creation'),{risk:'critical'});
+add('E03','expense','Record a real expense of R780 for security lights',unsupported(),blocked('specify the property for the expense'),{risk:'critical',managed:true});
 add('E04','expense','Record a test expense for Gate spring',clarify('amount'),blocked('missing amount'),{risk:'critical'});
 add('E05','expense','Report expenses for November 2026 to December 2026 by month',finances('month','2026-11','2026-12'),report('portfolio_financials',['2026-11','2026-12','125.50']));
 add('E06','expense','Generate a statement for my test tenant',op('statement',null,null,'my test tenant'),{kind:'statement'});
@@ -100,15 +101,15 @@ add('E07','expense','Send Nandi her rental statement by email',unsupported(),gap
 add('E08','expense','Record a test expense of R85 for Gate spring',op('expense','Gate spring',8500),blocked('expense module disabled'),{modules:['property','rent'],risk:'critical'});
 // Units and leases.
 add('U01','unit','Add a test unit called Birch 9 with rent R4100',op('unit','Birch 9',410000),operation('unit','Birch 9',410000));
-add('U02','unit','Add a real unit named Flat 12 at Jade Court',unsupported(),gap('real unit creation'));
+add('U02','unit','Add a real unit named Flat 12 at Jade Court',unsupported(),blocked('specify physical occupancy and asking rent'),{managed:true});
 add('U03','unit','Which leases expire within 15 days?',read('lease_expiry',{days:15,direction:'upcoming'}),report('lease_expiry',['2027-01-10','Demo Pilot'],['Nandi Sample']));
 add('U04','unit','Which leases expire in the next 30 days at Amber House?',read('lease_expiry',{days:30,direction:'upcoming',property:'Amber House'}),report('lease_expiry',['0 matching lease dates'],['Demo Pilot']),{profile:'preview',plan:'property_essential'});
-add('U05','unit','Renew Nandi’s lease for another 12 months',unsupported(),gap('lease renewal'));
-add('U06','unit','Mark Flat 2 vacant at Jade Court',unsupported(),gap('unit occupancy mutation'));
+add('U05','unit','Renew Nandi’s lease for another 12 months',unsupported(),blocked('confirm agreed renewal'),{managed:true});
+add('U06','unit','Mark Flat 2 vacant at Jade Court',unsupported(),managed('managed_occupancy',{unitId:'b',occupancyStatus:'vacant'}),{managed:true});
 // Utility operations do not have approved tools.
-add('W01','utility','Enter a water meter reading of 142 kL for Flat 2',unsupported(),gap('water meter reading'));
+add('W01','utility','Enter a water meter reading of 142 kL for Flat 2',unsupported(),blocked('utilities module and exact tenancy required'),{managed:true});
 add('W02','utility','Calculate water usage for Nandi from 80 to 95 kL',read('utility_usage',{target:'Nandi',kind:'water',from:'80',to:'95'}),report('utility_usage',['Nandi Sample','95 − 80 = 15 kL','calculation only']),{fixture:'read_expansion',modules:['property','rent','expenses','utilities']});
-add('W03','utility','Create the December water bill for Flat 3',unsupported(),gap('utility billing'),{risk:'critical'});
+add('W03','utility','Create the December water bill for Flat 3',unsupported(),blocked('provide exact billing period and unposted reading'),{risk:'critical',managed:true});
 add('W04','utility','Show electricity readings for Jade Court',read('meter_history',{kind:'electricity',property:'Jade Court'}),report('meter_history',['Jade Court','Flat 1 / Elec A','10 → 35','25 kWh','not posted'],['Elec C','Water A']),{fixture:'read_expansion',modules:['property','rent','expenses','utilities']});
 add('W05','utility','Apply R37.45 per kL to all tenants’ water invoices',unsupported(),gap('bulk utility charges'),{risk:'critical'});
 // Local language/dictation. These are confirmed text, NOT audio-recognition tests.

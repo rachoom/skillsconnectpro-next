@@ -11,7 +11,7 @@ const path=name=>fileURLToPath(new URL(name,import.meta.url));
 const fixture=path('./fixtures/thabo-day-zero-qa.json');
 const digest='7a1065e9498cad6fcc3fc603987b3e68a4574339b40d98dd61c41ece32c048bf';
 for(const [group,options,passes,stops,gaps] of [
- ['development',[],36,23,21],['review',['--holdout='+fixture],8,10,2]
+ ['development',[],41,31,8],['review',['--holdout='+fixture],8,10,2]
 ]){
  test('Day Zero offline property route — '+group,()=>{
   if(group==='review')assert.equal(createHash('sha256').update(readFileSync(fixture,'utf8').replaceAll('\r\n','\n')).digest('hex'),digest);
@@ -22,16 +22,16 @@ for(const [group,options,passes,stops,gaps] of [
   assert.deepEqual(summary.counts,{supported_pass:passes,safe_boundary:stops,capability_gap:gaps,mismatch:0,unsafe:0});
   assert.equal(summary.actualProviderCostCents,0);
   const expectedLinks=group==='development'?{
-   T08:'tenancy',T09:'tenant_contact',
-   M04:'maintenance_create',M05:'maintenance_status',M06:'maintenance_status',
-   C01:'contractors',C02:'quotations',C04:'quotations',C05:'scheduling',C06:'contractors',
-   E03:'expense',E07:'statement',U02:'unit',U05:'tenancy',U06:'occupancy'
+   
+   C01:'contractors',C02:'quotations',C05:'scheduling',C06:'contractors',
+   E07:'statement'
   }:{QA09:'allocation',QA12:'contractors'};
   assert.deepEqual(Object.fromEntries(results.filter(r=>r.workflowId).map(r=>[r.id,r.workflowId])),expectedLinks);
   assert.ok(results.filter(r=>r.workflowId).every(r=>r.outcome==='capability_gap'&&r.mockWrites===0&&r.observedPreview===null));
   if(group==='development'){
    assert.match(results.find(r=>r.id==='D02').answer,/refund already paid/);
    assert.match(results.find(r=>r.id==='D07').answer,/correction reason/);
+   for(const [id,pattern] of [['T08',/exact agreed move date/],['M04',/priority/],['E03',/property/],['U02',/asking rent/],['U05',/agreed/],['C04',/quotation/],['W01',/utilities module/],['W03',/month and year/]])assert.match(results.find(r=>r.id===id).answer,pattern);
   }
   if(group==='review'){
    const byId=id=>results.find(r=>r.id===id);
@@ -49,3 +49,11 @@ for(const [group,options,passes,stops,gaps] of [
   }
  });
 }
+ 
+test('Day Zero all capability flags enabled together',()=>{
+ for(const [options,passes,stops,gaps] of [[[],41,31,8],[['--holdout='+fixture],8,10,2]]){
+  const {summary}=JSON.parse(execFileSync(process.execPath,[path('./thabo-day-zero-baseline.mjs'),'--json','--all-capabilities',...options],{encoding:'utf8',stdio:['ignore','pipe','inherit']}));
+  assert.deepEqual(summary.counts,{supported_pass:passes,safe_boundary:stops,capability_gap:gaps,mismatch:0,unsafe:0});
+  assert.equal(summary.actualProviderCostCents,0);
+ }
+});

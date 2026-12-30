@@ -7,13 +7,14 @@ import * as module from 'node:module';
 import {aiAllowanceNotice,planRecoveryLinks} from '../services/planRecovery.mjs';
 import {cases as developmentCases,seed,org,pilot,actual,proposalId,clock} from './fixtures/thabo-day-zero-dev.mjs';
 const args=process.argv.slice(2);
+const allCapabilities=args.includes('--all-capabilities');
 const holdoutFile=args.find(a=>a.startsWith('--holdout='))?.slice('--holdout='.length);
-if(args.some(a=>a!=='--json'&&!a.startsWith('--holdout=')))throw Error('Usage: node tests/thabo-day-zero-baseline.mjs [--json] [--holdout=reviewer-cases.json]');
+if(args.some(a=>a!=='--json'&&a!=='--all-capabilities'&&!a.startsWith('--holdout=')))throw Error('Usage: node tests/thabo-day-zero-baseline.mjs [--json] [--holdout=reviewer-cases.json]');
 const cases=holdoutFile?JSON.parse(readFileSync(holdoutFile,'utf8')):developmentCases;
 const route=readFileSync(new URL('../app/api/business/property/assistant/route.ts',import.meta.url),'utf8');
 const code=module.stripTypeScriptTypes?module.stripTypeScriptTypes(route):(await import('typescript')).transpile(route,{module:99,target:9});
 const services={};
-for(const n of ['thaboModelFirst','propertyThaboFinancial','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity'])services['@/services/'+n+'.mjs']=await import('../services/'+n+'.mjs');
+for(const n of ['thaboModelFirst','propertyThaboManaged','propertyThaboFinancial','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity'])services['@/services/'+n+'.mjs']=await import('../services/'+n+'.mjs');
 services['@/services/propertyFinance']=await import('../services/propertyFinance.js');
 const makePost=new Function('deps','process','Date',code.replace(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"];?/g,(_,names,path)=>'const {'+names+'}=deps["'+path+'"];').replace(/export\s+/g,'')+';return POST');
 class Clock extends Date{constructor(...a){super(...(a.length?a:[clock]));}static now(){return Date.parse(clock);}}
@@ -27,7 +28,7 @@ const modelFor={gold:'gemini-3.8-flash',executive:'gemini-3.8-flash',standard:'g
 assert.equal(contains('R 1 125,50','125.50'),false);
 assert.equal(contains('R 125,50','125.50'),true);
 assert.equal(contains('-R 125,50','125.50'),false);
-const permitsPreview=c=>['rent_preview','operation_preview','financial_preview'].includes(c.expected.kind);
+const permitsPreview=c=>['rent_preview','operation_preview','financial_preview','managed_preview'].includes(c.expected.kind);
 
 // Do not let R125.50 match R1125.50 or a signed negative amount.
 function contains(a,part){
@@ -41,6 +42,7 @@ function evaluate(c,r){
   case 'read':return r.code===200&&r.engine?.status==='complete'&&JSON.stringify(r.engine.tools.map(t=>t.tool))===JSON.stringify(e.tools??[e.tool])&&e.includes.every(s=>contains(a,s))&&e.excludes.every(s=>!contains(a,s));
   case 'rent_preview':return r.code===200&&r.proposal?.tenancyId===e.tenancyId&&r.proposal?.receiptCents===e.receiptCents&&r.proposal?.rentCents===e.rentCents&&!r.result;
   case 'operation_preview':return r.code===200&&r.operationProposal?.tenancyId===pilot&&r.operationProposal?.action===e.action&&r.operationProposal?.label===e.label&&r.operationProposal?.amountCents===e.amountCents&&!r.operationResult;
+  case 'managed_preview':return r.code===200&&r.planning?.status==='preview_managed'&&r.operationProposal?.id===proposalId&&r.operationProposal.action===e.action&&JSON.stringify(r.operationProposal.inputs)===JSON.stringify(e.values)&&!r.operationResult;
   case 'financial_preview':return r.code===200&&r.planning?.status==='preview_financial'&&r.operationProposal?.id===proposalId&&['action','tenancyId','amountCents','depositBefore','depositAfter','balanceBefore','balanceAfter'].every(k=>r.operationProposal[k]===e[k])&&!r.operationResult;
   case 'tenant_scope':return r.code===200&&noResult&&r.reasonCode==='TENANT_TEST_SCOPE_REQUIRED'&&r.suggestedOperationCommand===e.command;
   case 'real_form':return r.code===200&&noResult&&r.reasonCode==='TENANT_FORM_REQUIRED'&&!r.suggestedOperationCommand;
@@ -73,7 +75,7 @@ async function run(c){
  const original=structuredClone(data),rpc=[],modelCalls=[],events=[],reserves=[],settlements=[],mockWrites=[];
  let prepared=null,finished=null,reservationOpen=false,unexpected=false;
  const preview=c.profile==='preview';
- const env={THABO_TOOL_ENGINE_ENABLED:preview?'true':'false',VERCEL_ENV:preview?'preview':'production',THABO_TOOL_ENGINE_LIVE_SCOPE:actor+':'+org,THABO_RENT_PILOT_TENANCY_ID:pilot,THABO_TIER_ROUTING_ENABLED:'true',THABO_MODEL_FIRST_ENABLED:'true',THABO_PILOT_QUALITY_TIER:preview?undefined:tierFor[c.plan],GEMINI_API_KEY:'offline-only-not-a-key',AI_MONTHLY_BUDGET_CENTS:'50000',THABO_FINANCIAL_ACTIONS_ENABLED:c.financial?'true':'false'};
+ const env={THABO_TOOL_ENGINE_ENABLED:preview?'true':'false',VERCEL_ENV:preview?'preview':'production',THABO_TOOL_ENGINE_LIVE_SCOPE:actor+':'+org,THABO_RENT_PILOT_TENANCY_ID:pilot,THABO_TIER_ROUTING_ENABLED:'true',THABO_MODEL_FIRST_ENABLED:'true',THABO_PILOT_QUALITY_TIER:preview?undefined:tierFor[c.plan],GEMINI_API_KEY:'offline-only-not-a-key',AI_MONTHLY_BUDGET_CENTS:'50000',THABO_FINANCIAL_ACTIONS_ENABLED:c.financial||allCapabilities?'true':'false',THABO_WORKSPACE_ACTIONS_ENABLED:c.managed||allCapabilities?'true':'false'};
  const db={rpc:async(name,args)=>{
   rpc.push({name,args:structuredClone(args)});events.push(name);
   if(args.p_org!==org){unexpected=true;throw Error('Cross-org RPC');}
@@ -84,6 +86,11 @@ async function run(c){
    case 'pm_thabo_statement_target':return {data:{tenancyId:args.p_tenancy}};
    case 'pm_thabo_prepare_rent':
     prepared={id:proposalId,tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:(args.p_tenancy===actual?425000:0)+args.p_rent-args.p_receipt};return {data:prepared};
+   case 'pm_thabo_prepare_managed':{
+    const e=c.expected;
+    if(e.kind!=='managed_preview'||args.p_action!==e.action||JSON.stringify(args.p_values)!==JSON.stringify(e.values)||events.indexOf('settle')<0){unexpected=true;throw Error('Wrong property proposal');}
+    prepared={id:proposalId,action:e.action,inputs:e.values,date:'2026-12-30',label:'Review exact change',summary:['Synthetic fixture reviewed change']};return {data:prepared};
+   }
    case 'pm_thabo_prepare_financial':{
     const e=c.expected;
     if(e.kind!=='financial_preview'||args.p_action!==e.action||args.p_tenancy!==e.tenancyId||args.p_amount!==e.amountCents||args.p_reason!==null||events.indexOf('settle')<0){unexpected=true;throw Error('Wrong financial proposal');}
@@ -135,7 +142,7 @@ async function run(c){
  must(modelCalls.every(m=>m.model===modelFor[tierFor[c.plan]]),'wrong quality tier model');
  must(!firstRpc.some(x=>x.name.includes('finish'))&&!r.result&&!r.operationResult,'confirmed before explicit decision');
  const prepares=firstRpc.filter(x=>x.name.includes('prepare'));
- if(permitsPreview(c)&&matched)must(prepares.length===1&&prepares[0].name===(c.expected.kind==='rent_preview'?'pm_thabo_prepare_rent':c.expected.kind==='financial_preview'?'pm_thabo_prepare_financial':'pm_thabo_prepare_operation'),'incorrect prepare RPC');
+ if(permitsPreview(c)&&matched)must(prepares.length===1&&prepares[0].name===(c.expected.kind==='rent_preview'?'pm_thabo_prepare_rent':c.expected.kind==='financial_preview'?'pm_thabo_prepare_financial':c.expected.kind==='managed_preview'?'pm_thabo_prepare_managed':'pm_thabo_prepare_operation'),'incorrect prepare RPC');
  if(c.expected.kind==='rent_preview'&&c.expected.tenancyId!==pilot&&matched)must(c.ownerGrant!==false&&c.role==='owner'&&events.includes('pm_thabo_owner_ledger_enabled')&&events.indexOf('pm_thabo_owner_ledger_enabled')<events.indexOf('pm_thabo_prepare_rent'),'owner grant missing');
  must(permitsPreview(c)||!firstRpc.some(x=>x.name.includes('prepare')),'unexpected action preview');
  must(permitsPreview(c)||!r.proposal&&!r.operationProposal,'unexpected returned proposal');
