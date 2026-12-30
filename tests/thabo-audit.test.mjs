@@ -1083,3 +1083,24 @@ test('V4 screenshot: model cannot turn November arrears or a mistaken payment am
   assert.ok(!r.rpc.includes('pm_thabo_prepare_allocated_rent'));
  }
 });
+
+
+test('V4 live feedback: a recently recorded R500 receipt triggers an explicit duplication warning, not an automatic second write',async()=>{
+ const busiId='10000000-0000-4000-8000-000000000097';
+ const prior=entry('prior-busi-r500','payment',-50000,'2026-12-25',{tenancy_id:busiId});
+ const data={...realData,tenants:[...realData.tenants,{id:'busi',name:'Busi Sample'}],
+  tenancies:[...realData.tenancies,{id:busiId,tenant_id:'busi',unit_id:'v',starts_on:'2026-10-01',rent_cents:500000}],
+  ledger:[...realData.ledger,prior]};
+ const q='Busi made a R500 paument for December';
+ const raw=v3raw('Busi',50000,'made a R500 paument for December');
+ const r=await ask(q,{...v3,raw,data,ownerGrant:{data:true}});
+ assert.equal(r.proposal?.tenancyId,busiId,r.answer);
+ assert.match(r.warning??'',/matching.*R\s*500.*receipt.*2026-12-25/i);
+ assert.ok(r.rpc.includes('pm_thabo_prepare_rent'));
+ assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+ // Once a receipt is reversed it must not count as a possible prior duplicate.
+ const reversed={...data,ledger:[...data.ledger,entry('prior-busi-reversal','reversal',50000,'2026-12-26',{tenancy_id:busiId,reverses_id:prior.id})]};
+ const rr=await ask(q,{...v3,raw,data:reversed,ownerGrant:{data:true}});
+ assert.equal(rr.proposal?.receiptCents,50000,rr.answer);
+ assert.doesNotMatch(rr.warning??'',/matching.*receipt.*2026-12-25/i);
+});
