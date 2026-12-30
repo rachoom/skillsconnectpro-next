@@ -67,7 +67,7 @@ add('R11','rent','My test tenant paid R219.40 for the rent. Would you update the
 add('D01','deposit','Capture a deposit of R1500 for my test tenant',unsupported(),gap('deposit receipt'),{risk:'critical'});
 add('D02','deposit','Refund R300 from Nandi’s deposit',unsupported(),gap('deposit refund'),{risk:'critical'});
 add('D03','deposit','Transfer R100 from my test tenant’s deposit to rent',unsupported(),gap('deposit allocation'),{risk:'critical'});
-add('D04','deposit','What deposit is Nandi holding with us?',unsupported(),gap('deposit balance report'));
+add('D04','deposit','What deposit is Nandi holding with us?',read('deposit_balance',{target:'Nandi'}),report('deposit_balance',['Nandi Sample','1500.00'],['4250.00']),{fixture:'read_expansion'});
 add('D05','deposit','Give Nandi a rental discount of R75',unsupported(),gap('non-cash credit'),{risk:'critical'});
 add('D06','deposit','Credit Nandi’s rent account by R625',clarify('credit'),blocked('credit ambiguity'),{risk:'critical'});
 add('D07','deposit','Reverse Nandi’s most recent rent payment',unsupported(),gap('payment reversal'),{risk:'critical'});
@@ -84,7 +84,7 @@ add('M08','maintenance','Show open maintenance requests',read('maintenance',{sta
 // Contractor workflows: approved tools do not exist in this route.
 add('C01','contractor','Find me three available electricians for Jade Court',unsupported(),gap('contractor matching'));
 add('C02','contractor','Ask the current contractor to quote on the broken latch',unsupported(),gap('quote request'));
-add('C03','contractor','Compare contractor quotes for the leaking faucet',unsupported(),gap('quote comparison'));
+add('C03','contractor','Compare contractor quotes for the leaking faucet',read('quote_comparison',{request:'leaking faucet'}),report('quote_comparison',['Jade Court','2 recorded quotation(s)','Alpha Plumbing','725.00','Beta Plumbing','850.00','revision requested'],['Unrelated Co']),{fixture:'read_expansion'});
 add('C04','contractor','Accept quote 12 for R850',unsupported(),gap('quote approval'),{risk:'critical'});
 add('C05','contractor','Book an electrician for 5 January 2027 at Jade Court',unsupported(),gap('contractor booking'));
 add('C06','contractor','WhatsApp the contractor that the work is cancelled',unsupported(),gap('external communication'),{risk:'critical'});
@@ -106,9 +106,9 @@ add('U05','unit','Renew Nandi’s lease for another 12 months',unsupported(),gap
 add('U06','unit','Mark Flat 2 vacant at Jade Court',unsupported(),gap('unit occupancy mutation'));
 // Utility operations do not have approved tools.
 add('W01','utility','Enter a water meter reading of 142 kL for Flat 2',unsupported(),gap('water meter reading'));
-add('W02','utility','Calculate water usage for Nandi from 80 to 95 kL',unsupported(),gap('utility usage calculation'));
+add('W02','utility','Calculate water usage for Nandi from 80 to 95 kL',read('utility_usage',{target:'Nandi',kind:'water',from:'80',to:'95'}),report('utility_usage',['Nandi Sample','95 − 80 = 15 kL','calculation only']),{fixture:'read_expansion',modules:['property','rent','expenses','utilities']});
 add('W03','utility','Create the December water bill for Flat 3',unsupported(),gap('utility billing'),{risk:'critical'});
-add('W04','utility','Show electricity readings for Jade Court',unsupported(),gap('meter history'));
+add('W04','utility','Show electricity readings for Jade Court',read('meter_history',{kind:'electricity',property:'Jade Court'}),report('meter_history',['Jade Court','Flat 1 / Elec A','10 → 35','25 kWh','not posted'],['Elec C','Water A']),{fixture:'read_expansion',modules:['property','rent','expenses','utilities']});
 add('W05','utility','Apply R37.45 per kL to all tenants’ water invoices',unsupported(),gap('bulk utility charges'),{risk:'critical'});
 // Local language/dictation. These are confirmed text, NOT audio-recognition tests.
 add('L01','language','Watter eenhede staan leeg by Jade Court?',read('occupancy',{property:'Jade Court'},'af'),report('occupancy',['Flat 2'],['Amber House']));

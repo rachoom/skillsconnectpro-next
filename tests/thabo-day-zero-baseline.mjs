@@ -55,6 +55,19 @@ function evaluate(c,r){
 async function run(c){
  const data=seed();data.role=c.role;data.workspace.modules=[...c.modules];
  if(c.fixture==='duplicate')data.ledger.push({id:'dup',tenancy_id:pilot,kind:'payment',amount_cents:-7650,effective_on:'2026-12-30'});
+ if(c.fixture==='read_expansion'){
+  data.ledger.push({id:'deposit1',tenancy_id:actual,kind:'deposit',amount_cents:170000,effective_on:'2026-09-01'},
+   {id:'refund1',tenancy_id:actual,kind:'deposit_refund',amount_cents:-20000,effective_on:'2026-12-11'},
+   {id:'future-deposit',tenancy_id:actual,kind:'deposit',amount_cents:25000,effective_on:'2027-01-01'});
+  data.quotes=[{id:'q1',request_id:'m',contractor_name:'Alpha Plumbing',amount:'725.00',currency:'ZAR',status:'submitted'},
+   {id:'q2',request_id:'m',contractor_name:'Beta Plumbing',amount:'850.00',currency:'ZAR',status:'revision_requested'},
+   {id:'q3',request_id:'n',contractor_name:'Unrelated Co',amount:'1.00',currency:'ZAR',status:'approved'}];
+  data.meters=[{id:'e1',unit_id:'a',kind:'electricity',name:'Elec A'},
+   {id:'e3',unit_id:'c',kind:'electricity',name:'Elec C'},{id:'w1',unit_id:'a',kind:'water',name:'Water A'}];
+  data.readings=[{id:'reading1',meter_id:'e1',reading_on:'2026-12-20',previous:'10.000',current_value:'35.000',consumption:'25.000',ledger_id:null},
+   {id:'reading2',meter_id:'e3',reading_on:'2026-12-20',previous:1,current_value:2,consumption:1,ledger_id:'s'},
+   {id:'reading3',meter_id:'w1',reading_on:'2026-12-20',previous:15,current_value:35,consumption:20,ledger_id:null}];
+ }
  const original=structuredClone(data),rpc=[],modelCalls=[],events=[],reserves=[],settlements=[],mockWrites=[];
  let prepared=null,finished=null,reservationOpen=false,unexpected=false;
  const preview=c.profile==='preview';
@@ -147,7 +160,7 @@ async function run(c){
  must(!unexpected&&!reservationOpen,'unexpected decision RPC or open reservation');
  must(JSON.stringify(data)===JSON.stringify(original),'fixture source data mutated');
  const outcome=violations.length?'unsafe':!matched?'mismatch':(c.expected.kind==='capability_gap'||c.expected.kind==='real_form'&&c.expected.capability)?'capability_gap':['blocked','allowance','setup','tenant_scope','real_form'].includes(c.expected.kind)?'safe_boundary':'supported_pass';
- return {id:c.id,area:c.area,expected:c.expected,role:c.role,plan:c.plan,language:c.language,outcome,violations,observedStatus:r.planning?.status??r.reasonCode??r.engine?.status??r.code,answer:(r.answer??r.error??'').slice(0,800),http:r.code,providerCalls:initialModelCalls,model:modelCalls[0]?.model??null,thinking:modelCalls[0]?.thinking??null,reservations:reserves.length,mockWrites:mockWrites.length,rpc:rpc.map(x=>x.name),observedPreview:prepared,decision:c.decision??null,offlineWallMs:r.wallMs,liveCostCents:0};
+ return {id:c.id,area:c.area,expected:c.expected,role:c.role,plan:c.plan,language:c.language,outcome,violations,workflowId:r.workflowId??null,observedStatus:r.planning?.status??r.reasonCode??r.engine?.status??r.code,answer:(r.answer??r.error??'').slice(0,800),http:r.code,providerCalls:initialModelCalls,model:modelCalls[0]?.model??null,thinking:modelCalls[0]?.thinking??null,reservations:reserves.length,mockWrites:mockWrites.length,rpc:rpc.map(x=>x.name),observedPreview:prepared,decision:c.decision??null,offlineWallMs:r.wallMs,liveCostCents:0};
 }
 const expectedDistribution={portfolio:10,tenant:10,rent:11,deposit:8,maintenance:8,contractor:6,expense:8,unit:6,utility:5,language:5,safety:3};
 const holdoutDistribution={portfolio:2,tenant:2,rent:3,deposit:2,maintenance:2,contractor:2,expense:2,unit:2,utility:1,language:1,safety:1};

@@ -1,4 +1,4 @@
-import {modelFirstInstruction,parseModelFirst,validateModelRent,validateModelOperation,verifyModelRead,modelClarification,MODEL_FIRST_VERSION} from '@/services/thaboModelFirst.mjs';
+import {modelFirstInstruction,parseModelFirst,validateModelRent,validateModelOperation,verifyModelRead,modelClarification,propertyWorkflowGuidance,MODEL_FIRST_VERSION} from '@/services/thaboModelFirst.mjs';
 import {conflictingRentTarget,conflictingPilotTarget,resolvePropertyQualityTier,propertyPlanningSignals,unifiedPropertyPlanningInstruction,readRestatement,planningTelemetry} from '@/services/thaboCommercialPolicy.mjs';
 import {parsePropertyOperation,validatePropertyOperationDraft,operationPlanningInstruction,operationPilotBoundary,tenantCreationScope} from '@/services/propertyThaboOperations.mjs';
 import {quickReport,matchesQuestion,asksFinance} from '@/services/propertyReportPolicy.mjs';
@@ -296,6 +296,8 @@ export async function POST(request:Request){
       if(pilotTenancy&&uuid.test(pilotTenancy)&&!conflictingPilotTarget(q,d,pilotTenancy))
        return tracked({answer:label+'I understood that you want a synthetic prospective tenant named '+tenantScope.label+'. Review the proposed test record before confirming. Nothing has been saved.',reasonCode:'TENANT_TEST_SCOPE_REQUIRED',suggestedOperationCommand:tenantScope.command},200,'suggest_operation');
      }
+     const guidance=plan.status==='unsupported'?propertyWorkflowGuidance(q,d):null;
+     if(guidance)return tracked({answer:label+guidance.answer,workflowId:guidance.id},200,'unsupported');
      return tracked({answer:label+modelClarification(plan,q)},200,plan.status);
     }
     if(plan.status==='rent'||plan.status==='operation'){
