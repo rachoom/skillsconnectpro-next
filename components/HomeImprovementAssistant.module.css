@@ -533,3 +533,29 @@
 .expandedAssistant .assistantPrivacy { font-size:.76rem; }
 :global(html[data-scp-theme='light']) .expandedAssistant { background:#f8f8f2; color:#23352a; --assistant-line:#b4c3ba; --assistant-muted:#4f6657; }
 @media(max-width:640px) { .liveTranscript p { font-size:.95rem; } .assistantToolbar button { padding:6px 8px; } .expandedAssistant { gap:8px; } }
+
+/* Voice instructions must be reviewed and editable before navigation or any tool call. */
+.assistantSpeechReview {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--scp-glow-mid, #d4a21c);
+  border-radius: 10px;
+  background: rgba(208, 161, 57, .09);
+  color: inherit;
+  font-size: .83rem;
+  line-height: 1.45;
+}
+.assistantSpeechReview > div { display: flex; gap: 9px; flex-wrap: wrap; }
+.assistantSpeechReview button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--assistant-line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.assistantSpeechReview button:focus-visible { outline: 2px solid var(--scp-glow-mid); outline-offset: 2px; }

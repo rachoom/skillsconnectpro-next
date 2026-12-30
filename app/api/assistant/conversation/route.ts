@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     // Also recovers old browser tabs that still run the pre-navigation client.
     // No arbitrary model path is trusted and no protected data is exposed.
     if (!photo) {
-      const destination = matchAssistantNavigation(turns.at(-1)!.text);
+      const destination = matchAssistantNavigation(turns.at(-1)!.text, turns.slice(0, -1));
       const action = assistantNavigationAction(destination);
       if (destination && action) {
         return guided(turns, { answer: {
