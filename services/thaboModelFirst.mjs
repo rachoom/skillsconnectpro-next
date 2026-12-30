@@ -1,3 +1,5 @@
+export {propertyWorkflowGuidance} from './propertyThaboWorkflow.mjs';
+import {expansionMatches} from './propertyThaboReadExpansion.mjs';
 import {tenantCreationScope} from './propertyThaboOperations.mjs';
 import {unsafePilotAction} from './propertyActionSafety.mjs';
 import {isPilotTenantAlias} from './propertyRentExecution.mjs';
@@ -246,7 +248,14 @@ export function verifyModelRead(d,context){
  let calls;
  try{calls=validateToolPlan(JSON.stringify({status:'plan',calls:d.calls}),propertyToolRegistry).calls;}catch{return invalid('I could not verify the requested report. No changes made.');}
  if(calls.some(c=>!propertyToolRegistry[c.tool].allowed(context)))return {...invalid('One or more reports are not available under your workspace permissions. No changes made.'),denied:true};
+ const extension=calls.some(c=>['deposit_balance','quote_comparison','meter_history','utility_usage'].includes(c.tool));
+ if(extension){
+  if(calls.length!==1||!expansionMatches(calls[0].tool,calls[0].args,question))return invalid('I could not verify the complete request, target and details for this report. No changes made.');
+  return {raw:JSON.stringify({status:'plan',calls}),accounts:Object.create(null)};
+ }
  const q=norm(question);
+ // Do not substitute a generic report for the newly supported narrow read requests.
+ if(/\b(?:deposit balance|deposit is .+ holding with us|how much deposit|(?:compare|show|list|view) (?:the )?(?:recorded )?(?:contractor )?quot(?:es|ations)|(?:water|electricity) (?:meter )?(?:readings|reading history|meter history|usage|consumption))\b/iu.test(q))return invalid('Please specify the exact deposit, quotation or utility report. No changes made.');
  if(/\b(?:except|excluding|exclude|omit|without|instead of|behalwe|uitgesluit|sonder|ungafaki)\b/iu.test(q))return invalid('The requested exclusion is not supported by the reports. No changes made.');
  // Known write commands must not silently turn into an unrelated read.
  if(!readQuestion.test(q)&&(/\b(?:record|capture|post|register|create|update|credit|waive|refund|delete|send|boek|registreer|skep|voeg|rekota|ngolisa|qopha)\b/iu.test(q)||amounts(q).length&&paidSignal.test(q)))return invalid('Please clarify whether you want to view records or prepare an action. No changes made.');

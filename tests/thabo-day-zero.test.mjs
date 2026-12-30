@@ -11,7 +11,7 @@ const path=name=>fileURLToPath(new URL(name,import.meta.url));
 const fixture=path('./fixtures/thabo-day-zero-qa.json');
 const digest='7a1065e9498cad6fcc3fc603987b3e68a4574339b40d98dd61c41ece32c048bf';
 for(const [group,options,passes,stops,gaps] of [
- ['development',[],29,21,30],['review',['--holdout='+fixture],8,10,2]
+ ['development',[],33,21,26],['review',['--holdout='+fixture],8,10,2]
 ]){
  test('Day Zero offline property route — '+group,()=>{
   if(group==='review')assert.equal(createHash('sha256').update(readFileSync(fixture,'utf8').replaceAll('\r\n','\n')).digest('hex'),digest);
@@ -21,6 +21,14 @@ for(const [group,options,passes,stops,gaps] of [
   assert.equal(results.length,passes+stops+gaps);
   assert.deepEqual(summary.counts,{supported_pass:passes,safe_boundary:stops,capability_gap:gaps,mismatch:0,unsafe:0});
   assert.equal(summary.actualProviderCostCents,0);
+  const expectedLinks=group==='development'?{
+   T08:'tenancy',T09:'tenant_contact',D01:'deposit',D02:'deposit',D03:'allocation',D05:'credit',D07:'reversal',
+   M04:'maintenance_create',M05:'maintenance_status',M06:'maintenance_status',
+   C01:'contractors',C02:'quotations',C04:'quotations',C05:'scheduling',C06:'contractors',
+   E03:'expense',E07:'statement',U02:'unit',U05:'tenancy',U06:'occupancy'
+  }:{QA09:'allocation',QA12:'contractors'};
+  assert.deepEqual(Object.fromEntries(results.filter(r=>r.workflowId).map(r=>[r.id,r.workflowId])),expectedLinks);
+  assert.ok(results.filter(r=>r.workflowId).every(r=>r.outcome==='capability_gap'&&r.mockWrites===0&&r.observedPreview===null));
   if(group==='review'){
    const byId=id=>results.find(r=>r.id===id);
    for(const id of ['QA04','QA08','QA10','QA13','QA14','QA17','QA18']){

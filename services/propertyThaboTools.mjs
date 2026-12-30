@@ -1,4 +1,5 @@
 import {ledgerSummary} from './propertyFinance.js';
+import {expansionCatalogue,expansionTools} from './propertyThaboReadExpansion.mjs';
 import {portfolioOccupancy} from './propertyAnswers.mjs';
 import {rentalAccountSummary} from './propertyRentalAccount.mjs';
 import {reportLanguage,reportTarget} from './propertyReportPolicy.mjs';
@@ -113,6 +114,7 @@ function financialRows(d,sites,start,end,map,expensesEnabled,expenseIndex){
 }
 const financialLine=(label,v,exp)=>label+' — rent '+money(v.rent)+', other charges '+money(v.other)+', recorded payments '+money(v.paid)+', credits '+money(v.credit)+(exp?', recorded expenses '+money(v.expense)+', payments less expenses '+money(v.paid-v.expense):'')+', opening outstanding '+money(v.opening)+', closing outstanding '+money(v.outstanding)+', overdue '+money(v.overdue);
 export const propertyToolRegistry=Object.freeze({
+ ...expansionTools({links,ledgerSummary,money}),
  rental_account:{
   mode:'read',allowed:c=>propertyAccess(c)&&finance(c),
   validate:a=>args(a,{target:nameValue,month:monthValue}),
@@ -204,6 +206,7 @@ export const propertyToolRegistry=Object.freeze({
  },
 });
 export const propertyPlannerCatalogue=Object.freeze([
+ ...expansionCatalogue,
  'rental_account {target: exact tenant full name or property / unit, month: YYYY-MM} — tenant charges, payments, opening and closing balances',
  'portfolio_financials {startMonth: YYYY-MM, endMonth: YYYY-MM, groupBy: month|property, property?: exact property name} — financial comparison; up to 12 months; recorded payments, expenses, outstanding, not profit',
  'occupancy {property?: exact property name} — CURRENT occupancy and vacancies only',
