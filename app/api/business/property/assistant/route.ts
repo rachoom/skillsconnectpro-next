@@ -1,6 +1,6 @@
 import {modelFirstInstruction,parseModelFirst,validateModelRent,validateModelOperation,verifyModelRead,modelClarification,MODEL_FIRST_VERSION} from '@/services/thaboModelFirst.mjs';
 import {conflictingRentTarget,conflictingPilotTarget,resolvePropertyQualityTier,propertyPlanningSignals,unifiedPropertyPlanningInstruction,readRestatement,planningTelemetry} from '@/services/thaboCommercialPolicy.mjs';
-import {parsePropertyOperation,validatePropertyOperationDraft,operationPlanningInstruction,operationPilotBoundary} from '@/services/propertyThaboOperations.mjs';
+import {parsePropertyOperation,validatePropertyOperationDraft,operationPlanningInstruction,operationPilotBoundary,tenantCreationScope} from '@/services/propertyThaboOperations.mjs';
 import {quickReport,matchesQuestion,asksFinance} from '@/services/propertyReportPolicy.mjs';
 import {executeToolPlan,THABO_ENGINE_VERSION} from '@/services/thaboToolEngine.mjs';
 import {propertyToolRegistry,propertyPlanningInstruction,propertyPlannerCatalogue} from '@/services/propertyThaboTools.mjs';
@@ -124,6 +124,20 @@ export async function POST(request:Request){
  if(operationDecision&&!controlledLive)return reply({error:'Test operations are not enabled for this account and workspace.'},403);
  if(reviewOperation&&!controlledLive)return reply({error:'The test operation pilot is not enabled for this workspace. No changes made.'},403);
  if(b.reviewSuggestedRent===true&&!controlledLive)return reply({error:'The rental action pilot is not enabled for this workspace. No changes made.'},403);
+ // A prospective tenant request without test scope is a question, not an
+ // unsupported task. Make the pilot boundary actionable without inventing a
+ // synthetic instruction or creating a real customer record. Choosing the
+ // explicit test review runs the existing deterministic preview route.
+ const tenantScope=!operationDecision&&!reviewOperation&&b.reviewSuggestedRent!==true?tenantCreationScope(q):null;
+ if(tenantScope&&tenantScope.scope!=='test'&&['owner','manager'].includes(d.role)){
+  if(controlledLive&&tenantScope.scope==='unspecified'){
+   const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
+   if(!pilotTenancy||!uuid.test(pilotTenancy))return reply({error:'The designated test tenancy is not configured. No changes made.'},503);
+   if(conflictingPilotTarget(q,d,pilotTenancy))return reply({answer:'A named record may already exist or refer to another property. Review your tenant records first. No changes made.',reasonCode:'TENANT_FORM_REQUIRED'});
+   return reply({answer:'I understood: create a prospective tenant named '+tenantScope.name+'. Is this a test or a real tenant? In the controlled pilot I can prepare '+tenantScope.label+' as a synthetic test record. Choose Review test tenant to check the exact details before confirming, or open tenant registration for a real record. Nothing has been saved.',reasonCode:'TENANT_TEST_SCOPE_REQUIRED',suggestedOperationCommand:tenantScope.command});
+  }
+  return reply({answer:'I understood: create a prospective tenant named '+tenantScope.name+'. Automated real tenant creation is not enabled in this pilot. Open tenant registration to review and add the real tenant. No changes made.',reasonCode:'TENANT_FORM_REQUIRED'});
+ }
  // Phase 2 is enabled only for the existing exact production pilot. Existing
  // rent confirmation RPC and all legacy accounts remain unchanged.
  if(controlledLive&&!modelFirstQuestion){
@@ -276,7 +290,14 @@ export async function POST(request:Request){
    if(modelFirstQuestion){
     const plan=parseModelFirst(raw,q);
     if(!plan)return tracked({answer:label+modelClarification(null,q)},200,'invalid_plan');
-    if(plan.status==='clarify'||plan.status==='unsupported')return tracked({answer:label+modelClarification(plan,q)},200,plan.status);
+    if(plan.status==='clarify'||plan.status==='unsupported'){
+     if(controlledLive&&tenantScope?.scope==='test'&&['owner','manager'].includes(d.role)){
+      const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
+      if(pilotTenancy&&uuid.test(pilotTenancy)&&!conflictingPilotTarget(q,d,pilotTenancy))
+       return tracked({answer:label+'I understood that you want a synthetic prospective tenant named '+tenantScope.label+'. Review the proposed test record before confirming. Nothing has been saved.',reasonCode:'TENANT_TEST_SCOPE_REQUIRED',suggestedOperationCommand:tenantScope.command},200,'suggest_operation');
+     }
+     return tracked({answer:label+modelClarification(plan,q)},200,plan.status);
+    }
     if(plan.status==='rent'||plan.status==='operation'){
      if(!controlledLive)return tracked({answer:label+'This action requires the approved pilot account. No changes made.'},403,'denied');
      const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;

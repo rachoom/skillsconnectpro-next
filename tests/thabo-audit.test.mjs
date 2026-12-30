@@ -958,3 +958,54 @@ test('V3 generic housing reference in a designated receipt cannot erase a specif
   assert.ok(!r.proposal&&!r.rpc.includes('pm_thabo_prepare_rent'),r.answer);
  }
 });
+
+// Screenshot regression: "create new tenant called Jason" is intent
+// understood, test-or-real clarified, then the existing proposal/confirm flow.
+test('natural tenant creation asks test scope and preserves exact name through a verified preview and confirmation',async()=>{
+ const q='create new tenant called Jason';
+ const r=await ask(q,{...v3,raw:'{"status":"unsupported","language":"en","reason":"unsupported"}'});
+ assert.equal(r.code,200);assert.equal(r.reasonCode,'TENANT_TEST_SCOPE_REQUIRED');
+ assert.equal(r.suggestedOperationCommand,'Register a test tenant named Jason');
+ assert.match(r.answer,/prospective tenant named Jason/);assert.match(r.answer,/Thabo Test Jason/);
+ assert.match(r.answer,/Nothing has been saved/);assert.deepEqual(r.rpc,[pilotStatus]);
+ assert.equal(r.calls.length,0);assert.equal(r.reserved.length,0);assert.equal(r.operationProposal,undefined);
+ const review=await ask(r.suggestedOperationCommand,{...v3,body:{reviewSuggestedOperation:true}});
+ assert.equal(review.operationProposal?.action,'tenant');assert.equal(review.operationProposal?.label,'Thabo Test Jason');
+ assert.deepEqual(review.rpc,[pilotStatus,'pm_thabo_prepare_operation']);assert.equal(review.calls.length,0);
+ assert.equal(review.operationResult,undefined);
+ const saved=await ask(r.suggestedOperationCommand,{...v3,body:{operationId:review.operationProposal.id,operationDecision:'confirm'},opFinish:{data:{status:'recorded',id:org,action:'tenant',label:'Thabo Test Jason'}}});
+ assert.equal(saved.operationResult?.label,'Thabo Test Jason');assert.deepEqual(saved.rpc,[pilotStatus,'pm_thabo_finish_operation']);assert.equal(saved.calls.length,0);
+ const ui=readFileSync(new URL('../app/business/property/property-portal.tsx',import.meta.url),'utf8');
+ assert.match(ui,/TENANT_TEST_SCOPE_REQUIRED'\?'Review test tenant'/);assert.match(ui,/Open tenant registration/);
+});
+test('unlabelled tenant synonyms clarify scope without executing; explicit real tenant opens form only',async()=>{
+ for(const q of ['I need you to create a new tenant called Jason','Thabo, please register a prospective tenant named Jason','Could you add a renter called Jason?']){
+  const r=await ask(q,v3);
+  assert.equal(r.suggestedOperationCommand,'Register a test tenant named Jason',q);
+  assert.equal(r.operationProposal,undefined);assert.equal(r.calls.length,0);
+ }
+ const real=await ask('Add a real tenant called Jason',v3);
+ assert.equal(real.reasonCode,'TENANT_FORM_REQUIRED');assert.equal(real.suggestedOperationCommand,undefined);
+ assert.match(real.answer,/No changes made/);assert.deepEqual(real.rpc,[pilotStatus]);
+});
+test('tenant scope clarification never gives a preview for an ambiguous or denied instruction',async()=>{
+ const unsupported='{"status":"unsupported","language":"en","reason":"unsupported"}';
+ for(const q of ['Do not create a tenant called Jason','Create a new tenant called Jason and Jane','Create a tenant called Jason at Fern Lodge','Create a tenant called Jason with rent R4500','How do I create a tenant named Jason?','Create a tenant called Jason and send him an email']){
+  const r=await ask(q,{...v3,raw:unsupported});
+  assert.equal(r.suggestedOperationCommand,undefined,q);assert.equal(r.operationProposal,undefined,q);
+  assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')),q);
+ }
+ for(const opts of [{uid:'other-account'},{pilot:{data:false}},{data:{...feedbackData,role:'finance'}},{data:{...feedbackData,role:'viewer'}},{allowedOrg:'different'}]){
+  const r=await ask('Create new tenant called Jason',{...v3,raw:unsupported,...opts});
+  assert.equal(r.suggestedOperationCommand,undefined);assert.equal(r.operationProposal,undefined);
+  assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
+ }
+ const conflict=await ask('Create a tenant named River Sample',{...v3,data:realData,raw:unsupported});
+ assert.equal(conflict.reasonCode,'TENANT_FORM_REQUIRED');assert.equal(conflict.suggestedOperationCommand,undefined);
+});
+test('explicitly synthetic tenant command recovers a safe review when AI returns unsupported, never a fabricated success',async()=>{
+ const r=await ask('Thabo, create a test tenant called Jason',{...v3,raw:'{"status":"unsupported","language":"en","reason":"unsupported"}'});
+ assert.equal(r.code,200);assert.equal(r.calls.length,1);
+ assert.equal(r.suggestedOperationCommand,'Register a test tenant named Jason');
+ assert.equal(r.operationProposal,undefined);assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
+});

@@ -58,6 +58,35 @@ const testTarget=/^(?:my test tenant|our test tenant|the test tenant|Thabo Test 
 const explicitMoney=/(?<![\p{L}\d.,-])(?:R\s*|ZAR\s*)(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?(?![\d.,])/giu;
 const pilotOnly='This pilot can only prepare clearly labelled synthetic test records for the designated test property or tenancy. I cannot create or change real customer records. Use the authorised workspace forms for real records. No changes made.';
 const clarifyFields='Please clarify the single test task, its exact name or description, and (for a unit or expense) the exact rand amount. No changes made.';
+/**
+ * Resolve only a simple, single prospective-tenant instruction whose scope is
+ * missing. This is a clarification, not a permission to run a tool. Do not
+ * rewrite explicitly real requests, or drop contact details / property / unit
+ * qualifiers / multiple tasks. The existing test parser and DB preview still
+ * have to independently accept any eventual, explicitly chosen test command.
+ * @param {string} question
+ * @returns {{scope:'unspecified'|'real'|'test',name:string,command:string,label:string}|null}
+ */
+export function tenantCreationScope(question){
+ const q=String(question).trim().replace(/[.!?]$/,'').trim();
+ if(!q||q.length>500||unsafePilotAction(q))return null;
+ const match=q.match(/^(?:(?:hi|hey|hello)\s+)?(?:thabo[, ]+)?(?:please\s+)?(?:(?:can|could|would) you\s+|i (?:need|want|would like) (?:you )?to\s+)?(?:please\s+)?(?:create|add|register)\s+(?:(?:a|an|the)\s+)?(?:new\s+)?(?:prospective\s+)?(?:(test|demo|pilot|real|actual)\s+)?(?:tenant|renter)\s+(?:(?:named|called)\s+)?(.+?)$/iu);
+ if(!match)return null;
+ const name=match[2].trim().replace(/^Thabo Test /i,'');
+ // Preserve exact names; never interpret a target, date, financial amount,
+ // second instruction or a record's additional fields as part of a name.
+ if(!/^[\p{L}][\p{L} ._-]{2,99}$/u.test(name)||name.split(/\s+/).length>5||
+    /\b(?:and|or|also|then|plus|with|without|for|at|in|on|to|from|of|as|under|using|please|tenant|renter|unit|flat|property|lease|rent|payment|phone|email|contact|create|add|register|record|link|move|send|delete|real|actual|test|demo|pilot)\b/iu.test(name)||
+    unsafePilotAction(name)||unsupported.test(name))return null;
+ const canonical=label(name);
+ const command='Register a test tenant named '+name;
+ const parsed=parsePropertyOperation(command);
+ if(!canonical||parsed.status!=='prepare'||parsed.action!=='tenant'||parsed.values.label!==canonical)return null;
+ const requested=(match[1]??'').toLowerCase();
+ const scope=/^(?:real|actual)$/.test(requested)?'real':requested?'test':'unspecified';
+ return {scope,name,command,label:canonical};
+}
+
 /** @param {string} question */
 export function canInterpretPropertyOperation(question){
  return !unsafePilotAction(question)&&testScope.test(question)&&(writeSignal.test(question)||(actionSignals.statement.test(question)&&/\b(?:open|show|download)\b/i.test(question)))&&!unsupported.test(question)&&
