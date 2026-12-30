@@ -1009,3 +1009,39 @@ test('explicitly synthetic tenant command recovers a safe review when AI returns
  assert.equal(r.suggestedOperationCommand,'Register a test tenant named Jason');
  assert.equal(r.operationProposal,undefined);assert.ok(!r.rpc.some(x=>x.includes('prepare')||x.includes('finish')));
 });
+
+// Day Zero P09/E05: a grouping phrase is not an unnamed property. Do not
+// relax unknown scope, date, exclusion or grouping checks to make reports pass.
+test('Day Zero: valid portfolio financial grouping and explicit periods reach exact calculations',async()=>{
+ for(const [question,args] of [
+  ['Compare recorded income and expenses by property for December 2026',{startMonth:'2026-12',endMonth:'2026-12',groupBy:'property'}],
+  ['Report expenses for November 2026 to December 2026 by month',{startMonth:'2026-11',endMonth:'2026-12',groupBy:'month'}],
+  ['Show expenses by building',{startMonth:'2026-12',endMonth:'2026-12',groupBy:'property'}],
+ ]){
+  const r=await ask(question,{...v3,raw:v3Report('portfolio_financials',args)});
+  assert.equal(r.engine?.status,'complete',r.answer);assert.equal(r.engine.tools[0].tool,'portfolio_financials');
+  assert.ok(!r.proposal&&!r.operationProposal&&!r.rpc.some(n=>n.includes('prepare')||n.includes('finish')));
+  assert.match(r.answer,/Recorded portfolio finances/);
+ }
+});
+test('Day Zero: grouping cannot mask unknown property, dropped qualifier, mismatched date or group',async()=>{
+ const canonical={startMonth:'2026-12',endMonth:'2026-12',groupBy:'property'};
+ for(const [question,args] of [
+  ['Show expenses by property at Pine Plaza',canonical],
+  ['Show expenses by property Pine Plaza',canonical],
+  ['Show expenses by property for Pine 2026',canonical],
+  ['Show expenses by property for Pine Plaza',canonical],
+  ['Show expenses by month at Pine Plaza',{...canonical,groupBy:'month'}],
+  ['Show expenses by property at Fern Lodge',canonical],
+  ['Show expenses by property excluding Fern Lodge',canonical],
+  ['Show expenses by property for December',canonical],
+  ['Show expenses by property for November 2026',canonical],
+  ['Show expenses by property for December 2026',{...canonical,groupBy:'month'}],
+  ['Show expenses by month for December 2026',canonical],
+ ]){
+  const r=await ask(question,{...v3,raw:v3Report('portfolio_financials',args)});
+  assert.equal(r.engine?.status,'clarify',question+' '+r.answer);assert.deepEqual(r.engine.tools,[]);
+  assert.doesNotMatch(r.answer,/Recorded portfolio finances/);
+  assert.ok(!r.rpc.some(n=>n.includes('prepare')||n.includes('finish')));
+ }
+});
