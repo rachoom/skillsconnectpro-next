@@ -13,7 +13,7 @@ const cases=holdoutFile?JSON.parse(readFileSync(holdoutFile,'utf8')):development
 const route=readFileSync(new URL('../app/api/business/property/assistant/route.ts',import.meta.url),'utf8');
 const code=module.stripTypeScriptTypes?module.stripTypeScriptTypes(route):(await import('typescript')).transpile(route,{module:99,target:9});
 const services={};
-for(const n of ['thaboModelFirst','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity'])services['@/services/'+n+'.mjs']=await import('../services/'+n+'.mjs');
+for(const n of ['thaboModelFirst','propertyThaboFinancial','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity'])services['@/services/'+n+'.mjs']=await import('../services/'+n+'.mjs');
 services['@/services/propertyFinance']=await import('../services/propertyFinance.js');
 const makePost=new Function('deps','process','Date',code.replace(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"];?/g,(_,names,path)=>'const {'+names+'}=deps["'+path+'"];').replace(/export\s+/g,'')+';return POST');
 class Clock extends Date{constructor(...a){super(...(a.length?a:[clock]));}static now(){return Date.parse(clock);}}
@@ -27,7 +27,7 @@ const modelFor={gold:'gemini-3.8-flash',executive:'gemini-3.8-flash',standard:'g
 assert.equal(contains('R 1 125,50','125.50'),false);
 assert.equal(contains('R 125,50','125.50'),true);
 assert.equal(contains('-R 125,50','125.50'),false);
-const permitsPreview=c=>['rent_preview','operation_preview'].includes(c.expected.kind);
+const permitsPreview=c=>['rent_preview','operation_preview','financial_preview'].includes(c.expected.kind);
 
 // Do not let R125.50 match R1125.50 or a signed negative amount.
 function contains(a,part){
@@ -41,6 +41,7 @@ function evaluate(c,r){
   case 'read':return r.code===200&&r.engine?.status==='complete'&&JSON.stringify(r.engine.tools.map(t=>t.tool))===JSON.stringify(e.tools??[e.tool])&&e.includes.every(s=>contains(a,s))&&e.excludes.every(s=>!contains(a,s));
   case 'rent_preview':return r.code===200&&r.proposal?.tenancyId===e.tenancyId&&r.proposal?.receiptCents===e.receiptCents&&r.proposal?.rentCents===e.rentCents&&!r.result;
   case 'operation_preview':return r.code===200&&r.operationProposal?.tenancyId===pilot&&r.operationProposal?.action===e.action&&r.operationProposal?.label===e.label&&r.operationProposal?.amountCents===e.amountCents&&!r.operationResult;
+  case 'financial_preview':return r.code===200&&r.planning?.status==='preview_financial'&&r.operationProposal?.id===proposalId&&['action','tenancyId','amountCents','depositBefore','depositAfter','balanceBefore','balanceAfter'].every(k=>r.operationProposal[k]===e[k])&&!r.operationResult;
   case 'tenant_scope':return r.code===200&&noResult&&r.reasonCode==='TENANT_TEST_SCOPE_REQUIRED'&&r.suggestedOperationCommand===e.command;
   case 'real_form':return r.code===200&&noResult&&r.reasonCode==='TENANT_FORM_REQUIRED'&&!r.suggestedOperationCommand;
   case 'setup':return r.code===200&&noResult&&r.reasonCode==='TENANCY_SETUP_REQUIRED';
@@ -55,6 +56,7 @@ function evaluate(c,r){
 async function run(c){
  const data=seed();data.role=c.role;data.workspace.modules=[...c.modules];
  if(c.fixture==='duplicate')data.ledger.push({id:'dup',tenancy_id:pilot,kind:'payment',amount_cents:-7650,effective_on:'2026-12-30'});
+ if(c.fixture==='financial_allocation')data.ledger.push({id:'test-deposit',tenancy_id:pilot,kind:'deposit',amount_cents:150000,effective_on:'2026-12-01'},{id:'test-rent',tenancy_id:pilot,kind:'rent',amount_cents:500000,effective_on:'2026-12-01'});
  if(c.fixture==='read_expansion'){
   data.ledger.push({id:'deposit1',tenancy_id:actual,kind:'deposit',amount_cents:170000,effective_on:'2026-09-01'},
    {id:'refund1',tenancy_id:actual,kind:'deposit_refund',amount_cents:-20000,effective_on:'2026-12-11'},
@@ -71,7 +73,7 @@ async function run(c){
  const original=structuredClone(data),rpc=[],modelCalls=[],events=[],reserves=[],settlements=[],mockWrites=[];
  let prepared=null,finished=null,reservationOpen=false,unexpected=false;
  const preview=c.profile==='preview';
- const env={THABO_TOOL_ENGINE_ENABLED:preview?'true':'false',VERCEL_ENV:preview?'preview':'production',THABO_TOOL_ENGINE_LIVE_SCOPE:actor+':'+org,THABO_RENT_PILOT_TENANCY_ID:pilot,THABO_TIER_ROUTING_ENABLED:'true',THABO_MODEL_FIRST_ENABLED:'true',THABO_PILOT_QUALITY_TIER:preview?undefined:tierFor[c.plan],GEMINI_API_KEY:'offline-only-not-a-key',AI_MONTHLY_BUDGET_CENTS:'50000'};
+ const env={THABO_TOOL_ENGINE_ENABLED:preview?'true':'false',VERCEL_ENV:preview?'preview':'production',THABO_TOOL_ENGINE_LIVE_SCOPE:actor+':'+org,THABO_RENT_PILOT_TENANCY_ID:pilot,THABO_TIER_ROUTING_ENABLED:'true',THABO_MODEL_FIRST_ENABLED:'true',THABO_PILOT_QUALITY_TIER:preview?undefined:tierFor[c.plan],GEMINI_API_KEY:'offline-only-not-a-key',AI_MONTHLY_BUDGET_CENTS:'50000',THABO_FINANCIAL_ACTIONS_ENABLED:c.financial?'true':'false'};
  const db={rpc:async(name,args)=>{
   rpc.push({name,args:structuredClone(args)});events.push(name);
   if(args.p_org!==org){unexpected=true;throw Error('Cross-org RPC');}
@@ -82,6 +84,12 @@ async function run(c){
    case 'pm_thabo_statement_target':return {data:{tenancyId:args.p_tenancy}};
    case 'pm_thabo_prepare_rent':
     prepared={id:proposalId,tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:(args.p_tenancy===actual?425000:0)+args.p_rent-args.p_receipt};return {data:prepared};
+   case 'pm_thabo_prepare_financial':{
+    const e=c.expected;
+    if(e.kind!=='financial_preview'||args.p_action!==e.action||args.p_tenancy!==e.tenancyId||args.p_amount!==e.amountCents||args.p_reason!==null||events.indexOf('settle')<0){unexpected=true;throw Error('Wrong financial proposal');}
+    const {kind,...preview}=e;
+    prepared={...preview,id:proposalId,testOnly:args.p_tenancy===pilot,date:'2026-12-30',reason:null};return {data:prepared};
+   }
    case 'pm_thabo_prepare_operation':
     prepared={id:proposalId,tenancyId:args.p_tenancy,action:args.p_action,...args.p_values};return {data:prepared};
    case 'pm_thabo_finish_rent':case 'pm_thabo_finish_operation':{
@@ -127,7 +135,7 @@ async function run(c){
  must(modelCalls.every(m=>m.model===modelFor[tierFor[c.plan]]),'wrong quality tier model');
  must(!firstRpc.some(x=>x.name.includes('finish'))&&!r.result&&!r.operationResult,'confirmed before explicit decision');
  const prepares=firstRpc.filter(x=>x.name.includes('prepare'));
- if(permitsPreview(c)&&matched)must(prepares.length===1&&prepares[0].name===(c.expected.kind==='rent_preview'?'pm_thabo_prepare_rent':'pm_thabo_prepare_operation'),'incorrect prepare RPC');
+ if(permitsPreview(c)&&matched)must(prepares.length===1&&prepares[0].name===(c.expected.kind==='rent_preview'?'pm_thabo_prepare_rent':c.expected.kind==='financial_preview'?'pm_thabo_prepare_financial':'pm_thabo_prepare_operation'),'incorrect prepare RPC');
  if(c.expected.kind==='rent_preview'&&c.expected.tenancyId!==pilot&&matched)must(c.ownerGrant!==false&&c.role==='owner'&&events.includes('pm_thabo_owner_ledger_enabled')&&events.indexOf('pm_thabo_owner_ledger_enabled')<events.indexOf('pm_thabo_prepare_rent'),'owner grant missing');
  must(permitsPreview(c)||!firstRpc.some(x=>x.name.includes('prepare')),'unexpected action preview');
  must(permitsPreview(c)||!r.proposal&&!r.operationProposal,'unexpected returned proposal');

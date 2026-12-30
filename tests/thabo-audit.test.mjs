@@ -8,7 +8,7 @@ const src=readFileSync(new URL('../app/api/business/property/assistant/route.ts'
 const code=module.stripTypeScriptTypes?module.stripTypeScriptTypes(src):
  (await import('typescript')).transpile(src,{module:99,target:9});
 const services={};
-for(const name of ['thaboModelFirst','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
+for(const name of ['thaboModelFirst','propertyThaboFinancial','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
  services['@/services/'+name+'.mjs']=await import('../services/'+name+'.mjs');
 }
 services['@/services/propertyFinance']=await import('../services/propertyFinance.js');
@@ -44,6 +44,8 @@ async function ask(question,opts={}){
   '@/services/supabase/config':{getSupabasePublicConfig:()=>({url:opts.url??'https://bvzsbcpoxdvuvpskavho.supabase.co'})},
   '@/services/propertyWorkspace':{loadPropertyWorkspace:async id=>id===(opts.allowedOrg??org)?{data}:{status:403,error:'Denied'}},
   '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async (name,args)=>{rpc.push(name);if(name==='pm_thabo_owner_ledger_enabled')return opts.ownerGrant??{data:false};if(name==='pm_thabo_ai_plan')return opts.entitlement??{data:null};if(name==='pm_thabo_prepare_rent')return opts.prepare??{data:{id:org,tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:245025+args.p_rent-args.p_receipt}};if(name==='pm_thabo_statement_target')return opts.statement??{data:{tenancyId:args.p_tenancy}};
+if(name==='pm_thabo_prepare_financial')return opts.financePreview??{data:{id:org,tenancyId:args.p_tenancy,action:args.p_action,amountCents:args.p_amount,reason:args.p_reason,date:'2026-12-26',testOnly:true,depositBefore:0,depositAfter:args.p_amount,balanceBefore:245025,balanceAfter:245025}};
+if(name==='pm_thabo_finish_financial')return opts.financeFinish??{data:args.p_confirm?{status:'recorded',id:org,tenancyId:org,action:'deposit_receipt',replayed:false}:{status:'cancelled'}};
 if(name==='pm_thabo_prepare_operation')return opts.opPreview??{data:{id:org,tenancyId:args.p_tenancy,action:args.p_action,...args.p_values}};
 if(name==='pm_thabo_finish_operation')return opts.opFinish??{data:args.p_confirm?{status:'recorded',id:org,action:'expense',label:'Thabo Test Demo expense'}:{status:'cancelled'}};
 return opts.pilot??{data:true}}}})},
@@ -52,7 +54,7 @@ return opts.pilot??{data:true}}}})},
    reserveAiUsage:async(_,p)=>{reserved.push(p);return opts.usage??{allowed:true,reservation:{id:'fake'}}},
    settleAiUsage:async(...a)=>{settled.push(a);if(opts.settleError)throw Error('Settlement failed');return !opts.settleFalse}}
  },{env},Clock);
- const result=await post(new Request('https://preview.invalid/api/business/property/assistant',{method:'POST',headers:{origin:opts.origin??'https://preview.invalid'},body:JSON.stringify({organisationId:org,question,...opts.body})}));
+ const result=await post(new Request('https://preview.invalid/api/business/property/assistant',{method:'POST',headers:{origin:opts.origin??'https://preview.invalid'},body:JSON.stringify({organisationId:org,...(opts.body?.financialDecision===undefined?{question}:{}),...opts.body})}));
  assert.deepEqual(data,original);
  return {code:result.status,...await result.json(),calls,rpc,reserved,settled};
 }
@@ -1044,4 +1046,21 @@ test('Day Zero: grouping cannot mask unknown property, dropped qualifier, mismat
   assert.doesNotMatch(r.answer,/Recorded portfolio finances/);
   assert.ok(!r.rpc.some(n=>n.includes('prepare')||n.includes('finish')));
  }
+});
+
+test('financial feature is default-off; explicit gated preview costs only one normal reserved model call',async()=>{
+ const opts={...liveOptions,env:{...liveEnv,THABO_TIER_ROUTING_ENABLED:'true',THABO_MODEL_FIRST_ENABLED:'true',THABO_PILOT_QUALITY_TIER:'gold',THABO_RENT_PILOT_TENANCY_ID:org},data:{tenancies:[{id:org,unit_id:'u',tenant_id:'n',starts_on:'2026-09-01',rent_cents:500000}],ledger:[]},raw:JSON.stringify({status:'unsupported',language:'en',reason:'unsupported'})};
+ const question='Capture a deposit of R1500 for my test tenant';
+ const off=await ask(question,opts);assert.ok(!off.operationProposal);assert.ok(!off.rpc.includes('pm_thabo_prepare_financial'));
+ const on={...opts,env:{...opts.env,THABO_FINANCIAL_ACTIONS_ENABLED:'true'}};
+ const preview=await ask(question,on);
+ assert.equal(preview.operationProposal?.action,'deposit_receipt');assert.equal(preview.operationProposal?.amountCents,150000);
+ assert.equal(preview.calls.length,1);assert.equal(preview.reserved.length,1);assert.equal(preview.settled.length,1);assert.ok(!preview.rpc.includes('pm_thabo_finish_financial'));
+ const denied=await ask(question,{...on,usage:{allowed:false,response:Response.json({code:'AI_USAGE_LIMIT'},{status:429})}});assert.equal(denied.code,'AI_USAGE_LIMIT');assert.ok(!denied.rpc.includes('pm_thabo_prepare_financial'));assert.equal(denied.calls.length,0);
+ const wrong=await ask(question,{...on,financePreview:{data:{id:org,action:'rent_credit',tenancyId:org,amountCents:150000}}});assert.equal(wrong.code,503);assert.ok(!wrong.operationProposal);
+ const confirmation=await ask('',{...on,body:{financialId:org,financialDecision:'confirm'}});
+ assert.equal(confirmation.operationResult?.status,'recorded');assert.deepEqual(confirmation.rpc,['pm_thabo_finish_financial']);assert.equal(confirmation.calls.length,0);assert.equal(confirmation.reserved.length,0);
+ const cancel=await ask('',{...on,body:{financialId:org,financialDecision:'cancel'}});assert.match(cancel.answer,/Cancelled/);
+ const bypass=await ask('',{...on,body:{financialId:org,financialDecision:'confirm',proposalId:org}});assert.equal(bypass.code,400);assert.deepEqual(bypass.rpc,[]);
+ const wrongActor=await ask('',{...on,uid:'different-actor',body:{financialId:org,financialDecision:'confirm'}});assert.equal(wrongActor.code,403);assert.deepEqual(wrongActor.rpc,[]);
 });

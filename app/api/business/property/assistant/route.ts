@@ -1,3 +1,4 @@
+import {financialInstruction,financialActionKinds} from '@/services/propertyThaboFinancial.mjs';
 import {modelFirstInstruction,parseModelFirst,validateModelRent,validateModelOperation,verifyModelRead,modelClarification,propertyWorkflowGuidance,MODEL_FIRST_VERSION} from '@/services/thaboModelFirst.mjs';
 import {conflictingRentTarget,conflictingPilotTarget,resolvePropertyQualityTier,propertyPlanningSignals,unifiedPropertyPlanningInstruction,readRestatement,planningTelemetry} from '@/services/thaboCommercialPolicy.mjs';
 import {parsePropertyOperation,validatePropertyOperationDraft,operationPlanningInstruction,operationPilotBoundary,tenantCreationScope} from '@/services/propertyThaboOperations.mjs';
@@ -38,6 +39,10 @@ const safeActionErrors=[
 const operationErrors=new Set(['Test operation access is unavailable','Unsupported test operation','Property manager permission required','Expense module inactive','Designated test tenancy is ambiguous or unavailable','Designated test property or unit unavailable','During this pilot, rental actions are restricted to the designated test tenant.','Invalid test operation details','Use a clearly labelled Thabo Test record','Enter an exact rand amount','Test amount outside allowed range','Unexpected amount','Too many recent test previews','Test operation unavailable','Test preview expired','Test scope or date changed; prepare a fresh preview','Matching test record already exists; review the workspace','Test record not verified']);
 const operationError=(message:string)=>reply({error:operationErrors.has(message)?message+'. Review the workspace.':'Test operation outcome not verified. Check the workspace before retrying.'},409);
 const operations=['tenant','unit','maintenance','expense'];
+const financialLabel=(action:string)=>({deposit_receipt:'Deposit received',deposit_refund:'Deposit refund already paid',deposit_allocation:'Internal deposit allocation',rent_credit:'Non-cash rental credit',payment_reversal:'Reverse rent payment'} as Record<string,string>)[action]??'Financial record';
+const financeErrors=new Set(['Financial action pilot is not enabled','Financial action pilot is not enabled for this tenancy','Finance permission required','Rental module inactive','Active tenancy unavailable','Active property or tenant unavailable','Invalid financial action or date','Give a correction reason','Latest payment is unavailable, ambiguous or already reversed','Matching financial record already exists today; review the ledger','Financial amount outside allowed range','Deposit held is insufficient','Credit or allocation exceeds the outstanding rental balance','Too many recent financial previews','Financial action unavailable','Financial action already recorded','Financial preview expired or cancelled','Tenancy or ledger changed; prepare a fresh financial preview']);
+const financialMessage=(message:string)=>financeErrors.has(message)?message+'. No new changes made.':'Financial outcome not verified. Check the rental ledger before retrying.';
+const financialError=(message:string)=>reply({error:financialMessage(message)},409);
 function actionError(error:{message:string}){
  return reply({error:safeActionErrors.includes(error.message)?error.message:'The action could not be verified. Check the rental ledger before retrying.'},409);
 }
@@ -51,6 +56,20 @@ export async function POST(request:Request){
  if(flag!==undefined&&flag!=='false'&&!engineEnabled)return reply({error:'The assistant configuration could not be verified. No changes made.'},503);
  const b=await readBoundedJson(request,2500);
  if(typeof b.organisationId!=='string'||!uuid.test(b.organisationId))return reply({error:'Select a valid workspace.'},400);
+ const financialDecision=b.financialDecision!==undefined||b.financialId!==undefined;
+ if(financialDecision){
+  if(Object.keys(b).some(k=>!['organisationId','financialId','financialDecision'].includes(k))||typeof b.financialId!=='string'||!uuid.test(b.financialId)||typeof b.financialDecision!=='string'||!['confirm','cancel'].includes(b.financialDecision))return reply({error:'Invalid financial action decision.'},400);
+  if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin confirmation required.'},403);
+  if(process.env.THABO_FINANCIAL_ACTIONS_ENABLED!=='true'||process.env.VERCEL_ENV!=='production'||!rentActionsEnabled())return reply({error:'Financial actions are not enabled in this environment.'},403);
+  const {supabase,user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
+  if(process.env.THABO_TOOL_ENGINE_LIVE_SCOPE!==user.id+':'+b.organisationId)return reply({error:'Financial pilot is not enabled for this account/workspace.'},403);
+  const result=await supabase.rpc('pm_thabo_finish_financial',{p_org:b.organisationId,p_id:b.financialId,p_confirm:b.financialDecision==='confirm'});
+  if(result.error)return financialError(result.error.message);
+  const v=result.data;
+  if(v?.status==='cancelled')return reply({answer:'Cancelled. No financial records were saved.'});
+  if(v?.status!=='recorded'||!financialActionKinds.includes(v.action)||typeof v.id!=='string'||!uuid.test(v.id)||typeof v.tenancyId!=='string'||!uuid.test(v.tenancyId))return reply({error:'Financial outcome not verified. Check the rental ledger before retrying.'},503);
+  return reply({answer:(v.replayed?'Already recorded; no duplicate was created. ':'Financial ledger entries verified. ')+'No money was transferred or message sent.',operationResult:{...v,label:financialLabel(v.action)}});
+ }
  const operationDecision=b.operationDecision!==undefined||b.operationId!==undefined;
  const reviewOperation=b.reviewSuggestedOperation===true;
  if(b.reviewSuggestedOperation!==undefined&&(!reviewOperation||operationDecision||b.reviewSuggestedRent!==undefined||b.decision!==undefined||b.proposalId!==undefined))return reply({error:'Invalid test operation review.'},400);
@@ -290,6 +309,25 @@ export async function POST(request:Request){
    if(modelFirstQuestion){
     const plan=parseModelFirst(raw,q);
     if(!plan)return tracked({answer:label+modelClarification(null,q)},200,'invalid_plan');
+    // New financial verbs are independently grounded in the full instruction.
+    // Only this opt-in pilot branch can prepare them, after the normal allowance
+    // has been reserved and settled. No model-supplied amounts or IDs execute.
+    if(controlledLive&&process.env.THABO_FINANCIAL_ACTIONS_ENABLED==='true'){
+     const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
+     if(pilotTenancy&&uuid.test(pilotTenancy)){
+      const f=financialInstruction(q,d,date,pilotTenancy);
+      if(f.status==='clarify')return tracked({answer:label+f.answer},200,'clarify');
+      if(f.status==='prepare'){
+       const result=await supabase.rpc('pm_thabo_prepare_financial',{p_org:b.organisationId,p_tenancy:f.tenancyId,p_action:f.action,p_amount:f.amountCents,p_reason:f.reason});
+       if(result.error)return tracked({answer:label+financialMessage(result.error.message)},200,'clarify');
+       const v=result.data;
+       if(!v||!uuid.test(v.id)||v.tenancyId!==f.tenancyId||v.action!==f.action||v.date!==date||v.reason!==f.reason||typeof v.testOnly!=='boolean'||(v.testOnly!==(f.tenancyId===pilotTenancy))||
+        ![v.amountCents,v.depositBefore,v.depositAfter,v.balanceBefore,v.balanceAfter].every(Number.isSafeInteger)||v.amountCents<=0||
+        (f.amountCents!==null&&v.amountCents!==f.amountCents))return tracked({error:'Financial preview could not be verified. No records confirmed.'},503,'unavailable');
+       return tracked({answer:label+'Review the exact financial ledger changes below before confirming. No financial records saved and no money moved.',operationProposal:{...v,label:financialLabel(v.action)}},200,'preview_financial');
+      }
+     }
+    }
     if(plan.status==='clarify'||plan.status==='unsupported'){
      if(controlledLive&&tenantScope?.scope==='test'&&['owner','manager'].includes(d.role)){
       const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;

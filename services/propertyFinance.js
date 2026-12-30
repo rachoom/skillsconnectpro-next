@@ -1,7 +1,7 @@
 export function toCents(v){const s=String(v??'').trim();if(!/^\d+(\.\d{1,2})?$/.test(s))throw Error('Enter an amount with at most two decimals.');const [a,b='']=s.split('.');const n=Number(a)*100+Number(b.padEnd(2,'0'));if(!Number.isSafeInteger(n)||n>99999999999)throw Error('Amount is too large.');return n;}
 export function ledgerSummary(entries,asOf='9999-12-31'){
  const map=new Map(entries.map(e=>[e.id,e]));const v={charged:0,paid:0,credited:0,balance:0,arrears:0,deposit:0};
- for(const e of entries){if(e.effective_on>asOf)continue;const original=e.kind==='reversal'?map.get(e.reverses_id):e;const n=Number(e.amount_cents);if(!original||!Number.isSafeInteger(n))throw Error('Incomplete or invalid ledger.');const kind=original.kind;if(['deposit','deposit_refund'].includes(kind)){v.deposit+=n;continue;}v.balance+=n;if(kind==='payment')v.paid-=n;else if(kind==='credit')v.credited-=n;else v.charged+=n;if(['payment','credit'].includes(kind)||(original.due_on||original.effective_on)<asOf)v.arrears+=n;}
+ for(const e of entries){if(e.effective_on>asOf)continue;const original=e.kind==='reversal'?map.get(e.reverses_id):e;const n=Number(e.amount_cents);if(!original||!Number.isSafeInteger(n))throw Error('Incomplete or invalid ledger.');const kind=original.kind;if(['deposit','deposit_refund','deposit_allocation'].includes(kind)){v.deposit+=n;continue;}v.balance+=n;if(kind==='payment')v.paid-=n;else if(kind==='credit')v.credited-=n;else v.charged+=n;if(['payment','credit'].includes(kind)||(original.due_on||original.effective_on)<asOf)v.arrears+=n;}
  v.arrears=Math.max(0,v.arrears);return v;
 }
 // A credit balance for one tenancy is not a payment for another tenancy.

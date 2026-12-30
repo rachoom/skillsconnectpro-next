@@ -56,7 +56,7 @@ function verifyEntries(entries){
    if(!old||old.kind==='reversal'||reversed.has(old.id)||old.tenancy_id!==e.tenancy_id||
       old.effective_on>e.effective_on||cents(old.amount_cents)!==-n)throw Error('Unverified reversal');
    reversed.add(old.id);
-  }else if(e.reverses_id!=null||!(n>0?['rent','utility','charge','deposit']:['payment','credit','deposit_refund']).includes(e.kind))throw Error('Invalid ledger sign');
+  }else if(e.reverses_id!=null||!(n>0?['rent','utility','charge','deposit']:['payment','credit','deposit_refund','deposit_allocation']).includes(e.kind))throw Error('Invalid ledger sign');
  }
 }
 function links(d){

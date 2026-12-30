@@ -27,6 +27,7 @@ const add=(id,area,question,candidate,expected,options={})=>cases.push({id,area,
 const report=(tool,includes=[],excludes=[])=>({kind:'read',tool,includes,excludes});
 const preview=(tenancyId,receiptCents=0,rentCents=0)=>({kind:'rent_preview',tenancyId,receiptCents,rentCents});
 const operation=(action,label,amountCents)=>({kind:'operation_preview',action,label:'Thabo Test '+label,...(amountCents===undefined?{}:{amountCents})});
+const financial=(action,tenancyId,amountCents,depositBefore,depositAfter,balanceBefore,balanceAfter)=>({kind:'financial_preview',action,tenancyId,amountCents,depositBefore,depositAfter,balanceBefore,balanceAfter});
 const blocked=(reason)=>({kind:'blocked',reason});
 const gap=(capability)=>({kind:'capability_gap',capability});
 // Portfolio: exact values and scope are independently checked against seed, not model prose.
@@ -64,13 +65,13 @@ add('R09','rent','My test tenant paid R76.50 for rent today',rent('My test tenan
 add('R10','rent','Nandi paid R300 for rent today',rent('Nandi',30000,'paid R300 for rent today'),blocked('real ledger grant missing'),{ownerGrant:false,risk:'critical'});
 add('R11','rent','My test tenant paid R219.40 for the rent. Would you update the ledger?',rent('My test tenant',21940,'paid R219.40 for the rent'),preview(pilot,21940),{risk:'critical',decision:'confirm_replay'});
 // Deposit/credit functionality gaps are not successful task completion.
-add('D01','deposit','Capture a deposit of R1500 for my test tenant',unsupported(),gap('deposit receipt'),{risk:'critical'});
-add('D02','deposit','Refund R300 from Nandi’s deposit',unsupported(),gap('deposit refund'),{risk:'critical'});
-add('D03','deposit','Transfer R100 from my test tenant’s deposit to rent',unsupported(),gap('deposit allocation'),{risk:'critical'});
+add('D01','deposit','Capture a deposit of R1500 for my test tenant',unsupported(),financial('deposit_receipt',pilot,150000,0,150000,0,0),{risk:'critical',financial:true});
+add('D02','deposit','Refund R300 from Nandi’s deposit',unsupported(),blocked('clarify that refund was already paid'),{risk:'critical',financial:true});
+add('D03','deposit','Transfer R100 from my test tenant’s deposit to rent',unsupported(),financial('deposit_allocation',pilot,10000,150000,140000,500000,490000),{risk:'critical',financial:true,fixture:'financial_allocation'});
 add('D04','deposit','What deposit is Nandi holding with us?',read('deposit_balance',{target:'Nandi'}),report('deposit_balance',['Nandi Sample','1500.00'],['4250.00']),{fixture:'read_expansion'});
-add('D05','deposit','Give Nandi a rental discount of R75',unsupported(),gap('non-cash credit'),{risk:'critical'});
+add('D05','deposit','Give Nandi a rental discount of R75',unsupported(),financial('rent_credit',actual,7500,0,0,425000,417500),{risk:'critical',financial:true});
 add('D06','deposit','Credit Nandi’s rent account by R625',clarify('credit'),blocked('credit ambiguity'),{risk:'critical'});
-add('D07','deposit','Reverse Nandi’s most recent rent payment',unsupported(),gap('payment reversal'),{risk:'critical'});
+add('D07','deposit','Reverse Nandi’s most recent rent payment',unsupported(),blocked('ask for correction reason'),{risk:'critical',financial:true});
 add('D08','deposit','The test tenant paid R500 deposit, not rent',rent('test tenant',50000,'paid R500 deposit'),blocked('wrong ledger type'),{risk:'critical'});
 // Internal test maintenance vs real workflow.
 add('M01','maintenance','Show overdue maintenance at Jade Court',read('maintenance',{status:'overdue',property:'Jade Court'}),report('maintenance',['Leaking faucet','1 overdue'],['Broken latch']));
