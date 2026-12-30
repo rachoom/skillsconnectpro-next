@@ -43,7 +43,7 @@ async function ask(question,opts={}){
   'next/server':{NextResponse:Response},'@google/genai':{GoogleGenAI,ThinkingLevel:{LOW:'LOW',MEDIUM:'MEDIUM'}},
   '@/services/supabase/config':{getSupabasePublicConfig:()=>({url:opts.url??'https://bvzsbcpoxdvuvpskavho.supabase.co'})},
   '@/services/propertyWorkspace':{loadPropertyWorkspace:async id=>id===(opts.allowedOrg??org)?{data}:{status:403,error:'Denied'}},
-  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async (name,args)=>{rpc.push(name);if(name==='pm_thabo_owner_ledger_enabled')return opts.ownerGrant??{data:false};if(name==='pm_thabo_ai_plan')return opts.entitlement??{data:null};if(name==='pm_thabo_prepare_rent')return opts.prepare??{data:{id:org,tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:245025+args.p_rent-args.p_receipt}};if(name==='pm_thabo_statement_target')return opts.statement??{data:{tenancyId:args.p_tenancy}};
+  '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async (name,args)=>{rpc.push(name);if(name==='pm_thabo_owner_ledger_enabled')return opts.ownerGrant??{data:false};if(name==='pm_thabo_ai_plan')return opts.entitlement??{data:null};if(name==='pm_thabo_prepare_rent')return opts.prepare??{data:{id:org,tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:245025+args.p_rent-args.p_receipt}};if(name==='pm_thabo_prepare_allocated_rent')return opts.prepare??{data:{id:org,tenancyId:args.p_tenancy,rentCents:0,receiptCents:args.p_receipt,balanceAfter:245025-args.p_receipt,allocationMonth:args.p_month.slice(0,7),allocationChargeCents:600000,allocationAvailableBefore:600000,allocationAvailableAfter:600000-args.p_receipt,priorUnallocatedReceipts:0}};if(name==='pm_thabo_statement_target')return opts.statement??{data:{tenancyId:args.p_tenancy}};
 if(name==='pm_thabo_prepare_operation')return opts.opPreview??{data:{id:org,tenancyId:args.p_tenancy,action:args.p_action,...args.p_values}};
 if(name==='pm_thabo_finish_operation')return opts.opFinish??{data:args.p_confirm?{status:'recorded',id:org,action:'expense',label:'Thabo Test Demo expense'}:{status:'cancelled'}};
 return opts.pilot??{data:true}}}})},
@@ -788,7 +788,7 @@ test('29 December screenshots – known, linked tenancy gets the correct R500 pr
 // V3 contract: test the actual production POST with a simulated provider and
 // real validators/calculators. No customer data or actual provider spend.
 const v3={...feedbackLive,env:{...feedbackLive.env,THABO_MODEL_FIRST_ENABLED:'true',THABO_PILOT_QUALITY_TIER:'gold'}};
-const v3raw=(target,receipt,receiptEvidence,extra={})=>JSON.stringify({status:'rent',language:'en',target,property:null,unit:null,rent:0,receipt,expected:null,rentEvidence:null,receiptEvidence,expectedEvidence:null,...extra});
+const v3raw=(target,receipt,receiptEvidence,extra={})=>JSON.stringify({status:'rent',language:'en',target,property:null,unit:null,rent:0,receipt,expected:null,rentEvidence:null,receiptEvidence,expectedEvidence:null,allocationMonth:null,allocationEvidence:null,...extra});
 const v3Report=(tool,args,language='en')=>JSON.stringify({status:'plan',language,calls:[{tool,args}]});
 const real= '10000000-0000-4000-8000-000000000033';
 const realData={...feedbackData,tenants:[...fresh().tenants,{id:'real',name:'River Sample'}],tenancies:[...feedbackData.tenancies,{id:real,tenant_id:'real',unit_id:'v',starts_on:'2026-12-01',rent_cents:400000}]};
@@ -804,7 +804,7 @@ for(const [question,target,amount,evidence,language] of [
  const r=await ask(question,{...v3,raw:v3raw(target,amount,evidence,{language})});
  assert.equal(r.calls.length,1);assert.equal(r.calls[0].contents,question);assert.equal(r.calls[0].model,'gemini-3.8-flash');
  assert.equal(r.settled.length,1);assert.equal(r.proposal?.receiptCents,amount,r.answer);assert.equal(r.proposal?.tenancyId,actionTenancy);
- assert.equal(r.planning.version,3);assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+ assert.equal(r.planning.version,4);assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
 });
 // Real-world owner feedback on 29 December: a month being paid FOR is
 // not the day money was received. Every assertion exercises the POST route.
@@ -926,7 +926,7 @@ test('V3 default architecture and plan-selected model, with no local grammar byp
  const q='Show occupancy at Fern Lodge',raw=v3Report('occupancy',{property:'Fern Lodge'},'en');
  for(const [tier,model] of [['standard','gemini-3.6-flash'],['gold','gemini-3.8-flash']]){
   const r=await ask(q,{...v3,env:{...v3.env,THABO_MODEL_FIRST_ENABLED:undefined,THABO_PILOT_QUALITY_TIER:tier},raw});
-  assert.equal(r.calls.length,1);assert.equal(r.calls[0].model,model);assert.equal(r.engine?.status,'complete',r.answer);assert.equal(r.planning?.version,3);
+  assert.equal(r.calls.length,1);assert.equal(r.calls[0].model,model);assert.equal(r.engine?.status,'complete',r.answer);assert.equal(r.planning?.version,4);
  }
 });
 test('Astra: misleading evidence cannot propose a debt as cash, turn a repair into rent or swap two postings',async()=>{
@@ -988,5 +988,51 @@ test('V3 generic housing reference in a designated receipt cannot erase a specif
  for(const suffix of ['flat 8.', 'flat in Fern Lodge.', 'flat. This is for another flat.']){
   const r=await ask(prefix+suffix,{...v3,raw});
   assert.ok(!r.proposal&&!r.rpc.includes('pm_thabo_prepare_rent'),r.answer);
+ }
+});
+
+
+// V4: genuinely novel (not example-fed) historical liability references.
+// The model identifies intent. Only the validated, explicit month reaches the RPC.
+test('V4: November arrears paid in December stays a TODAY receipt allocated to November',async()=>{
+ const busiId='10000000-0000-4000-8000-000000000095';
+ const data={...feedbackData,tenants:[...fresh().tenants,{id:'busi',name:'Busi Example'}],
+  tenancies:[...feedbackData.tenancies,{id:busiId,tenant_id:'busi',unit_id:'v',starts_on:'2026-10-01',rent_cents:400000}]};
+ const question='Busi has just paid R500 towards her outstanding November rent. Please update her account.';
+ const raw=v3raw('Busi',50000,'has just paid R500',{allocationMonth:'2026-11',allocationEvidence:'towards her outstanding November rent'});
+ const r=await ask(question,{...v3,data,ownerGrant:{data:true},raw});
+ assert.equal(r.code,200,r.answer);
+ assert.equal(r.proposal?.tenancyId,busiId,r.answer);
+ assert.equal(r.proposal?.allocationMonth,'2026-11',r.answer);
+ assert.equal(r.proposal?.receiptCents,50000,r.answer);
+ assert.equal(r.rpc.filter(x=>x==='pm_thabo_prepare_allocated_rent').length,1,r.answer);
+ assert.equal(r.rpc.filter(x=>x==='pm_thabo_finish_rent').length,0);
+ assert.equal(r.settled.length,1);assert.equal(r.planning?.version,4);
+});
+test('V4: reject model invented allocation, altered month and omitted period',async()=>{
+ const question='My test tenant paid R280 towards outstanding November rent';
+ for(const overrides of [
+  {allocationMonth:null,allocationEvidence:null},
+  {allocationMonth:'2026-10',allocationEvidence:'towards outstanding November rent'},
+  {allocationMonth:'2026-11',allocationEvidence:'for November rent'},
+  {allocationMonth:'2027-11',allocationEvidence:'towards outstanding November rent'},
+  {allocationMonth:'2026-11',allocationEvidence:'towards outstanding November rent',receipt:28100}
+ ]){
+  const raw=v3raw('my test tenant',28000,'paid R280',{allocationMonth:'2026-11',allocationEvidence:'towards outstanding November rent',...overrides});
+  const r=await ask(question,{...v3,raw});
+  assert.ok(!r.proposal,JSON.stringify(overrides)+' '+r.answer);assert.ok(!r.rpc.includes('pm_thabo_prepare_allocated_rent'));
+ }
+});
+test('V4: reject ambiguous historical reference, backdated cash, multiple months and other tenant',async()=>{
+ for(const question of [
+ 'My test tenant paid R280 towards March rent',
+ 'My test tenant paid R280 towards November 2025 rent',
+ 'My test tenant paid R280 yesterday towards November rent',
+ 'My test tenant will pay R280 towards November rent',
+ 'My test tenant paid R280 towards November rent and December rent',
+ 'My test tenant paid -R280 towards November rent'
+ ]){
+ const r=await ask(question,{...v3,raw:v3raw('my test tenant',28000,'paid R280',{allocationMonth:'2026-11',allocationEvidence:'towards November rent'})});
+ assert.ok(!r.proposal,question+': '+r.answer);assert.ok(!r.rpc.includes('pm_thabo_prepare_allocated_rent'));
  }
 });
