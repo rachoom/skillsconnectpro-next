@@ -262,12 +262,13 @@ export function PremiumLanding({ heroAssistant }: { heroAssistant?: ReactNode })
                 <div className={styles.heroAssistantHeading}>
                   <span className={styles.heroAssistantIcon}><ThaboAvatar size={60} priority/></span>
                   <div>
-                    <span>Conversational AI · Intelligent AI Assistant</span>
+                    <span>Conversational AI · Home &amp; marketplace</span>
                     <h2>{assistantPersonalName}</h2>
                   </div>
                 </div>
-                <p className={styles.heroChatIntro}>Hi, I’m Thabo. Tell me what you need help with. Type, speak or attach a photo.</p>
+                <p className={styles.heroChatIntro}>Hi, I’m Thabo. Tell me about your home or service project. Type, speak or attach a photo.</p>
                 {heroAssistant}
+                {homeContext?.authenticated&&<Link href="/business/property?tab=assistant" className={styles.guidedRequestLink}>Open Thabo · AI Property Manager <ArrowRight size={14} aria-hidden="true" /></Link>}
                 <Link href="/get-help" className={styles.guidedRequestLink}>Use the guided form <ArrowRight size={14} aria-hidden="true" /></Link>
               </div>
             ) : <div id="start-request" className={styles.requestHub}>
