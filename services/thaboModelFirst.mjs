@@ -239,7 +239,12 @@ export function verifyModelRead(d,context){
  // an account question into portfolio-wide financial or operational results.
  if(hasAccount&&calls.length!==1)return invalid('Please ask for the tenant account separately. No changes made.');
  if(calls.length>1&&(!/\b(?:and|plus|compare|also|as well as|en|ook|le|kanye)\b|[&,;]/iu.test(q)||new Set(calls.map(c=>c.tool)).size!==calls.length))return invalid();
- if(!hasAccount&&!sites.length&&calls.some(c=>!c.args.property)&&/\b(?:at|for|in|by|near)\s+(?!(?:all|the moment|each|our|this|last|current|previous|every|my properties|[a-z]+ \d{4})\b)\p{L}/iu.test(q))return invalid('I could not verify the named property or tenant. No changes made.');
+ // A financial grouping is not a property name. Mask only the exact
+ // supported wording at the end of the utterance or before an explicit month.
+ // Keep every other preposition/qualifier visible to the unknown-scope veto.
+ // The typed grouping and date checks below still enforce all requested filters.
+ const scopeQuestion=has('portfolio_financials')?q.replace(/\bby (?:property|building|month)(?=\s*[.!?]?$|\s+(?:for|in)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{4}\b)/gu,' '):q;
+ if(!hasAccount&&!sites.length&&calls.some(c=>!c.args.property)&&/\b(?:at|for|in|by|near)\s+(?!(?:all|the moment|each|our|this|last|current|previous|every|my properties|[a-z]+ \d{4})\b)\p{L}/iu.test(scopeQuestion))return invalid('I could not verify the named property or tenant. No changes made.');
  if(/\b(?:last|previous|past|next) \d+ months?\b/iu.test(q)||dates.length>2||dates.length===2&&!/\b(?:to|through|until|between|from|tot)\b/iu.test(q))return invalid('Please give one month or a supported month range. No changes made.');
  if(/\b(?:expenses?|expenditure|uitgawes?)\b/iu.test(q)&&!has('portfolio_financials'))return invalid();
  if(has('portfolio_financials')&&has('arrears'))return invalid();
