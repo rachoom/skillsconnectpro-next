@@ -131,9 +131,9 @@ export async function POST(request:Request){
   // Same-day duplicates already have a separate server/database hard veto.
   if(args.receipt>0){
    const earliest=new Date(Date.parse(date+'T00:00:00Z')-30*86400000).toISOString().slice(0,10);
-   const prior=d.ledger.filter((e:LedgerEntry)=>e.tenancy_id===args.id&&e.kind==='payment'&&
+   const prior=ledger.filter((e:LedgerEntry)=>e.tenancy_id===args.id&&e.kind==='payment'&&
     Number(e.amount_cents)===-args.receipt&&e.effective_on>=earliest&&e.effective_on<date&&
-    !d.ledger.some((v:LedgerEntry)=>v.reverses_id===e.id));
+    !ledger.some((v:LedgerEntry)=>v.reverses_id===e.id));
    if(prior.length){
     const recent=prior.map((e:LedgerEntry)=>e.effective_on).sort().reverse()[0];
     notices.push('A matching '+cash(args.receipt)+' receipt was already recorded for this tenant on '+recent+'. Verify this is a separate payment before confirming; a repeated instruction must not duplicate the same receipt.');
