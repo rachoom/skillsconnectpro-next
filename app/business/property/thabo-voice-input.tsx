@@ -57,7 +57,7 @@ export function ThaboVoiceInput({disabled,onTranscript}:{disabled:boolean;onTran
   session.continuous=false;
   session.interimResults=true;
   session.maxAlternatives=1;
-  session.onresult=(event)=>{
+  session.onresult=(event:SpeechEvent)=>{
    if(active.current!==session)return;
    const finalText:string[]=[];
    let partial='';
@@ -71,7 +71,7 @@ export function ThaboVoiceInput({disabled,onTranscript}:{disabled:boolean;onTran
    if(finalText.length){captured=true;onTranscript(finalText.join(' '));setStatus('Speech captured. Check names, amounts and dates before tapping Send to Thabo.');}
    else if(partial)setStatus('Listening: '+partial.slice(0,120));
   };
-  session.onerror=(event)=>{
+  session.onerror=(event:SpeechError)=>{
    if(active.current!==session)return;
    failed=true;
    setStatus(event.error==='aborted'?'Recording stopped.':errors[event.error]??'Speech recognition failed. Try again or type your request.');
