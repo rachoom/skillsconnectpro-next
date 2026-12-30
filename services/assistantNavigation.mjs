@@ -46,10 +46,12 @@ export function matchAssistantNavigation(utterance) {
     /^(?:(?:hi|hey|hello)\s+)?(?:(?:thabo|tavo)\s+)?(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(?:(?:i\s+(?:want|need|would like)\s+to)\s+)?(?:open(?:\s+up)?|go\s+to|take\s+me\s+to|navigate\s+(?:me\s+)?to|show\s+me|switch\s+to|launch|bring\s+up)\s+(.+)$/
   );
   if (!instruction) return null;
-  const target = instruction[1]
-    .replace(/^(?:the|my|our|a)\s+/, '')
+  const rawTarget = instruction[1]
     .replace(/(?:\s+(?:please|for me|now|right now))+$/, '')
     .trim();
-  const destination = destinations.find(item => item.matches.includes(target));
+  // "My Projects" is a real page name, while "my Property Management" is
+  // only a polite possessive. Match the exact target before stripping articles.
+  const targets = [rawTarget, rawTarget.replace(/^(?:the|my|our|a)\s+/, '')];
+  const destination = destinations.find(item => targets.some(target => item.matches.includes(target)));
   return destination ? { id: destination.id, label: destination.label, href: destination.href } : null;
 }
