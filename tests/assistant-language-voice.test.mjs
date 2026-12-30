@@ -36,7 +36,10 @@ test('UI preserves send review, provides full-screen and explicit cloud voice co
  assert.match(ui,/Continue with your request|assistantActions\.request\.label/);
  assert.match(ui,/createPortal\(content, document\.body\)/);
  assert.match(ui,/Exit full screen/);
- assert.match(ui,/Check the transcript, then tap Send/);
+ assert.match(ui,/Speech captured\. Correct any words below, then tap Send\. Nothing has been sent/);
+ assert.match(ui,/reviewTranscript\(result\.transcript\)/);
+ assert.match(ui,/reviewTranscript\(transcript\)/);
+ assert.doesNotMatch(ui,/void sendMessage\(\[draft\.trim\(\), transcript\]/);
  assert.match(ui,/Record with AI/);
  assert.match(ui,/getUserMedia/);
  assert.match(ui,/disposeRecording/);

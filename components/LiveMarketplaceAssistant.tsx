@@ -144,6 +144,8 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
   const [history, setHistory] = useState<Caption[]>([]);
   const [partial, setPartial] = useState<Call['partial']>({});
   const [draft, setDraft] = useState(initialPrompt);
+  const [speechReview, setSpeechReview] = useState(false);
+  const messageInput = useRef<HTMLInputElement | null>(null);
   const [tools, setTools] = useState<AssistantToolResult | null>(null);
   const [projectDraft, setProjectDraft] = useState<AssistantToolResult['brief']>();
   const [answer, setAnswer] = useState('');
@@ -326,6 +328,16 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     }
   }
 
+  function reviewTranscript(transcript: string) {
+    // Speech recognition can mishear organisation names and dates.
+    // Never pass this text to an action or conversation until the user taps Send.
+    const text = transcript.trim().slice(0, 1400);
+    if (!text) { setStatus('No speech was captured. Try again or type your instruction.'); return; }
+    setDraft(text);
+    setSpeechReview(true);
+    setStatus('Speech captured. Correct any words below, then tap Send. Nothing has been sent.');
+  }
+
   async function finishCloudRecording() {
     const call = recording.current;
     if (!call) return;
@@ -351,8 +363,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
       if (!response.ok) { if (!controller.signal.aborted) setRecovery(result); throw new Error(typeof result.error === 'string' ? result.error : 'AI transcription unavailable.'); }
       if (typeof result.transcript !== 'string' || !result.transcript.trim()) throw new Error('I didn’t catch that. Try a shorter recording.');
       if (controller.signal.aborted) return;
-      setDraft(previous => [previous.trim(), result.transcript.trim()].filter(Boolean).join(' ').slice(0,1400));
-      setStatus('Check the transcript, then tap Send.');
+      reviewTranscript(result.transcript);
     } catch (error) {
       if (!controller.signal.aborted) setStatus(error instanceof Error ? error.message : 'AI transcription failed. Try again or type your message.');
     } finally {
@@ -453,7 +464,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
         setStatus('Device speech recognition did not catch that. Tap the microphone again to try AI recording.');
         return;
       }
-      void sendMessage([draft.trim(), transcript].filter(Boolean).join(' ').slice(0, 1400));
+      reviewTranscript(transcript);
     };
 
     setListening('listening');
@@ -671,7 +682,8 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     const attachedPhoto = call ? '' : photo;
     const text = message || (attachedPhoto ? 'Please help me work out what to do about the job in this photo.' : '');
     if (!text || preparingPhoto || pendingChat.current || recognition.current || recording.current || transcription.current || (call && !call.ready)) return;
-    const navigation = !attachedPhoto ? matchAssistantNavigation(text) : null;
+    setSpeechReview(false);
+    const navigation = !attachedPhoto ? matchAssistantNavigation(text, history) : null;
     if (navigation) {
       stopSpeaking();
       setDraft('');
@@ -855,7 +867,7 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
       </div>}
       {preparingPhoto && <p role="status">Preparing photo…</p>}
       <form className={styles.liveControls} onSubmit={sendText}>
-        <input aria-label="Message Thabo" placeholder="Type or speak to Thabo" value={draft} maxLength={1400}
+        <input ref={messageInput} aria-label={speechReview ? 'Review and edit spoken instruction' : 'Message Thabo'} placeholder="Type or speak to Thabo" value={draft} maxLength={1400}
           readOnly={listening !== 'off'} onChange={event => setDraft(event.target.value)} />
         <button type="submit" disabled={(!draft.trim() && !photo) || preparingPhoto || sending || phase === 'starting' || listening !== 'off'}>Send</button>
         {phase === 'idle' && <button type="button" className={styles.assistantInputAction} onClick={() => cameraInput.current?.click()}
@@ -874,6 +886,13 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
           {listening === 'off' ? <Mic size={19} aria-hidden="true" /> : <Square size={17} aria-hidden="true" />}
         </button>}
       </form>
+      {speechReview && <div className={styles.assistantSpeechReview} role="status" aria-live="polite">
+        <span>🎤 <strong>Speech ready for review.</strong> Edit the words above before sending. No navigation or other action has started.</span>
+        <div>
+          <button type="button" onClick={() => messageInput.current?.focus()}>Edit transcript</button>
+          <button type="button" onClick={() => { setDraft(''); setSpeechReview(false); setStatus('Transcript cleared. Speak again or type a new instruction.'); }}>Clear</button>
+        </div>
+      </div>}
       {audioUrl && <audio ref={audioPlayer} className={styles.assistantAudio} controls src={audioUrl} aria-label="Thabo’s spoken reply"
         onPlaying={() => { setVoicePlaying(true); setVoiceStatus(audioTextRef.current.length > maxSpeechCharacters ? 'Reading the first part of the reply…' : 'Thabo is reading your reply…'); }}
         onPause={() => { setVoicePlaying(false); }}
