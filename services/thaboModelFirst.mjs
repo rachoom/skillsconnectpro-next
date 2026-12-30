@@ -84,7 +84,7 @@ export function historicalRentAllocation(q,today){
  const m=matches[0],i=monthIndex[m[1].toLowerCase()];
  const current=String(today).slice(0,7),year=Number(current.slice(0,4));
  const prev=new Date(Date.UTC(year,Number(current.slice(5))-2,1)).toISOString().slice(0,7);
- const requestedYear=m[2]?Number(m[2]):i===Number(prev.slice(5))-1?Number(prev.slice(0,4)):null;
+ const requestedYear=m[2]?Number(m[2]):i===Number(current.slice(5))-1?year:i===Number(prev.slice(5))-1?Number(prev.slice(0,4)):null;
  if(requestedYear===null)return {error:'Please include the year of the rent period you want to settle. No changes made.'};
  const month=String(requestedYear)+'-'+String(i+1).padStart(2,'0');
  if(month>current||month<new Date(Date.UTC(year,Number(current.slice(5))-25,1)).toISOString().slice(0,7))
