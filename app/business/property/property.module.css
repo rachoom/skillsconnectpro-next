@@ -246,3 +246,20 @@
 @media print{.thaboLauncher,.thaboDialog{display:none!important}}
 
 .recordTile:target{outline:2px solid #e7bf72;outline-offset:3px;scroll-margin-top:125px}
+
+
+/* Thabo's voice input uses the same gold/charcoal UI as the Property workspace. */
+.thaboVoiceInput{display:grid;gap:9px;min-width:0;margin-top:-4px;margin-bottom:2px}
+.thaboVoiceControls{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.thaboMicButton{min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:10px 16px;border:1px solid #d9ac57;border-radius:12px;background:#282016;color:#ffe7ac;font:inherit;font-weight:750;cursor:pointer;touch-action:manipulation}
+.thaboMicButton[aria-pressed="true"]{background:#473016;border-color:#ffe4a0;box-shadow:0 0 0 2px #dfac54aa}
+.thaboMicButton:disabled{opacity:.55;cursor:not-allowed}
+.thaboVoiceLanguage{display:grid;gap:5px;min-width:148px;color:inherit;font-size:.82rem;font-weight:650}
+.thaboVoiceLanguage select{min-height:44px;width:100%;padding:8px 10px;border:1px solid #a68a4f;border-radius:10px;background:#17140f;color:#f8e9c8;font:inherit}
+.thaboVoiceStatus{margin:0;color:#f3d997;font-size:.88rem;line-height:1.5;overflow-wrap:anywhere}
+.thaboVoicePrivacy{margin:0;color:#bbb3a2;font-size:.74rem;line-height:1.5}
+@media(max-width:480px){.thaboVoiceControls{align-items:stretch}.thaboMicButton{width:100%}.thaboVoiceLanguage{width:100%}}
+:global(html[data-scp-theme='light']) .thaboVoiceLanguage select{background:#fff8eb;color:#302312}
+:global(html[data-scp-theme='light']) .thaboMicButton{background:#fbefda;color:#412b10}
+:global(html[data-scp-theme='light']) .thaboVoiceStatus{color:#795006}
+:global(html[data-scp-theme='light']) .thaboVoicePrivacy{color:#605849}
