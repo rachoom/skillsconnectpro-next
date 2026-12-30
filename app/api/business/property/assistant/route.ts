@@ -116,7 +116,7 @@ export async function POST(request:Request){
    const grant=await supabase.rpc('pm_thabo_owner_ledger_enabled',{p_org:b.organisationId});
    if(grant.error||grant.data!==true)return {body:{answer:label+'I identified the receipt or rent charge, but rental actions remain restricted to the designated test tenant. Use the rental ledger for real tenants. No changes made.'},status:200,outcome:'denied'};
   }
-  const allocationMonth=typeof (draft as {allocationMonth?:unknown}).allocationMonth==='string'?(draft as {allocationMonth:string}).allocationMonth:null;
+  const allocationMonth=draft.allocationMonth??null;
   const result=allocationMonth?
    await supabase.rpc('pm_thabo_prepare_allocated_rent',{p_org:b.organisationId,p_tenancy:args.id,p_receipt:args.receipt,p_month:allocationMonth+'-01'}):
    await supabase.rpc('pm_thabo_prepare_rent',{p_org:b.organisationId,p_tenancy:args.id,p_rent:args.rent,p_receipt:args.receipt});
