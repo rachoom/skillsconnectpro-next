@@ -57,7 +57,7 @@ export function ThaboVoiceInput({organisationId,cloudEnabled,disabled,onTranscri
   const result=reviewPropertyVoiceTranscript(raw);
   if(result.error){setStatus(result.error);return;}
   callbacks.current.onTranscript(result.text);
-  setStatus('Instruction captured. Check names, amounts and dates. Tap Send instruction to Thabo.');
+  setStatus('Instruction captured. Check names, amounts and dates. Tap Send to Thabo.');
  }
  function device(){
   const browser=window as SpeechBrowser,Recognition=browser.SpeechRecognition??browser.webkitSpeechRecognition;
