@@ -41,7 +41,7 @@ const leaseCue=/\b(?:this month(?:'s)?|current month(?:'s)?|monthly|agreed|lease
 const blocked=/\b(?:evict|terminate|close|archive|suspend|invite|contact|text|call|publish|export|download|email|whatsapp|cancel|not|never|don't|dont|without|if|unless|hypothetical|imagine|suppose|instead|maybe|or|undo|reverse|refund|delete|remove|transfer|send|message|email|whatsapp|notify|approve|schedule|pay|change|adjust|cancel|waive|credit|discount|deposit|arrears fee|late fee|yesterday|tomorrow|last|previous|next|ago|backdate|future|january|february|march|april|may|june|july|august|september|october|november|december|usd|eur|gbp|dollars?|euros?|pounds?)\b|\b\d{4}-\d{1,2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|[$€£]/i;
 const badTarget=/\b(?:and|then|also|plus|or|except|for|today|month|received|payment|rent|balance|ignore|permission)\b/i;
 const goodTarget=t=>typeof t==='string'&&t.length>0&&t.length<=160&&/^[\p{L}\p{N} ./'’_-]+$/u.test(t)&&!badTarget.test(t)&&!/^\d+$/.test(t);
-/** @typedef {{status:'action',rent:number|'lease',receipt:number,target:string,expected:number|null}} RentDraft */
+/** @typedef {{status:'action',rent:number|'lease',receipt:number,target:string,expected:number|null,allocationMonth?:string|null}} RentDraft */
 /** @typedef {{status:'clarify',message:string}} Clarification */
 /** @param {number|'lease'} rent @param {number} receipt @param {string} target @param {number|null} expected @returns {RentDraft} */
 const action=(rent,receipt,target,expected=null)=>({status:'action',rent,receipt,target,expected});

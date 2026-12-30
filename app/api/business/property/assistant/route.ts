@@ -33,7 +33,10 @@ const safeActionErrors=[
  'A matching receipt is already recorded today. Review the ledger; use the manual form for a genuinely separate receipt.',
  'Too many recent action previews. Try later or use the ledger.','Action unavailable',
  'Action expired or cancelled. Ask again for a fresh preview.','The tenancy or ledger changed. Ask again and review the new preview.',
- 'Action already recorded. Use the rental ledger to review it.','Invalid current-date rent action'
+ 'Action already recorded. Use the rental ledger to review it.','Invalid current-date rent action',
+ 'Choose one posted rental month within the last 24 months.','Exactly one active posted rent charge is required for the selected month. Review the rental ledger.',
+ 'Payment exceeds the remaining explicitly allocatable posted rent. Review existing payments and the rental ledger.',
+ 'The posted rent or allocation changed. Ask again for a fresh preview.'
 ];
 const operationErrors=new Set(['Test operation access is unavailable','Unsupported test operation','Property manager permission required','Expense module inactive','Designated test tenancy is ambiguous or unavailable','Designated test property or unit unavailable','During this pilot, rental actions are restricted to the designated test tenant.','Invalid test operation details','Use a clearly labelled Thabo Test record','Enter an exact rand amount','Test amount outside allowed range','Unexpected amount','Too many recent test previews','Test operation unavailable','Test preview expired','Test scope or date changed; prepare a fresh preview','Matching test record already exists; review the workspace','Test record not verified']);
 const operationError=(message:string)=>reply({error:operationErrors.has(message)?message+'. Review the workspace.':'Test operation outcome not verified. Check the workspace before retrying.'},409);
@@ -113,11 +116,30 @@ export async function POST(request:Request){
    const grant=await supabase.rpc('pm_thabo_owner_ledger_enabled',{p_org:b.organisationId});
    if(grant.error||grant.data!==true)return {body:{answer:label+'I identified the receipt or rent charge, but rental actions remain restricted to the designated test tenant. Use the rental ledger for real tenants. No changes made.'},status:200,outcome:'denied'};
   }
-  const result=await supabase.rpc('pm_thabo_prepare_rent',{p_org:b.organisationId,p_tenancy:args.id,p_rent:args.rent,p_receipt:args.receipt});
+  const allocationMonth=draft.allocationMonth??null;
+  const result=allocationMonth?
+   await supabase.rpc('pm_thabo_prepare_allocated_rent',{p_org:b.organisationId,p_tenancy:args.id,p_receipt:args.receipt,p_month:allocationMonth+'-01'}):
+   await supabase.rpc('pm_thabo_prepare_rent',{p_org:b.organisationId,p_tenancy:args.id,p_rent:args.rent,p_receipt:args.receipt});
   if(result.error)return {body:safeActionErrors.includes(result.error.message)?{answer:label+result.error.message+' No ledger changes made.'}:{error:'The action could not be verified. Check the rental ledger before retrying.'},status:safeActionErrors.includes(result.error.message)?200:409,outcome:'clarify'};
   const proposal=result.data;
-  if(!proposal?.id||!uuid.test(proposal.id)||proposal.tenancyId!==args.id||Number(proposal.rentCents)!==args.rent||Number(proposal.receiptCents)!==args.receipt)return {body:{error:'The proposal could not be verified. Check the ledger before retrying.'},status:503,outcome:'unavailable'};
-  return {body:{answer:label+'I prepared the rental ledger action for the identified tenancy. Review the exact tenant, dates and amounts below before confirming. Nothing has been recorded yet.'+(modelPlanned?'':'\n\nLocal action plan · No AI model call.'),proposal,warning:args.expected!==null&&args.expected!==Number(proposal.balanceAfter)?'Your requested outstanding amount differs from the calculated ledger balance. Review the actual balance before confirming.':null},status:200,outcome:'preview_rent'};
+  if(!proposal?.id||!uuid.test(proposal.id)||proposal.tenancyId!==args.id||Number(proposal.rentCents)!==args.rent||Number(proposal.receiptCents)!==args.receipt||(allocationMonth&&proposal.allocationMonth!==allocationMonth))return {body:{error:'The proposal could not be verified. Check the ledger before retrying.'},status:503,outcome:'unavailable'};
+  const notices:string[]=[];
+  if(args.expected!==null&&args.expected!==Number(proposal.balanceAfter))
+   notices.push('Your requested outstanding amount differs from the calculated ledger balance. Review the actual balance before confirming.');
+  // A matching receipt on another day may be a genuine instalment. Warn the
+  // authorised owner without silently treating repeated requests as new cash.
+  // Same-day duplicates already have a separate server/database hard veto.
+  if(args.receipt>0){
+   const earliest=new Date(Date.parse(date+'T00:00:00Z')-30*86400000).toISOString().slice(0,10);
+   const prior=ledger.filter((e:LedgerEntry)=>e.tenancy_id===args.id&&e.kind==='payment'&&
+    Number(e.amount_cents)===-args.receipt&&e.effective_on>=earliest&&e.effective_on<date&&
+    !ledger.some((v:LedgerEntry)=>v.reverses_id===e.id));
+   if(prior.length){
+    const recent=prior.map((e:LedgerEntry)=>e.effective_on).sort().reverse()[0];
+    notices.push('A matching '+cash(args.receipt)+' receipt was already recorded for this tenant on '+recent+'. Verify this is a separate payment before confirming; a repeated instruction must not duplicate the same receipt.');
+   }
+  }
+  return {body:{answer:label+'I prepared the rental ledger action for the identified tenancy. Review the exact tenant, dates and amounts below before confirming. Nothing has been recorded yet.'+(modelPlanned?'':'\n\nLocal action plan · No AI model call.'),proposal,warning:notices.length?notices.join('\n\n'):null},status:200,outcome:'preview_rent'};
  }
  // The review button may prepare a fresh local preview only in the same pilot.
  // Never invoke a model, legacy fallback or finish RPC from this path.

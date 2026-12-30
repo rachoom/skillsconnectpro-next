@@ -22,13 +22,13 @@ import {pushWorkspaceLocation} from '@/services/appNavigation.mjs';
 import {csvCell,ledgerSummary,portfolioOutstanding,parsePropertyCsv,toCents,type LedgerEntry} from '@/services/propertyFinance';
 import type {PropertyData,Row} from '@/services/propertyWorkspace';
 import s from './property.module.css';
-type RentProposal={id:string;tenancyId:string;tenant:string;property:string;unit:string;date:string;month:string;dueOn:string;rentCents:number;receiptCents:number;balanceBefore:number;balanceAfter:number;expiresAt:string};
+type RentProposal={id:string;tenancyId:string;tenant:string;property:string;unit:string;date:string;month:string;dueOn:string;rentCents:number;receiptCents:number;balanceBefore:number;balanceAfter:number;allocationMonth?:string;allocationChargeCents?:number;allocationAvailableBefore?:number;allocationAvailableAfter?:number;priorUnallocatedReceipts?:number;expiresAt:string};
 type OperationAction='tenant'|'unit'|'maintenance'|'expense';
 type OperationProposal={id:string;action:OperationAction;label:string;property:string;unit:string;tenant:string;date:string;amountCents:number|null;expiresAt:string};
 type OperationResult={id:string;action:OperationAction;label:string;replayed:boolean};
 const operationLabels:Record<OperationAction,string>={tenant:'Prospective tenant',unit:'Vacant rental unit',maintenance:'Internal maintenance request',expense:'Expense record'};
 const operationTabs:Record<OperationAction,string>={tenant:'tenants',unit:'units',maintenance:'maintenance',expense:'expenses'};
-type RentResult={tenancyId?:string;tenant:string;rentCents:number;receiptCents:number;balanceAfter:number;date:string;month:string;chargeId:string|null;receiptId:string|null};
+type RentResult={tenancyId?:string;tenant:string;rentCents:number;receiptCents:number;balanceAfter:number;date:string;month:string;chargeId:string|null;receiptId:string|null;allocationMonth?:string;allocationAvailableAfter?:number};
 const cash=(n:number)=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(n/100);
 const now=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'});
 type Option={id:string;name:string};type Field={name:string;label:string;type?:string;options?:Option[];optional?:boolean;value?:string|number};
@@ -155,6 +155,7 @@ export function PropertyPortal({data:d,initialTab='overview',initialFilter='',in
  <h2>Confirm rental ledger action</h2><p><strong>{rentProposal.tenant}</strong><br/>{rentProposal.property} · {rentProposal.unit}</p>
  {rentProposal.rentCents>0&&<p>Rent for {rentProposal.month.slice(0,7)}: <strong>{cash(rentProposal.rentCents)}</strong> · Due {rentProposal.dueOn}</p>}
  {rentProposal.receiptCents>0&&<p>Receipt received {rentProposal.date}: <strong>{cash(rentProposal.receiptCents)}</strong></p>}
+ {rentProposal.allocationMonth&&<div className={s.notice} role="status"><strong>Allocate to {rentProposal.allocationMonth} rent</strong><br/>Rent charge: {cash(rentProposal.allocationChargeCents??0)} · Available to allocate before: {cash(rentProposal.allocationAvailableBefore??0)} · After: {cash(rentProposal.allocationAvailableAfter??0)}<br/>Received date remains {rentProposal.date}. {Boolean(rentProposal.priorUnallocatedReceipts)&&<span>Previous recorded receipts without an explicit monthly allocation exist; verify this month's rent before confirming.</span>}</div>}
  <p>Current recorded balance: {cash(rentProposal.balanceBefore)}<br/><strong>Expected recorded balance after confirmation: {cash(rentProposal.balanceAfter)}</strong></p>
  {rentWarning&&<p role="alert">{rentWarning}</p>}
  <p className={s.fine}>Confirmation records the displayed entries in the rental ledger. Verify the tenant, amounts and date first. No bank payment or external message is sent. Preview expires after 10 minutes.</p>
@@ -163,7 +164,7 @@ export function PropertyPortal({data:d,initialTab='overview',initialFilter='',in
  </div>}
  {rentResult&&<div id="pm-assistant-result" tabIndex={-1} data-property-scroll-target className={s.notice+' '+s.thaboResult} role="status"><strong>Recorded for {rentResult.tenant}</strong><br/>
  {rentResult.rentCents>0&&<>Rent charge: {cash(rentResult.rentCents)}<br/></>}
- {rentResult.receiptCents>0&&<>Receipt: {cash(rentResult.receiptCents)}<br/></>}
+ {rentResult.receiptCents>0&&<>Receipt: {cash(rentResult.receiptCents)}<br/></>}{rentResult.allocationMonth&&<>Allocated to rent for {rentResult.allocationMonth}<br/>Remaining explicitly unallocated rent charge: {cash(rentResult.allocationAvailableAfter??0)}<br/></>}
  Balance immediately after recording: {cash(rentResult.balanceAfter)}<br/><button type="button" className={s.primary} onClick={()=>openRecordedLedger(rentResult)}>Open rental ledger</button></div>}
  <p className={s.fine}>Thabo reads authorised records. All changes require review and confirmation; real-tenant ledger actions are available only to the approved owner pilot. Other automated changes remain limited to test records. Existing AI allowance applies to AI answers.</p></section>;
  return <main className={s.page} data-workspace-shell data-workspace-content tabIndex={-1} style={{'--brand':accent,'--brand-text':foreground} as CSSProperties}><header className={s.header}><Link href="/property-management">← SCP Property</Link><Link href={`/business/tenant?org=${org}&view=preview`}>Tenant portal</Link><Link href="/">SCP Home</Link><button type="button" className={s.headerFunctions} aria-haspopup="dialog" onClick={()=>document.getElementById('pm-function-menu')?.click()}>Functions</button></header><div className={s.shell}>
