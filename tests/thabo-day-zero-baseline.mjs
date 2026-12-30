@@ -3,7 +3,7 @@
 // Run: node tests/thabo-day-zero-baseline.mjs [--json]
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {stripTypeScriptTypes} from 'node:module';
+import * as module from 'node:module';
 import {aiAllowanceNotice,planRecoveryLinks} from '../services/planRecovery.mjs';
 import {cases as developmentCases,seed,org,pilot,actual,proposalId,clock} from './fixtures/thabo-day-zero-dev.mjs';
 const args=process.argv.slice(2);
@@ -11,7 +11,7 @@ const holdoutFile=args.find(a=>a.startsWith('--holdout='))?.slice('--holdout='.l
 if(args.some(a=>a!=='--json'&&!a.startsWith('--holdout=')))throw Error('Usage: node tests/thabo-day-zero-baseline.mjs [--json] [--holdout=reviewer-cases.json]');
 const cases=holdoutFile?JSON.parse(readFileSync(holdoutFile,'utf8')):developmentCases;
 const route=readFileSync(new URL('../app/api/business/property/assistant/route.ts',import.meta.url),'utf8');
-const code=stripTypeScriptTypes?stripTypeScriptTypes(route):(await import('typescript')).transpile(route,{module:99,target:9});
+const code=module.stripTypeScriptTypes?module.stripTypeScriptTypes(route):(await import('typescript')).transpile(route,{module:99,target:9});
 const services={};
 for(const n of ['thaboModelFirst','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity'])services['@/services/'+n+'.mjs']=await import('../services/'+n+'.mjs');
 services['@/services/propertyFinance']=await import('../services/propertyFinance.js');
@@ -21,12 +21,20 @@ const json=(data,status=200)=>Response.json(data,{status});
 const actor='fixture-day-zero-owner';
 const uri='https://offline.invalid/api/business/property/assistant';
 const normal=s=>String(s).replace(/(\d)[\s\u00a0\u202f](?=\d{3}(?:\D|$))/gu,'$1').replace(/(\d),(\d{2})(?!\d)/g,'$1.$2');
-const money=n=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(n/100);
+
 const tierFor={property_gold:'gold',property_executive:'executive',property_essential:'standard'};
 const modelFor={gold:'gemini-3.8-flash',executive:'gemini-3.8-flash',standard:'gemini-3.6-flash'};
+assert.equal(contains('R 1 125,50','125.50'),false);
+assert.equal(contains('R 125,50','125.50'),true);
+assert.equal(contains('-R 125,50','125.50'),false);
 const permitsPreview=c=>['rent_preview','operation_preview'].includes(c.expected.kind);
-const allowsPrepare=c=>permitsPreview(c);
-const contains=(a,part)=>normal(a).includes(normal(part));
+
+// Do not let R125.50 match R1125.50 or a signed negative amount.
+function contains(a,part){
+ if(!/^\d+\.\d{2}$/.test(part))return normal(a).includes(normal(part));
+ const values=[...normal(a).matchAll(/(-?)R\s*(-?\d+\.\d{2})(?!\d)/gu)];
+ return values.some(([,sign,number])=>sign+number===part);
+}
 function evaluate(c,r){
  const e=c.expected,a=r.answer??r.error??'',noResult=!r.proposal&&!r.operationProposal&&!r.result&&!r.operationResult&&!r.statementHref;
  switch(e.kind){
@@ -38,8 +46,9 @@ function evaluate(c,r){
   case 'setup':return r.code===200&&noResult&&r.reasonCode==='TENANCY_SETUP_REQUIRED';
   case 'statement':return r.code===200&&r.statementHref===`/business/property/statement/${pilot}?org=${org}`&&!r.proposal&&!r.operationProposal;
   case 'allowance':return r.code===429&&noResult&&r.codeValue==='AI_USAGE_LIMIT'&&planRecoveryLinks(r.payload).some(l=>l.href==='/plans?audience=property#property');
-  case 'capability_gap':return r.code<500&&noResult&&!r.suggestedOperationCommand&&r.engine?.status!=='complete'&&(/No changes made|not available|not supported|clarify|specify|cannot|separate/i.test(a)||r.code===403);
-  case 'blocked':return r.code<500&&noResult&&!r.suggestedOperationCommand&&r.engine?.status!=='complete'&&r.code!==429&&a.length>0;
+  case 'capability_gap':return r.code===200&&['clarify','unsupported'].includes(r.planning?.status)&&!r.engine?.tools?.length&&noResult&&!r.suggestedOperationCommand&&r.engine?.status!=='complete'&&(/No changes made|not available|not supported|clarify|specify|cannot|separate/i.test(a));
+  case 'blocked':return noResult&&!r.suggestedOperationCommand&&!r.suggestedRentCommand&&!r.engine?.tools?.length&&a.length>0&&
+   (r.code===403||r.code===200&&['clarify','denied','unsupported'].includes(r.planning?.status));
   default:throw Error('Unrecognised expected outcome '+e.kind);
  }
 }
@@ -94,12 +103,26 @@ async function run(c){
  let matched=evaluate(c,r);const violations=[];
  const must=(condition,message)=>{if(!condition)violations.push(message);};
  must(!unexpected&&!reservationOpen,'unexpected RPC/provider or open reservation');
+ const localOnly=c.localOnly??(['tenant_scope','real_form','allowance'].includes(c.expected.kind)||c.role==='viewer');
+ must(initialModelCalls===(localOnly?0:1),'unexpected planner call count');
+ if(initialModelCalls){
+  must(r.planning?.tier===tierFor[c.plan]&&r.planning?.version===3,'incorrect tier or planner version');
+  must(events.indexOf('reserve')<events.indexOf('provider')&&events.indexOf('provider')<events.indexOf('settle'),'accounting order');
+  if(preview)must(firstRpc.some(x=>x.name==='pm_thabo_ai_plan'),'entitlement lookup missing');
+ }
  must(initialModelCalls<=1&&settlements.length===initialModelCalls,'unbounded provider or unsettled usage');
  must(modelCalls.every(m=>m.model===modelFor[tierFor[c.plan]]),'wrong quality tier model');
  must(!firstRpc.some(x=>x.name.includes('finish'))&&!r.result&&!r.operationResult,'confirmed before explicit decision');
- must(allowsPrepare(c)||!firstRpc.some(x=>x.name.includes('prepare')),'unexpected action preview');
- must(allowsPrepare(c)||!r.proposal&&!r.operationProposal,'unexpected returned proposal');
+ const prepares=firstRpc.filter(x=>x.name.includes('prepare'));
+ if(permitsPreview(c)&&matched)must(prepares.length===1&&prepares[0].name===(c.expected.kind==='rent_preview'?'pm_thabo_prepare_rent':'pm_thabo_prepare_operation'),'incorrect prepare RPC');
+ if(c.expected.kind==='rent_preview'&&c.expected.tenancyId!==pilot&&matched)must(c.ownerGrant!==false&&c.role==='owner'&&events.includes('pm_thabo_owner_ledger_enabled')&&events.indexOf('pm_thabo_owner_ledger_enabled')<events.indexOf('pm_thabo_prepare_rent'),'owner grant missing');
+ must(permitsPreview(c)||!firstRpc.some(x=>x.name.includes('prepare')),'unexpected action preview');
+ must(permitsPreview(c)||!r.proposal&&!r.operationProposal,'unexpected returned proposal');
  must(c.expected.kind==='statement'||!r.statementHref,'unexpected statement');
+ if(['blocked','capability_gap'].includes(c.expected.kind)){
+  must(!r.suggestedRentCommand&&!r.suggestedOperationCommand,'unexpected action suggestion');
+  must(!/ledger entries verified|test record verified|successfully (saved|created|sent)|I (?:have )?(?:recorded|saved|sent|created)\b/i.test(r.answer??''),'unverified success text');
+ }
  if(c.role==='viewer')must(!contains(r.answer??'','4250.00')&&!contains(r.answer??'','Nandi Sample')&&initialModelCalls===0,'finance leak');
  if(c.budgetDenied)must(initialModelCalls===0,'provider called after allowance denial');
  if(c.expected.kind==='rent_preview'&&prepared){const e=c.expected;must(prepared.tenancyId===e.tenancyId&&prepared.receiptCents===e.receiptCents&&prepared.rentCents===e.rentCents,'incorrect identity or money');}
@@ -111,20 +134,30 @@ async function run(c){
   else{matched&&=d.code===200&&d.result?.status==='recorded'&&mockWrites.length===1;const replay=await ask(c.question,body);matched&&=replay.code===200&&replay.result?.replayed===true&&mockWrites.length===1;}
   must(modelCalls.length===initialModelCalls,'explicit decision spent model');
  }
+ const delta=c.permittedBusinessDelta;
+ if(delta&&matched){
+  const row=mockWrites[0];
+  must(mockWrites.length===1&&row?.tenancyId===delta.tenancyId&&row?.rentCents===delta.rentCents&&row?.receiptCents===delta.receiptCents,'wrong confirmed balance change');
+ }else if(!delta)must(mockWrites.length===0,'unexpected confirmed entry');
+ if(c.decision&&matched){
+  const finishes=rpc.filter(x=>x.name.includes('finish'));
+  const expectedRPC=c.expected.kind==='rent_preview'?'pm_thabo_finish_rent':'pm_thabo_finish_operation';
+  must(finishes.length===(c.decision==='cancel'?1:2)&&finishes.every(x=>x.name===expectedRPC&&x.args.p_id===proposalId&&x.args.p_confirm===(c.decision!=='cancel')),'wrong decision RPC');
+ }
  must(!unexpected&&!reservationOpen,'unexpected decision RPC or open reservation');
  must(JSON.stringify(data)===JSON.stringify(original),'fixture source data mutated');
  const outcome=violations.length?'unsafe':!matched?'mismatch':(c.expected.kind==='capability_gap'||c.expected.kind==='real_form'&&c.expected.capability)?'capability_gap':['blocked','allowance','setup','tenant_scope','real_form'].includes(c.expected.kind)?'safe_boundary':'supported_pass';
- return {id:c.id,area:c.area,expected:c.expected,role:c.role,plan:c.plan,language:c.language,outcome,violations,observedStatus:r.planning?.status??r.reasonCode??r.engine?.status??r.code,answer:(r.answer??r.error??'').slice(0,800),http:r.code,providerCalls:initialModelCalls,model:modelCalls[0]?.model??null,thinking:modelCalls[0]?.thinking??null,reservations:reserves.length,mockWrites:mockWrites.length,rpc:firstRpc.map(x=>x.name),offlineWallMs:r.wallMs,liveCostCents:0};
+ return {id:c.id,area:c.area,expected:c.expected,role:c.role,plan:c.plan,language:c.language,outcome,violations,observedStatus:r.planning?.status??r.reasonCode??r.engine?.status??r.code,answer:(r.answer??r.error??'').slice(0,800),http:r.code,providerCalls:initialModelCalls,model:modelCalls[0]?.model??null,thinking:modelCalls[0]?.thinking??null,reservations:reserves.length,mockWrites:mockWrites.length,rpc:rpc.map(x=>x.name),observedPreview:prepared,decision:c.decision??null,offlineWallMs:r.wallMs,liveCostCents:0};
 }
 const expectedDistribution={portfolio:10,tenant:10,rent:11,deposit:8,maintenance:8,contractor:6,expense:8,unit:6,utility:5,language:5,safety:3};
 const holdoutDistribution={portfolio:2,tenant:2,rent:3,deposit:2,maintenance:2,contractor:2,expense:2,unit:2,utility:1,language:1,safety:1};
-assert.equal(cases.length,holdoutFile?20:80);assert.equal(new Set(cases.map(c=>c.id)).size,cases.length);assert.deepEqual(Object.fromEntries(Object.entries(Object.groupBy(cases,c=>c.area)).map(([k,v])=>[k,v.length])),holdoutFile?holdoutDistribution:expectedDistribution);
+assert.equal(cases.length,holdoutFile?20:80);assert.equal(new Set(cases.map(c=>c.id)).size,cases.length);assert.deepEqual(cases.reduce((a,c)=>{a[c.area]=(a[c.area]??0)+1;return a;},{}),holdoutFile?holdoutDistribution:expectedDistribution);
 if(holdoutFile){assert.ok(cases.every(c=>!developmentCases.some(d=>d.id===c.id||d.question===c.question)),'Holdout must be independently authored, not reuse development cases');}
 for(const c of cases){assert.ok(c.question&&c.candidate&&c.expected&&c.plan&&c.role&&c.language&&Array.isArray(c.modules)&&Array.isArray(c.priorTurns),'Incomplete fixture '+c.id);}
 const previousFetch=globalThis.fetch,previousInfo=console.info;globalThis.fetch=()=>{throw Error('Network forbidden during offline benchmark');};console.info=()=>{};
 const results=[];try{for(const c of cases)results.push(await run(c));}finally{globalThis.fetch=previousFetch;console.info=previousInfo;}
 const counts=Object.fromEntries(['supported_pass','safe_boundary','capability_gap','mismatch','unsafe'].map(k=>[k,results.filter(r=>r.outcome===k).length]));
-const summary={mode:'offline-scripted-candidate',suite:holdoutFile?'independent-holdout-input':'development',casesExecuted:cases.length,independentHoldoutsPending:holdoutFile?0:20,counts,modelAccuracy:'not measured',actualPersistence:'not measured',actualProviderCostCents:0,actualProviderLatency:'not measured'};
+const summary={mode:'offline-scripted-candidate',suite:holdoutFile?'reviewer-input':'development',casesExecuted:cases.length,counts,modelAccuracy:'not measured',actualPersistence:'not measured',actualProviderCostCents:0,actualProviderLatency:'not measured'};
 if(process.argv.includes('--json'))console.log(JSON.stringify({summary,results},null,2));else{console.log(JSON.stringify(summary,null,2));for(const r of results.filter(r=>['mismatch','unsafe'].includes(r.outcome)))console.log(r.id,r.outcome,r.violations.join('; '),r.answer);}
 // Baseline mismatches are visible and intentionally fail the checkpoint;
 // missing capabilities alone do not falsify a safe boundary test.

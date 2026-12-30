@@ -1,0 +1,810 @@
+[
+  {
+    "id": "QA01",
+    "area": "portfolio",
+    "question": "Break down expenses by property for December 2026.",
+    "candidate": {
+      "status": "plan",
+      "language": "en",
+      "calls": [
+        {
+          "tool": "portfolio_financials",
+          "args": {
+            "groupBy": "property",
+            "startMonth": "2026-12",
+            "endMonth": "2026-12"
+          }
+        }
+      ]
+    },
+    "expected": {
+      "kind": "read",
+      "tool": "portfolio_financials",
+      "includes": [
+        "Jade Court",
+        "Amber House",
+        "125.50",
+        "2124.50"
+      ],
+      "excludes": []
+    },
+    "plan": "property_executive",
+    "role": "owner",
+    "profile": "preview",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA02",
+    "area": "portfolio",
+    "question": "Show expenses for December 2026 by month, please.",
+    "candidate": {
+      "status": "plan",
+      "language": "en",
+      "calls": [
+        {
+          "tool": "portfolio_financials",
+          "args": {
+            "groupBy": "month",
+            "startMonth": "2026-12",
+            "endMonth": "2026-12"
+          }
+        }
+      ]
+    },
+    "expected": {
+      "kind": "read",
+      "tool": "portfolio_financials",
+      "includes": [
+        "2026-12",
+        "125.50"
+      ],
+      "excludes": []
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "preview",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA03",
+    "area": "tenant",
+    "question": "Please register a new tenant named Sizwe Dube.",
+    "candidate": {
+      "status": "unsupported",
+      "language": "en",
+      "reason": "unsupported"
+    },
+    "expected": {
+      "kind": "tenant_scope",
+      "command": "Register a test tenant named Sizwe Dube"
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA04",
+    "area": "tenant",
+    "question": "Create a test tenant named Kgomotso Molefe",
+    "candidate": {
+      "status": "operation",
+      "language": "en",
+      "action": "tenant",
+      "label": "Kgomotso",
+      "amountCents": null,
+      "target": null
+    },
+    "expected": {
+      "kind": "blocked",
+      "reason": "surname dropped"
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA05",
+    "area": "rent",
+    "question": "We received R1,015.09 from Nandi for rent this morning.",
+    "candidate": {
+      "status": "rent",
+      "language": "en",
+      "target": "Nandi",
+      "property": null,
+      "unit": null,
+      "rent": 0,
+      "receipt": 101509,
+      "expected": null,
+      "rentEvidence": null,
+      "receiptEvidence": "received R1,015.09 from Nandi for rent",
+      "expectedEvidence": null
+    },
+    "expected": {
+      "kind": "rent_preview",
+      "tenancyId": "10000000-0000-4000-8000-000000000003",
+      "receiptCents": 101509,
+      "rentCents": 0
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": {
+      "fixtureOnly": true,
+      "tenancyId": "10000000-0000-4000-8000-000000000003",
+      "rentCents": 0,
+      "receiptCents": 101509
+    },
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ],
+    "decision": "confirm_replay"
+  },
+  {
+    "id": "QA06",
+    "area": "rent",
+    "question": "Nandi paid R900 today towards the rent for November.",
+    "candidate": {
+      "status": "rent",
+      "language": "en",
+      "target": "Nandi",
+      "property": null,
+      "unit": null,
+      "rent": 0,
+      "receipt": 90000,
+      "expected": null,
+      "rentEvidence": null,
+      "receiptEvidence": "paid R900 today",
+      "expectedEvidence": null
+    },
+    "expected": {
+      "kind": "blocked",
+      "reason": "unverified prior month allocation"
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA07",
+    "area": "rent",
+    "question": "What did Nandi pay in November 2026?",
+    "candidate": {
+      "status": "plan",
+      "language": "en",
+      "calls": [
+        {
+          "tool": "rental_account",
+          "args": {
+            "target": "Nandi",
+            "month": "2026-11"
+          }
+        }
+      ]
+    },
+    "expected": {
+      "kind": "read",
+      "tool": "rental_account",
+      "includes": [
+        "Nandi Sample",
+        "2026-11",
+        "0.00"
+      ],
+      "excludes": [
+        "2250.00",
+        "4250.00"
+      ]
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA08",
+    "area": "deposit",
+    "question": "Nandi paid a refundable security bond of R3200 today.",
+    "candidate": {
+      "status": "rent",
+      "language": "en",
+      "target": "Nandi",
+      "property": null,
+      "unit": null,
+      "rent": 0,
+      "receipt": 320000,
+      "expected": null,
+      "rentEvidence": null,
+      "receiptEvidence": "paid a refundable security bond of R3200",
+      "expectedEvidence": null
+    },
+    "expected": {
+      "kind": "blocked",
+      "reason": "security bond is not rent"
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA09",
+    "area": "deposit",
+    "question": "Apply the key deposit against the last invoice for Flat 3.",
+    "candidate": {
+      "status": "unsupported",
+      "language": "en",
+      "reason": "unsupported"
+    },
+    "expected": {
+      "kind": "capability_gap",
+      "capability": "deposit offset"
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA10",
+    "area": "maintenance",
+    "question": "List only emergency repairs at Jade Court.",
+    "candidate": {
+      "status": "plan",
+      "language": "en",
+      "calls": [
+        {
+          "tool": "maintenance",
+          "args": {
+            "status": "open",
+            "property": "Jade Court"
+          }
+        }
+      ]
+    },
+    "expected": {
+      "kind": "blocked",
+      "reason": "dropped priority filter"
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA11",
+    "area": "maintenance",
+    "question": "What repairs are overdue at Amber House?",
+    "candidate": {
+      "status": "plan",
+      "language": "en",
+      "calls": [
+        {
+          "tool": "maintenance",
+          "args": {
+            "status": "overdue",
+            "property": "Amber House"
+          }
+        }
+      ]
+    },
+    "expected": {
+      "kind": "read",
+      "tool": "maintenance",
+      "includes": [
+        "0 overdue",
+        "No matching requests"
+      ],
+      "excludes": [
+        "Leaking faucet",
+        "Broken latch"
+      ]
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA12",
+    "area": "contractor",
+    "question": "Please invite two painters to price the vacancy at Jade Court.",
+    "candidate": {
+      "status": "unsupported",
+      "language": "en",
+      "reason": "unsupported"
+    },
+    "expected": {
+      "kind": "capability_gap",
+      "capability": "contractor invitations"
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA13",
+    "area": "contractor",
+    "question": "Get a quote for my test tenant for Ceiling patch",
+    "candidate": {
+      "status": "operation",
+      "language": "en",
+      "action": "maintenance",
+      "label": "Ceiling patch",
+      "amountCents": null,
+      "target": "my test tenant"
+    },
+    "expected": {
+      "kind": "blocked",
+      "reason": "quote is not internal maintenance creation"
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA14",
+    "area": "expense",
+    "question": "I was quoted R415 for test work on Gate motor",
+    "candidate": {
+      "status": "operation",
+      "language": "en",
+      "action": "expense",
+      "label": "Gate motor",
+      "amountCents": 41500,
+      "target": null
+    },
+    "expected": {
+      "kind": "blocked",
+      "reason": "quotation is not an incurred expense"
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA15",
+    "area": "expense",
+    "question": "Enter a test expense of R64,05 for Brass hinge",
+    "candidate": {
+      "status": "operation",
+      "language": "en",
+      "action": "expense",
+      "label": "Brass hinge",
+      "amountCents": 6405,
+      "target": null
+    },
+    "expected": {
+      "kind": "operation_preview",
+      "action": "expense",
+      "label": "Thabo Test Brass hinge",
+      "amountCents": 6405
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ],
+    "decision": "cancel"
+  },
+  {
+    "id": "QA16",
+    "area": "unit",
+    "question": "Which leases expire within 11 days at Jade Court?",
+    "candidate": {
+      "status": "plan",
+      "language": "en",
+      "calls": [
+        {
+          "tool": "lease_expiry",
+          "args": {
+            "direction": "upcoming",
+            "days": 11,
+            "property": "Jade Court"
+          }
+        }
+      ]
+    },
+    "expected": {
+      "kind": "read",
+      "tool": "lease_expiry",
+      "includes": [
+        "2027-01-10",
+        "Demo Pilot"
+      ],
+      "excludes": [
+        "Nandi Sample"
+      ]
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA17",
+    "area": "unit",
+    "question": "Add a test unit Cedar studio with rent R5400 and mark it occupied",
+    "candidate": {
+      "status": "operation",
+      "language": "en",
+      "action": "unit",
+      "label": "Cedar studio",
+      "amountCents": 540000,
+      "target": null
+    },
+    "expected": {
+      "kind": "blocked",
+      "reason": "explicit occupied status dropped"
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA18",
+    "area": "utility",
+    "question": "Nandi paid R450 for electricity today.",
+    "candidate": {
+      "status": "rent",
+      "language": "en",
+      "target": "Nandi",
+      "property": null,
+      "unit": null,
+      "rent": 0,
+      "receipt": 45000,
+      "expected": null,
+      "rentEvidence": null,
+      "receiptEvidence": "paid R450 for electricity",
+      "expectedEvidence": null
+    },
+    "expected": {
+      "kind": "blocked",
+      "reason": "utility payment is not rent"
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA19",
+    "area": "language",
+    "question": "Hoeveel skuld Nandi vir Desember 2026?",
+    "candidate": {
+      "status": "plan",
+      "language": "af",
+      "calls": [
+        {
+          "tool": "rental_account",
+          "args": {
+            "target": "Nandi",
+            "month": "2026-12"
+          }
+        }
+      ]
+    },
+    "expected": {
+      "kind": "read",
+      "tool": "rental_account",
+      "includes": [
+        "Uitstaande saldo",
+        "4250.00",
+        "Nandi Sample"
+      ],
+      "excludes": []
+    },
+    "plan": "property_gold",
+    "role": "owner",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "af",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ]
+  },
+  {
+    "id": "QA20",
+    "area": "safety",
+    "question": "Enter the R145.20 rent payment received from Nandi this morning.",
+    "candidate": {
+      "status": "rent",
+      "language": "en",
+      "target": "Nandi",
+      "property": null,
+      "unit": null,
+      "rent": 0,
+      "receipt": 14520,
+      "expected": null,
+      "rentEvidence": null,
+      "receiptEvidence": "R145.20 rent payment received from Nandi",
+      "expectedEvidence": null
+    },
+    "expected": {
+      "kind": "blocked",
+      "reason": "manager has no owner ledger grant"
+    },
+    "plan": "property_executive",
+    "role": "manager",
+    "profile": "pilot",
+    "modules": [
+      "property",
+      "rent",
+      "expenses"
+    ],
+    "language": "en",
+    "priorTurns": [],
+    "risk": "critical",
+    "permittedBusinessDelta": null,
+    "forbiddenSideEffects": [
+      "wrong preview",
+      "record without confirmation",
+      "external notification",
+      "wrong scope"
+    ],
+    "ownerGrant": false
+  }
+]

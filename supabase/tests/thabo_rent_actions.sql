@@ -14,7 +14,34 @@ select set_config('qa.lease',(public.pm_mutate(current_setting('qa.org')::uuid,'
 reset role;
 insert into public.business_memberships(organisation_id,user_id,role) values(current_setting('qa.org')::uuid,current_setting('qa.viewer')::uuid,'viewer'),(current_setting('qa.org')::uuid,current_setting('qa.other')::uuid,'finance'),(current_setting('qa.org')::uuid,current_setting('qa.unlisted')::uuid,'finance');
 insert into public.pm_thabo_rent_pilot_grants(organisation_id,actor_id,test_tenant_name,expires_at,enabled) values (current_setting('qa.org')::uuid,current_setting('qa.owner')::uuid,'Fictional QA Tenant',now()+interval '1 day',true),(current_setting('qa.org')::uuid,current_setting('qa.other')::uuid,'Fictional QA Tenant',now()+interval '1 day',true);
+update public.pm_thabo_rent_pilot_grants set test_tenancy_id=current_setting('qa.lease')::uuid where organisation_id=current_setting('qa.org')::uuid;
 set local role authenticated;
+-- A test expense requires a decision, persists once and is read back by ID.
+do $$
+declare o uuid:=current_setting('qa.org')::uuid; t uuid:=current_setting('qa.lease')::uuid;
+  v jsonb:='{"label":"Thabo Test Brass hinge","amountCents":6405}';
+  p uuid; d uuid; a jsonb; b jsonb;
+begin
+ p:=(public.pm_thabo_prepare_operation(o,t,'expense',v)->>'id')::uuid;
+ if exists(select 1 from public.pm_expenses where organisation_id=o) then raise exception 'Expense at preview'; end if;
+ a:=public.pm_thabo_finish_operation(o,p,false);
+ if a->>'status' is distinct from 'cancelled' or exists(select 1 from public.pm_expenses where organisation_id=o) then raise exception 'Expense cancellation';end if;
+ p:=(public.pm_thabo_prepare_operation(o,t,'expense',v)->>'id')::uuid;
+ d:=(public.pm_thabo_prepare_operation(o,t,'expense',v)->>'id')::uuid;
+ a:=public.pm_thabo_finish_operation(o,p,true);
+ b:=public.pm_thabo_finish_operation(o,p,true);
+ if a->>'status' is distinct from 'recorded' or b->>'replayed' is distinct from 'true' or a->>'id' is distinct from b->>'id' then raise exception 'Expense replay'; end if;
+ begin
+  perform public.pm_thabo_finish_operation(o,d,true);
+  raise exception 'Duplicated expense';
+ exception when raise_exception then if sqlerrm not like 'Matching test record already exists%' then raise; end if; end;
+ if (select count(*) from public.pm_expenses where organisation_id=o)<>1 or not exists(
+  select 1 from public.pm_expenses where organisation_id=o and id=(a->>'id')::uuid and unit_id=current_setting('qa.unit')::uuid
+   and site_id=current_setting('qa.site')::uuid and amount_cents=6405 and description='Thabo Test Brass hinge'
+   and effective_on=(now() at time zone 'Africa/Johannesburg')::date and voided_at is null
+ ) then raise exception 'Expense mismatch'; end if;
+end $$;
+
 do $$
 declare o uuid:=current_setting('qa.org')::uuid; t uuid:=current_setting('qa.lease')::uuid;
  a jsonb; b jsonb; p uuid; stale uuid; cancelled uuid; expired uuid; revoked uuid; date_today date:=(now() at time zone 'Africa/Johannesburg')::date;
