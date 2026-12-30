@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {matchAssistantNavigation} from '../services/assistantNavigation.mjs';
+import {matchAssistantNavigation,assistantNavigationAction} from '../services/assistantNavigation.mjs';
 
 const ui = readFileSync(new URL('../components/LiveMarketplaceAssistant.tsx',import.meta.url),'utf8');
 
@@ -64,4 +64,23 @@ test('Homepage text and voice recognition share the safe navigation path',()=>{
   assert.match(ui,/!attachedPhoto \? matchAssistantNavigation\(text\) : null/);
   assert.match(ui,/fetch\('\/api\/assistant\/conversation'/);
   assert.doesNotMatch(readFileSync(new URL('../services/assistantNavigation.mjs',import.meta.url),'utf8'),/fetch\(|location\.href|javascript:|https?:\/\//);
+});
+
+test('The server handles explicit navigation before model billing on a stale client',()=>{
+  const route=readFileSync(new URL('../app/api/assistant/conversation/route.ts',import.meta.url),'utf8');
+  const actions=readFileSync(new URL('../services/marketplaceAssistant.ts',import.meta.url),'utf8');
+  assert.match(route,/matchAssistantNavigation\(turns\.at\(-1\)!\.text\)/);
+  assert.match(route,/assistantNavigationAction\(destination\)/);
+  assert.match(route,/tool: \{ actions: \[action as AssistantAction\] \}/);
+  assert.match(route,/If you don't see a button, refresh the page/);
+  assert.ok(route.indexOf('matchAssistantNavigation(turns.at(-1)!.text)') < route.indexOf('reserveAiUsage(request'));
+  assert.match(actions,/property: \{ label: 'Open Property Management workspace', href: '\/business\/property' \}/);
+  assert.match(actions,/businessSuite: \{ label: 'Open Business Suite', href: '\/business\/workspace' \}/);
+  const cases={
+    property:'property',business:'businessSuite',artisan:'business',
+    projects:'projects',calculator:'estimate',providers:'browse',
+    requests:'request',home:'home',
+  };
+  for(const [id,expected] of Object.entries(cases))assert.equal(assistantNavigationAction({id}),expected);
+  assert.equal(assistantNavigationAction({id:'unapproved'}),null);
 });

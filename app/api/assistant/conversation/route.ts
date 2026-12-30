@@ -8,6 +8,7 @@ import { assistantChatUsage, releaseAiUsage, reserveAiUsage, settleAiUsage, with
 import {assistantIdentityInstruction,isAssistantIdentityQuestion,assistantIdentityReply} from '@/services/assistantIdentity.mjs';
 import { assistantConversationEnabled, assistantInstructions, marketplaceAssistantFunctions, type AssistantAction, type AssistantEvent, type AssistantTurn } from '@/services/marketplaceAssistant';
 import { guidedMarketplaceReply, runMarketplaceAssistantTool } from '@/services/marketplaceAssistantTools';
+import {matchAssistantNavigation,assistantNavigationAction} from '@/services/assistantNavigation.mjs';
 import { enforcePublicRequestLimit, publicRequestError, readBoundedJson } from '@/services/publicRequestGuard';
 
 export const runtime = 'nodejs';
@@ -74,6 +75,19 @@ export async function POST(request: Request) {
       return guided(turns, { language, photo: Boolean(photo), notice: limited.status === 429
         ? 'You’ve sent several messages recently. Try again later or use the guided options below.'
         : photo ? 'Photo analysis is paused while the project service reconnects.' : textFallback });
+    }
+    // Handle explicit navigation requests without charging for an AI turn.
+    // Also recovers old browser tabs that still run the pre-navigation client.
+    // No arbitrary model path is trusted and no protected data is exposed.
+    if (!photo) {
+      const destination = matchAssistantNavigation(turns.at(-1)!.text);
+      const action = assistantNavigationAction(destination);
+      if (destination && action) {
+        return guided(turns, { answer: {
+          text: `I can help open ${destination.label}. Use the navigation button below. If you don't see a button, refresh the page and try again.`,
+          tool: { actions: [action as AssistantAction] },
+        } });
+      }
     }
     if (!photo && preferredLanguage === 'en-ZA' && isAssistantIdentityQuestion(turns.at(-1)!.text)) return guided(turns,{answer:{text:assistantIdentityReply()}});
     if (!photo && preferredLanguage === 'en-ZA') {
