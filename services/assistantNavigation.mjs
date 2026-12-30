@@ -55,3 +55,20 @@ export function matchAssistantNavigation(utterance) {
   const destination = destinations.find(item => targets.some(target => item.matches.includes(target)));
   return destination ? { id: destination.id, label: destination.label, href: destination.href } : null;
 }
+
+/** Map the approved destination to a typed action the chat UI can render. */
+const navigationActions = Object.freeze({
+  property: 'property',
+  business: 'businessSuite',
+  artisan: 'business',
+  projects: 'projects',
+  calculator: 'estimate',
+  providers: 'browse',
+  requests: 'request',
+  home: 'home',
+});
+
+export function assistantNavigationAction(navigation) {
+  return navigation && Object.hasOwn(navigationActions,navigation.id)
+    ? navigationActions[navigation.id] : null;
+}
