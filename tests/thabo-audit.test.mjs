@@ -1036,3 +1036,50 @@ test('V4: reject ambiguous historical reference, backdated cash, multiple months
  assert.ok(!r.proposal,question+': '+r.answer);assert.ok(!r.rpc.includes('pm_thabo_prepare_allocated_rent'));
  }
 });
+
+
+// Real end-user screenshots 30 December 2026, not merely assistant-written examples.
+test('V4 screenshot: a misspelled payment for December still prepares the correct Busi receipt',async()=>{
+ const busiId='10000000-0000-4000-8000-000000000096';
+ const data={...realData,tenants:[...realData.tenants,{id:'busi',name:'Busi Sample'}],
+  tenancies:[...realData.tenancies,{id:busiId,tenant_id:'busi',unit_id:'v',starts_on:'2026-10-01',rent_cents:500000}]};
+ const question='Busi made a R500 paument for December';
+ const raw=v3raw('Busi',50000,'made a R500 paument for December');
+ const r=await ask(question,{...v3,raw,data,ownerGrant:{data:true}});
+ assert.equal(r.code,200,r.answer);
+ assert.equal(r.proposal?.tenancyId,busiId,r.answer);
+ assert.equal(r.proposal?.receiptCents,50000,r.answer);
+ assert.equal(r.proposal?.rentCents,0,r.answer);
+ assert.ok(r.rpc.includes('pm_thabo_prepare_rent'),r.answer);
+ assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+});
+test('V4 screenshot: a payment today toward November’s outstanding rent targets November charge, never backdates receipt',async()=>{
+ const busiId='10000000-0000-4000-8000-000000000096';
+ const data={...realData,tenants:[...realData.tenants,{id:'busi',name:'Busi Sample'}],
+  tenancies:[...realData.tenancies,{id:busiId,tenant_id:'busi',unit_id:'v',starts_on:'2026-10-01',rent_cents:500000}]};
+ const question='Busi paid R200 today toward November’s outstanding rent';
+ const raw=v3raw('Busi',20000,'paid R200 today toward November’s outstanding rent',
+  {allocationMonth:'2026-11',allocationEvidence:'toward November’s outstanding rent'});
+ const r=await ask(question,{...v3,raw,data,ownerGrant:{data:true}});
+ assert.equal(r.code,200,r.answer);
+ assert.equal(r.proposal?.tenancyId,busiId,r.answer);
+ assert.equal(r.proposal?.receiptCents,20000,r.answer);
+ assert.equal(r.proposal?.allocationMonth,'2026-11',r.answer);
+ assert.ok(r.rpc.includes('pm_thabo_prepare_allocated_rent'),r.answer);
+ assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+});
+test('V4 screenshot: model cannot turn November arrears or a mistaken payment amount into an unauthorised write',async()=>{
+ const q='My test tenant paid R200 today toward November’s outstanding rent';
+ const base={allocationMonth:'2026-11',allocationEvidence:'toward November’s outstanding rent'};
+ for(const x of [
+  {allocationMonth:null,allocationEvidence:null},
+  {allocationMonth:'2026-12'},
+  {allocationMonth:'2026-10'},
+  {receipt:25000},
+  {allocationEvidence:'November rent'}
+ ]){
+  const r=await ask(q,{...v3,raw:v3raw('my test tenant',20000,'paid R200 today toward November’s outstanding rent',{...base,...x})});
+  assert.ok(!r.proposal,JSON.stringify(x)+' '+r.answer);
+  assert.ok(!r.rpc.includes('pm_thabo_prepare_allocated_rent'));
+ }
+});
