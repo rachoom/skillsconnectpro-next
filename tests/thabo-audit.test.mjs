@@ -1039,6 +1039,21 @@ test('V4: reject ambiguous historical reference, backdated cash, multiple months
 
 
 // Real end-user screenshots 30 December 2026, not merely assistant-written examples.
+test('V4 production screenshot: Busi paid R500 for December rental must preview, never commit',async()=>{
+ const busiId='10000000-0000-4000-8000-000000000097';
+ const data={...realData,tenants:[...realData.tenants,{id:'busi',name:'Busi Sample'}],
+  tenancies:[...realData.tenancies,{id:busiId,tenant_id:'busi',unit_id:'v',starts_on:'2026-10-01',rent_cents:500000}]};
+ const question='Busi paid R500 for December rental';
+ const raw=v3raw('Busi',50000,'paid R500 for December rental');
+ const r=await ask(question,{...v3,raw,data,ownerGrant:{data:true}});
+ assert.equal(r.code,200,r.answer);
+ assert.equal(r.planning?.version,4,r.answer);
+ assert.equal(r.proposal?.tenancyId,busiId,r.answer);
+ assert.equal(r.proposal?.receiptCents,50000,r.answer);
+ assert.equal(r.proposal?.rentCents,0,r.answer);
+ assert.ok(r.rpc.includes('pm_thabo_prepare_rent'),r.answer);
+ assert.ok(!r.rpc.includes('pm_thabo_finish_rent'));
+});
 test('V4 screenshot: a misspelled payment for December still prepares the correct Busi receipt',async()=>{
  const busiId='10000000-0000-4000-8000-000000000096';
  const data={...realData,tenants:[...realData.tenants,{id:'busi',name:'Busi Sample'}],
