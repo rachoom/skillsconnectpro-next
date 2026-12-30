@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import type { FunctionCall, LiveServerMessage } from '@google/genai';
 import { assistantActions, assistantMatchPrompt, assistantName, type AssistantEvent, type AssistantToolResult } from '@/services/marketplaceAssistant';
 import {assistantPersonalName} from '@/services/assistantIdentity.mjs';
+import {matchAssistantNavigation} from '@/services/assistantNavigation.mjs';
 import { assistantPhotoPrefix, prepareAssistantPhoto } from '@/services/assistantPhoto';
 import { saveAssistantProjectDraft } from '@/services/assistantProjectDraft';
 import { maxVoiceBytes, maxVoiceSeconds, maxSpeechCharacters } from '@/services/assistantAudio.mjs';
@@ -670,6 +671,14 @@ export function LiveMarketplaceAssistant({ allowVoice, initialPrompt, providerMo
     const attachedPhoto = call ? '' : photo;
     const text = message || (attachedPhoto ? 'Please help me work out what to do about the job in this photo.' : '');
     if (!text || preparingPhoto || pendingChat.current || recognition.current || recording.current || transcription.current || (call && !call.ready)) return;
+    const navigation = !attachedPhoto ? matchAssistantNavigation(text) : null;
+    if (navigation) {
+      stopSpeaking();
+      setDraft('');
+      setStatus('Opening ' + navigation.label + '…');
+      router.push(navigation.href);
+      return;
+    }
     if (!expandedOnce.current && window.matchMedia('(max-width: 640px)').matches) { expandedOnce.current = true; setExpanded(true); }
     stopSpeaking();
     setDraft('');
