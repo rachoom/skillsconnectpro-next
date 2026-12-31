@@ -1,3 +1,4 @@
+import {extendedInstruction,extendedReadAnswer,extendedKinds,outboundKinds} from '@/services/propertyThaboExtended.mjs';
 import {managedInstruction,managedKinds} from '@/services/propertyThaboManaged.mjs';
 import {financialInstruction,financialActionKinds} from '@/services/propertyThaboFinancial.mjs';
 import {modelFirstInstruction,parseModelFirst,validateModelRent,validateModelOperation,verifyModelRead,modelClarification,propertyWorkflowGuidance,MODEL_FIRST_VERSION} from '@/services/thaboModelFirst.mjs';
@@ -59,6 +60,30 @@ export async function POST(request:Request){
  if(flag!==undefined&&flag!=='false'&&!engineEnabled)return reply({error:'The assistant configuration could not be verified. No changes made.'},503);
  const b=await readBoundedJson(request,2500);
  if(typeof b.organisationId!=='string'||!uuid.test(b.organisationId))return reply({error:'Select a valid workspace.'},400);
+ const extendedDecision=b.extendedDecision!==undefined||b.extendedId!==undefined;
+ if(extendedDecision){
+  if(Object.keys(b).some(k=>!['organisationId','extendedId','extendedDecision'].includes(k))||typeof b.extendedId!=='string'||!uuid.test(b.extendedId)||typeof b.extendedDecision!=='string'||!['confirm','cancel'].includes(b.extendedDecision))return reply({error:'Invalid extended workflow decision.'},400);
+  if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin confirmation required.'},403);
+  if(process.env.THABO_EXTENDED_WORKFLOWS_ENABLED!=='true'||process.env.VERCEL_ENV!=='production'||!rentActionsEnabled())return reply({error:'Extended workflows are not enabled in this environment.'},403);
+  const {supabase,user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
+  if(process.env.THABO_TOOL_ENGINE_LIVE_SCOPE!==user.id+':'+b.organisationId)return reply({error:'Extended workflow pilot is unavailable for this account/workspace.'},403);
+  const r=await supabase.rpc('pm_thabo_finish_extended',{p_org:b.organisationId,p_id:b.extendedId,p_confirm:b.extendedDecision==='confirm'});
+  if(r.error)return reply({error:'Workflow confirmation could not be verified. Review the exact records and prepare a fresh preview if needed.'},409);
+  const v=r.data;
+  if(v?.status==='cancelled')return reply({answer:'Cancelled. Nothing recorded or sent.'});
+  if(v?.status!=='recorded'||!extendedKinds.includes(v.action)||!uuid.test(v.id)||v.proposalId!==b.extendedId||!Number.isSafeInteger(v.outboxCount)||v.outboxCount<0||v.outboxCount>3)return reply({error:'Workflow outcome not verified. Check records before retrying.'},503);
+  if(outboundKinds.includes(v.action)){
+   if(process.env.THABO_OUTBOUND_DELIVERY_ENABLED==='true'){
+    try{const {dispatchReviewedWorkflow}=await import('@/services/propertyThaboDelivery');await dispatchReviewedWorkflow(b.organisationId,user.id,b.extendedId,v.action);}catch{/* Saved review remains; delivery state is independently read below. */}
+   }
+   const status=await supabase.rpc('pm_thabo_delivery_status',{p_org:b.organisationId,p_id:b.extendedId});
+   const states=!status.error&&Array.isArray(status.data)?status.data.map(x=>x.state):[];
+   const verified=states.length===v.outboxCount&&states.every(x=>['queued','submitted','failed','unknown','blocked'].includes(x));
+   const answer=(v.replayed?'Previously recorded; no duplicate created. ':'Workflow record verified. ')+(verified?states.map((x,i)=>'Recipient '+(i+1)+': '+(x==='submitted'?'submitted to provider; delivery not confirmed':x==='queued'?'queued; not sent':x==='unknown'?'delivery outcome unknown; do not resend automatically':x==='blocked'?'blocked; not sent':'provider rejected')).join('\n'):'Delivery outcome unavailable; inspect the workflow before retrying.');
+   return reply({answer,operationResult:{...v,delivery:verified?states:[]}});
+  }
+  return reply({answer:(v.replayed?'Previously recorded; no duplicate created. ':'Workflow record verified. ')+'No money transferred or external message sent.',operationResult:v});
+ }
  const managedDecision=b.managedDecision!==undefined||b.managedId!==undefined;
  if(managedDecision){
   if(Object.keys(b).some(k=>!['organisationId','managedId','managedDecision'].includes(k))||typeof b.managedId!=='string'||!uuid.test(b.managedId)||typeof b.managedDecision!=='string'||!['confirm','cancel'].includes(b.managedDecision))return reply({error:'Invalid property action decision.'},400);
@@ -106,7 +131,7 @@ export async function POST(request:Request){
   return reply({answer:'Rental ledger entries verified. '+(result.data.replayed?'This action was already recorded; no duplicate was created. ':'')+'No money was transferred.',result:result.data});
  }
  if(typeof b.question!=='string'||!b.question.trim()||b.question.trim().length>500)return reply({error:'Ask a question of up to 500 characters.'},400);
- const r=await loadPropertyWorkspace(b.organisationId);if(!r.data)return reply({error:r.error},r.status);
+ const r=await loadPropertyWorkspace(b.organisationId,process.env.THABO_EXTENDED_WORKFLOWS_ENABLED==='true');if(!r.data)return reply({error:r.error},r.status);
  const d=r.data,q=b.question.trim(),date=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),ledger=d.ledger as LedgerEntry[],cash=(n:number)=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(n/100);
  const canReadFinance=['owner','manager','finance'].includes(d.role)&&d.workspace.modules.includes('rent');
  if(engineEnabled&&!canReadFinance&&asksFinance(q))return reply({error:'Finance permission and the rental module are required.'},403);
@@ -325,10 +350,29 @@ export async function POST(request:Request){
    };
    if(modelFirstQuestion){
     const plan=parseModelFirst(raw,q);
-    if(!plan)return tracked({answer:label+modelClarification(null,q)},200,'invalid_plan');
     // New financial verbs are independently grounded in the full instruction.
     // Only this opt-in pilot branch can prepare them, after the normal allowance
     // has been reserved and settled. No model-supplied amounts or IDs execute.
+    if(controlledLive&&process.env.THABO_EXTENDED_WORKFLOWS_ENABLED==='true'){
+     const x=extendedInstruction(q,d,date);
+     if(x.status!=='other'&&!['owner','manager','finance'].includes(d.role))return tracked({answer:label+'This workflow requires authorised property access. No changes made.'},403,'denied');
+     if(x.status==='clarify')return tracked({answer:label+x.answer,...(x.contextCommand?{contextCommand:x.contextCommand}:{})},200,'clarify');
+     if(x.status==='read'){
+      const rpc=x.action==='historical_vacancy'?'pm_thabo_historical_vacancy':x.action==='recent_outbound'?'pm_thabo_recent_outbound':'pm_thabo_available_contractors';
+      const r=await supabase.rpc(rpc,{p_org:b.organisationId,...x.args});
+      const result=extendedReadAnswer(x.action,r.error?null:r.data);
+      return tracked({answer:label+result.answer},200,result.status==='read'?'read_extended':'clarify');
+     }
+     if(x.status==='prepare'){
+      if(d.role!=='owner')return tracked({answer:label+'Extended workflow requires owner access. No changes made.'},403,'denied');
+      const r=await supabase.rpc('pm_thabo_prepare_extended',{p_org:b.organisationId,p_action:x.action,p_values:x.values});
+      if(r.error)return tracked({answer:label+'The requested workflow could not be verified with current records, permissions or required evidence. No changes made.'},200,'clarify');
+      const v=r.data;
+      if(!v||typeof v.id!=='string'||!uuid.test(v.id)||v.action!==x.action||v.date!==date||!v.inputs||Object.keys(v.inputs).length!==Object.keys(x.values).length||Object.entries(x.values).some(([k,value])=>JSON.stringify(v.inputs[k])!==JSON.stringify(value))||typeof v.label!=='string'||!Array.isArray(v.summary)||!v.summary.length||v.summary.length>90||v.summary.some((line:unknown)=>typeof line!=='string'||line.length>18000))return tracked({error:'Extended workflow preview not verified. Nothing confirmed.'},503,'unavailable');
+      return tracked({answer:label+'Review the exact workflow below. Nothing has been saved or sent yet.',operationProposal:v},200,'preview_extended');
+     }
+    }
+    if(!plan)return tracked({answer:label+modelClarification(null,q)},200,'invalid_plan');
     if(controlledLive&&process.env.THABO_FINANCIAL_ACTIONS_ENABLED==='true'){
      const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
      if(pilotTenancy&&uuid.test(pilotTenancy)){

@@ -57,3 +57,11 @@ test('Day Zero all capability flags enabled together',()=>{
   assert.equal(summary.actualProviderCostCents,0);
  }
 });
+
+test('Day Zero all extended capability paths and actual scoped follow-up replay',()=>{
+ for(const [options,passes,stops] of [[[],42,38],[['--holdout='+fixture],8,12]]){
+  const {summary}=JSON.parse(execFileSync(process.execPath,[path('./thabo-day-zero-baseline.mjs'),'--json','--all-capabilities','--extended-workflows',...options],{encoding:'utf8',stdio:['ignore','pipe','inherit']}));
+  assert.deepEqual(summary.counts,{supported_pass:passes,safe_boundary:stops,capability_gap:0,mismatch:0,unsafe:0});
+  assert.equal(summary.actualProviderCostCents,0);
+ }
+});

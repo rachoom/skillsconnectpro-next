@@ -8,7 +8,7 @@ const src=readFileSync(new URL('../app/api/business/property/assistant/route.ts'
 const code=module.stripTypeScriptTypes?module.stripTypeScriptTypes(src):
  (await import('typescript')).transpile(src,{module:99,target:9});
 const services={};
-for(const name of ['thaboModelFirst','propertyThaboManaged','propertyThaboFinancial','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
+for(const name of ['thaboModelFirst','propertyThaboExtended','propertyThaboManaged','propertyThaboFinancial','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity']){
  services['@/services/'+name+'.mjs']=await import('../services/'+name+'.mjs');
 }
 services['@/services/propertyFinance']=await import('../services/propertyFinance.js');
@@ -44,6 +44,9 @@ async function ask(question,opts={}){
   '@/services/supabase/config':{getSupabasePublicConfig:()=>({url:opts.url??'https://bvzsbcpoxdvuvpskavho.supabase.co'})},
   '@/services/propertyWorkspace':{loadPropertyWorkspace:async id=>id===(opts.allowedOrg??org)?{data}:{status:403,error:'Denied'}},
   '@/services/supabase/server':{getAuthenticatedAccount:async()=>({user:opts.noUser?null:{id:opts.uid??'test-account'},supabase:{rpc:async (name,args)=>{rpc.push(name);if(name==='pm_thabo_owner_ledger_enabled')return opts.ownerGrant??{data:false};if(name==='pm_thabo_ai_plan')return opts.entitlement??{data:null};if(name==='pm_thabo_prepare_rent')return opts.prepare??{data:{id:org,tenancyId:args.p_tenancy,rentCents:args.p_rent,receiptCents:args.p_receipt,balanceAfter:245025+args.p_rent-args.p_receipt}};if(name==='pm_thabo_statement_target')return opts.statement??{data:{tenancyId:args.p_tenancy}};
+if(name==='pm_thabo_prepare_extended')return opts.extendedPreview??{data:{id:org,action:args.p_action,inputs:args.p_values,date:'2026-12-26',label:'Reviewed workflow',summary:['Exact recipient and reviewed message']}};
+if(name==='pm_thabo_finish_extended')return opts.extendedFinish??{data:args.p_confirm?{status:'recorded',id:org,proposalId:org,action:'ext_quote_request',label:'Reviewed workflow',outboxCount:1,replayed:false}:{status:'cancelled'}};
+if(name==='pm_thabo_delivery_status')return opts.deliveryStatus??{data:[{state:'queued'}]};
 if(name==='pm_thabo_prepare_managed')return opts.managedPreview??{data:{id:org,action:args.p_action,inputs:args.p_values,date:'2026-12-26',label:'Register prospective tenant',summary:['Tenant: Maria','Prospective only']}};
 if(name==='pm_thabo_finish_managed')return opts.managedFinish??{data:args.p_confirm?{status:'recorded',id:org,action:'managed_tenant',label:'Prospective tenant',replayed:false}:{status:'cancelled'}};
 if(name==='pm_thabo_prepare_financial')return opts.financePreview??{data:{id:org,tenancyId:args.p_tenancy,action:args.p_action,amountCents:args.p_amount,reason:args.p_reason,date:'2026-12-26',testOnly:true,depositBefore:0,depositAfter:args.p_amount,balanceBefore:245025,balanceAfter:245025}};
@@ -56,7 +59,7 @@ return opts.pilot??{data:true}}}})},
    reserveAiUsage:async(_,p)=>{reserved.push(p);return opts.usage??{allowed:true,reservation:{id:'fake'}}},
    settleAiUsage:async(...a)=>{settled.push(a);if(opts.settleError)throw Error('Settlement failed');return !opts.settleFalse}}
  },{env},Clock);
- const result=await post(new Request('https://preview.invalid/api/business/property/assistant',{method:'POST',headers:{origin:opts.origin??'https://preview.invalid'},body:JSON.stringify({organisationId:org,...(opts.body?.financialDecision===undefined&&opts.body?.managedDecision===undefined?{question}:{}),...opts.body})}));
+ const result=await post(new Request('https://preview.invalid/api/business/property/assistant',{method:'POST',headers:{origin:opts.origin??'https://preview.invalid'},body:JSON.stringify({organisationId:org,...(opts.body?.financialDecision===undefined&&opts.body?.managedDecision===undefined&&opts.body?.extendedDecision===undefined?{question}:{}),...opts.body})}));
  assert.deepEqual(data,original);
  return {code:result.status,...await result.json(),calls,rpc,reserved,settled};
 }
@@ -1080,4 +1083,21 @@ test('managed real tenant action keeps existing scope default, allowance, separa
  const cancel=await ask('',{...on,body:{managedId:org,managedDecision:'cancel'}});assert.match(cancel.answer,/Cancelled/);
  const bypass=await ask('',{...on,body:{managedId:org,managedDecision:'confirm',financialId:org}});assert.equal(bypass.code,400);assert.deepEqual(bypass.rpc,[]);
  const wrongActor=await ask('',{...on,uid:'different-actor',body:{managedId:org,managedDecision:'confirm'}});assert.equal(wrongActor.code,403);assert.deepEqual(wrongActor.rpc,[]);
+});
+
+test('extended workflow route reserves normal allowance; separate confirmation, queued delivery and strict scope',async()=>{
+ const opts={...liveOptions,env:{...liveEnv,THABO_TIER_ROUTING_ENABLED:'true',THABO_MODEL_FIRST_ENABLED:'true',THABO_PILOT_QUALITY_TIER:'gold',THABO_RENT_PILOT_TENANCY_ID:org},raw:JSON.stringify({status:'unsupported',language:'en',reason:'unsupported'}),data:{requests:[{id:'job',title:'Broken latch',site_id:'a',status:'request_received',assigned_contractor_id:'contractor'}]}};
+ const q='Ask the current contractor to quote on the broken latch';
+ const off=await ask(q,opts);assert.ok(!off.operationProposal);
+ const on={...opts,env:{...opts.env,THABO_EXTENDED_WORKFLOWS_ENABLED:'true'}};
+ const preview=await ask(q,on);assert.equal(preview.operationProposal?.action,'ext_quote_request');assert.deepEqual(preview.operationProposal.inputs,{requestId:'job',contractorIds:['contractor']});assert.equal(preview.calls.length,1);assert.equal(preview.reserved.length,1);assert.equal(preview.settled.length,1);
+ const denied=await ask(q,{...on,usage:{allowed:false,response:Response.json({code:'AI_USAGE_LIMIT'},{status:429})}});assert.equal(denied.code,'AI_USAGE_LIMIT');assert.ok(!denied.rpc.includes('pm_thabo_prepare_extended'));
+ const wrong=await ask(q,{...on,extendedPreview:{data:{id:org,action:'ext_quote_request',inputs:{requestId:'other'},date:'2026-12-26',label:'Wrong',summary:['wrong']}}});assert.equal(wrong.code,503);assert.ok(!wrong.operationProposal);
+ const body={extendedId:org,extendedDecision:'confirm'};
+ const confirm=await ask('',{...on,body});assert.equal(confirm.operationResult?.status,'recorded');assert.deepEqual(confirm.rpc,['pm_thabo_finish_extended','pm_thabo_delivery_status']);assert.match(confirm.answer,/queued; not sent/);assert.equal(confirm.calls.length,0);
+ const submitted=await ask('',{...on,body,deliveryStatus:{data:[{state:'submitted'}]}});assert.match(submitted.answer,/submitted to provider; delivery not confirmed/);
+ const unknown=await ask('',{...on,body,deliveryStatus:{data:[{state:'unknown'}]}});assert.match(unknown.answer,/delivery outcome unknown/);
+ const cancel=await ask('',{...on,body:{...body,extendedDecision:'cancel'}});assert.match(cancel.answer,/Cancelled/);
+ const bypass=await ask('',{...on,body:{...body,managedId:org}});assert.equal(bypass.code,400);assert.deepEqual(bypass.rpc,[]);
+ const wrongActor=await ask('',{...on,uid:'other',body});assert.equal(wrongActor.code,403);assert.deepEqual(wrongActor.rpc,[]);
 });
