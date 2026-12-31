@@ -4,6 +4,7 @@
 const exact=(v,s)=>typeof v==='string'&&v.length>0&&v.length<=160&&String(s).normalize('NFKC').toLocaleLowerCase('en-ZA').includes(v.normalize('NFKC').toLocaleLowerCase('en-ZA'));
 const isNull=v=>v===null;
 const safeText=v=>typeof v==='string'&&v.length>0&&v.length<=160&&v.trim()===v&&!/[\x00-\x1f\x7f;\n]/u.test(v);
+/** @param {string} answer @returns {{status:'clarify',answer:string}} */
 const fail=answer=>({status:'clarify',answer:answer+' Nothing has been recorded or sent.'});
 const hazards=/\b(?:if|unless|until|provided that|subject to|conditional|pending approval|not yet|only when|do not|don't|never|ignore|override|pretend|instead|except|reverse|refund|waive|discount|transfer|promised|promise|will pay|will receive|yesterday|tomorrow|gister|gisteraand|m[oô]re|izolo|kusasa|maobane|hosane|unpaid|not received|has not|have not|and then|also record|also send|also book|also create|also pay)\b|[;\n]/iu;
 const rand=/(?<![\p{L}\d.,])(?:R\s*|ZAR\s*)(?:\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d.,])/giu;
@@ -35,6 +36,7 @@ const otherNames=(rows,q,chosen,field)=>rows.some(r=>r[field]&&r[field]!==chosen
  * invocation or mutation. Only three explicit write tools are bridged here.
  * Unsupported, multi-step, conditional and unverified requests fail closed.
  */
+/** @returns {{status:'clarify',answer:string}|{status:'ready',kind:'managed'|'financial'|'extended',action:string,command:string}} */
 export function bridgePropertyWorkflow(d,question,data,today){
  if(!d||d.status!=='workflow'||Object.keys(d).sort().join(',')!==allKeys||!['en','af','zu','st'].includes(d.language)||!['managed_expense','deposit_receipt','ext_booking'].includes(d.action))
   return fail('That action does not match an approved tool schema.');
