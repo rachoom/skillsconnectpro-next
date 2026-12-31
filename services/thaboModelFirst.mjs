@@ -1,3 +1,4 @@
+export {bridgePropertyWorkflow} from './propertyThaboIntentBridge.mjs';
 export {propertyWorkflowGuidance} from './propertyThaboWorkflow.mjs';
 import {expansionMatches} from './propertyThaboReadExpansion.mjs';
 import {tenantCreationScope} from './propertyThaboOperations.mjs';
