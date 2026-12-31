@@ -62,7 +62,11 @@ export function expansionMatches(tool,a,question){
  const literal=v=>escape(clean(v));
  if(tool==='deposit_balance'){
   const t=literal(a.target);
-  return match('what deposit is '+t+' holding with us|(?:show|check|view|tell me) (?:the )?(?:recorded )?deposit balance for '+t+'|what is '+t+"(?:'s)? (?:recorded )?deposit balance|how much deposit (?:is held|do we hold) for "+t);
+  return match('what deposit is '+t+' holding with us|(?:show|check|view|tell me) (?:the )?(?:recorded )?deposit balance for '+t+'|what is '+t+"(?:'s)? (?:recorded )?deposit balance|how much deposit (?:is held|do we hold) for "+t+
+   '|(?:could you )?check how much of '+t+"(?:'s)? deposit we (?:still )?hold"+
+   '|hoeveel van '+t+' se deposito hou ons (?:nog)?'+
+   '|singakanani isibambiso sika'+t+' esisasiphethe'+
+   '|re sa tshwere bokae ba dipositi ya '+t);
  }
  if(tool==='quote_comparison'){
   const t=literal(a.request),p=a.property?' at '+literal(a.property):'';

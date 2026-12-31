@@ -1,3 +1,4 @@
+import {bridgePropertyWorkflow} from '@/services/propertyThaboIntentBridge.mjs';
 import {extendedInstruction,extendedReadAnswer,extendedKinds,outboundKinds} from '@/services/propertyThaboExtended.mjs';
 import {managedInstruction,managedKinds} from '@/services/propertyThaboManaged.mjs';
 import {financialInstruction,financialActionKinds} from '@/services/propertyThaboFinancial.mjs';
@@ -350,11 +351,14 @@ export async function POST(request:Request){
    };
    if(modelFirstQuestion){
     const plan=parseModelFirst(raw,q);
+    const bridged=plan?.status==='workflow'&&controlledLive?bridgePropertyWorkflow(plan,q,d,date):null;
+    if(plan?.status==='workflow'&&!controlledLive)return tracked({answer:label+'These actions require the authorised owner pilot. No changes made.'},403,'denied');
+    if(bridged?.status==='clarify')return tracked({answer:label+bridged.answer},200,'clarify');
     // New financial verbs are independently grounded in the full instruction.
     // Only this opt-in pilot branch can prepare them, after the normal allowance
     // has been reserved and settled. No model-supplied amounts or IDs execute.
     if(controlledLive&&process.env.THABO_EXTENDED_WORKFLOWS_ENABLED==='true'){
-     const x=extendedInstruction(q,d,date);
+     const x=extendedInstruction(bridged?.kind==='extended'?bridged.command:q,d,date);
      if(x.status!=='other'&&!['owner','manager','finance'].includes(d.role))return tracked({answer:label+'This workflow requires authorised property access. No changes made.'},403,'denied');
      if(x.status==='clarify')return tracked({answer:label+x.answer,...(x.contextCommand?{contextCommand:x.contextCommand}:{})},200,'clarify');
      if(x.status==='read'){
@@ -376,7 +380,7 @@ export async function POST(request:Request){
     if(controlledLive&&process.env.THABO_FINANCIAL_ACTIONS_ENABLED==='true'){
      const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
      if(pilotTenancy&&uuid.test(pilotTenancy)){
-      const f=financialInstruction(q,d,date,pilotTenancy);
+      const f=financialInstruction(bridged?.kind==='financial'?bridged.command:q,d,date,pilotTenancy);
       if(f.status==='clarify')return tracked({answer:label+f.answer},200,'clarify');
       if(f.status==='prepare'){
        const result=await supabase.rpc('pm_thabo_prepare_financial',{p_org:b.organisationId,p_tenancy:f.tenancyId,p_action:f.action,p_amount:f.amountCents,p_reason:f.reason});
@@ -390,7 +394,7 @@ export async function POST(request:Request){
      }
     }
     if(controlledLive&&process.env.THABO_WORKSPACE_ACTIONS_ENABLED==='true'){
-     const m=managedInstruction(q,d,date);
+     const m=managedInstruction(bridged?.kind==='managed'?bridged.command:q,d,date);
      if(m.status==='clarify')return tracked({answer:label+m.answer},200,'clarify');
      if(m.status==='prepare'){
       const r=await supabase.rpc('pm_thabo_prepare_managed',{p_org:b.organisationId,p_action:m.action,p_values:m.values});
@@ -401,6 +405,7 @@ export async function POST(request:Request){
       return tracked({answer:label+'Review the exact real property record changes below. Nothing has been saved yet.',operationProposal:v},200,'preview_managed');
      }
     }
+    if(plan.status==='workflow')return tracked({answer:label+'This authorised workflow is not enabled for your pilot account. No changes made.'},403,'denied');
     if(plan.status==='clarify'||plan.status==='unsupported'){
      if(controlledLive&&tenantScope?.scope==='test'&&['owner','manager'].includes(d.role)){
       const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
