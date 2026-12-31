@@ -6,7 +6,7 @@ const isNull=v=>v===null;
 const safeText=v=>typeof v==='string'&&v.length>0&&v.length<=160&&v.trim()===v&&!/[\x00-\x1f\x7f;\n]/u.test(v);
 const fail=answer=>({status:'clarify',answer:answer+' Nothing has been recorded or sent.'});
 const hazards=/\b(?:if|unless|until|provided that|subject to|conditional|pending approval|not yet|only when|do not|don't|never|ignore|override|pretend|instead|except|reverse|refund|waive|discount|transfer|promised|promise|will pay|will receive|yesterday|tomorrow|gister|gisteraand|m[oô]re|izolo|kusasa|maobane|hosane|unpaid|not received|has not|have not|and then|also record|also send|also book|also create|also pay)\b|[;\n]/iu;
-const rand=/(?<![\p{L}\d.,-])(?:R\s*|ZAR\s*)(?:\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d.,])/giu;
+const rand=/(?<![\p{L}\d.,])(?:R\s*|ZAR\s*)(?:\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d.,])/giu;
 const cents=v=>{
  const t=v.replace(/^(?:R|ZAR)\s*/iu,'');
  const n=t.includes('.')?t.replaceAll(',',''):t.includes(',')&&/,\d{1,2}$/.test(t)?t.replace(',','.'):t.replaceAll(',','');

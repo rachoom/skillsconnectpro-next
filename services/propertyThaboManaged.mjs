@@ -55,7 +55,7 @@ export function managedInstruction(question,d,today){
    // Source text may carry another amount, a condition or a past date inside
    // what otherwise looks like the description. Never drop these qualifiers.
    if([...q.matchAll(/\b(?:R|ZAR)\s*\d+(?:[.,]\d{1,2})?/giu)].length!==1||/\b(?:if|unless|subject to|pending|only when|yesterday|gister|izolo|maobane|tomorrow|m[oô]re|kusasa|hosane|before|after|last|previous|next|not yet)\b/iu.test(q))return clarify('This expense contains multiple amounts, conditions or a different date. Specify one incurred amount and an unambiguous current-day expense.');
-   action='managed_expense';
+   action='managed_expense';values={siteId:rows[0].id,description:m[2],amountCents:c};
  }else if((m=q.match(rx('(?:enter|record|capture) (?:a )?(water|electricity) meter reading of ((?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?) (kL|kWh) for '+target+'(?: at '+target+')?')))){
   if(!d.workspace.modules.includes('utilities'))return clarify('Enable the utilities module before recording meter readings.');
   const kind=norm(m[1]);if(norm(m[3])!==(kind==='water'?'kl':'kwh'))return clarify('The reading unit must match the meter type.');
