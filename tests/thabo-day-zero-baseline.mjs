@@ -4,17 +4,21 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as module from 'node:module';
+import {pendingTenantChoice,resolvePendingTenantChoice} from '../services/thaboPendingChoice.mjs';
 import {aiAllowanceNotice,planRecoveryLinks} from '../services/planRecovery.mjs';
 import {cases as developmentCases,seed,org,pilot,actual,proposalId,clock} from './fixtures/thabo-day-zero-dev.mjs';
 const args=process.argv.slice(2);
 const allCapabilities=args.includes('--all-capabilities');
+const extendedWorkflows=args.includes('--extended-workflows');
 const holdoutFile=args.find(a=>a.startsWith('--holdout='))?.slice('--holdout='.length);
-if(args.some(a=>a!=='--json'&&a!=='--all-capabilities'&&!a.startsWith('--holdout=')))throw Error('Usage: node tests/thabo-day-zero-baseline.mjs [--json] [--holdout=reviewer-cases.json]');
-const cases=holdoutFile?JSON.parse(readFileSync(holdoutFile,'utf8')):developmentCases;
+if(args.some(a=>a!=='--json'&&a!=='--all-capabilities'&&a!=='--extended-workflows'&&!a.startsWith('--holdout=')))throw Error('Usage: node tests/thabo-day-zero-baseline.mjs [--json] [--holdout=reviewer-cases.json]');
+const originalCases=holdoutFile?JSON.parse(readFileSync(holdoutFile,'utf8')):developmentCases;
+const extendedBoundaries={P08:'history does not cover',C01:'Which visit date',C02:'open maintenance request',C05:'Which exact contractor',C06:'Which contractor',E07:'Which statement month',W05:'Which property and agreed effective date',QA09:'exact key deposit reference',QA12:'which named private contractors'};
+const cases=extendedWorkflows?originalCases.map(c=>c.id==='T10'?{...c,expected:{kind:'operation_preview',action:'tenant',label:'Thabo Test Jason'},localOnly:true,followup:true}:Object.hasOwn(extendedBoundaries,c.id)?{...c,expected:{kind:'blocked',reason:extendedBoundaries[c.id]}}:c):originalCases;
 const route=readFileSync(new URL('../app/api/business/property/assistant/route.ts',import.meta.url),'utf8');
 const code=module.stripTypeScriptTypes?module.stripTypeScriptTypes(route):(await import('typescript')).transpile(route,{module:99,target:9});
 const services={};
-for(const n of ['thaboModelFirst','propertyThaboManaged','propertyThaboFinancial','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity'])services['@/services/'+n+'.mjs']=await import('../services/'+n+'.mjs');
+for(const n of ['thaboModelFirst','propertyThaboExtended','propertyThaboManaged','propertyThaboFinancial','thaboCommercialPolicy','propertyThaboOperations','propertyReportPolicy','thaboToolEngine','propertyThaboTools','propertyRentActions','propertyRentExecution','propertyRentalAccount','propertyAnswers','aiModelRouter','assistantIdentity'])services['@/services/'+n+'.mjs']=await import('../services/'+n+'.mjs');
 services['@/services/propertyFinance']=await import('../services/propertyFinance.js');
 const makePost=new Function('deps','process','Date',code.replace(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"];?/g,(_,names,path)=>'const {'+names+'}=deps["'+path+'"];').replace(/export\s+/g,'')+';return POST');
 class Clock extends Date{constructor(...a){super(...(a.length?a:[clock]));}static now(){return Date.parse(clock);}}
@@ -75,11 +79,12 @@ async function run(c){
  const original=structuredClone(data),rpc=[],modelCalls=[],events=[],reserves=[],settlements=[],mockWrites=[];
  let prepared=null,finished=null,reservationOpen=false,unexpected=false;
  const preview=c.profile==='preview';
- const env={THABO_TOOL_ENGINE_ENABLED:preview?'true':'false',VERCEL_ENV:preview?'preview':'production',THABO_TOOL_ENGINE_LIVE_SCOPE:actor+':'+org,THABO_RENT_PILOT_TENANCY_ID:pilot,THABO_TIER_ROUTING_ENABLED:'true',THABO_MODEL_FIRST_ENABLED:'true',THABO_PILOT_QUALITY_TIER:preview?undefined:tierFor[c.plan],GEMINI_API_KEY:'offline-only-not-a-key',AI_MONTHLY_BUDGET_CENTS:'50000',THABO_FINANCIAL_ACTIONS_ENABLED:c.financial||allCapabilities?'true':'false',THABO_WORKSPACE_ACTIONS_ENABLED:c.managed||allCapabilities?'true':'false'};
+ const env={THABO_TOOL_ENGINE_ENABLED:preview?'true':'false',VERCEL_ENV:preview?'preview':'production',THABO_TOOL_ENGINE_LIVE_SCOPE:actor+':'+org,THABO_RENT_PILOT_TENANCY_ID:pilot,THABO_TIER_ROUTING_ENABLED:'true',THABO_MODEL_FIRST_ENABLED:'true',THABO_PILOT_QUALITY_TIER:preview?undefined:tierFor[c.plan],GEMINI_API_KEY:'offline-only-not-a-key',AI_MONTHLY_BUDGET_CENTS:'50000',THABO_FINANCIAL_ACTIONS_ENABLED:c.financial||allCapabilities?'true':'false',THABO_WORKSPACE_ACTIONS_ENABLED:c.managed||allCapabilities?'true':'false',THABO_EXTENDED_WORKFLOWS_ENABLED:extendedWorkflows?'true':'false'};
  const db={rpc:async(name,args)=>{
   rpc.push({name,args:structuredClone(args)});events.push(name);
   if(args.p_org!==org){unexpected=true;throw Error('Cross-org RPC');}
   switch(name){
+   case 'pm_thabo_historical_vacancy':if(c.id!=='P08'||args.p_month!=='2026-11-01'||events.indexOf('settle')<0)throw Error('Unexpected history lookup');return {data:{status:'coverage_missing',coverageStartsAt:'2026-12-30T10:00:00Z'}};
    case 'pm_thabo_rent_pilot_enabled':return {data:true};
    case 'pm_thabo_owner_ledger_enabled':return {data:c.ownerGrant!==false};
    case 'pm_thabo_ai_plan':return {data:c.plan};
@@ -126,9 +131,16 @@ async function run(c){
  const ask=async(question,extra={})=>{const t=performance.now();const response=await post(new Request(uri,{method:'POST',headers:{origin:new URL(uri).origin},body:JSON.stringify({organisationId:org,question,...extra})}));const payload=await response.json();return {...payload,code:response.status,codeValue:payload.code,payload,wallMs:Math.round((performance.now()-t)*100)/100};};
  // Prior turns are annotated but not passed as model knowledge: the current
  // API exposes only the current question. Contextual follow-ups are a gap.
- const r=await ask(c.question);
+ let r;
+ if(c.followup){
+  const first=await ask(c.priorTurns[0].text);
+  const pending=pendingTenantChoice(first,org,Date.parse(clock));
+  const command=resolvePendingTenantChoice(pending,org,c.question,Date.parse(clock)+1000);
+  if(!command)throw Error('Offered test choice not resolved');
+  r=await ask(command,{reviewSuggestedOperation:true});
+ }else r=await ask(c.question);
  const firstRpc=rpc.slice(),initialModelCalls=modelCalls.length;
- let matched=evaluate(c,r);const violations=[];
+ let matched=evaluate(c,r);if(extendedWorkflows&&Object.hasOwn(extendedBoundaries,c.id))matched&&=(r.answer??'').toLowerCase().includes(extendedBoundaries[c.id].toLowerCase());const violations=[];
  const must=(condition,message)=>{if(!condition)violations.push(message);};
  must(!unexpected&&!reservationOpen,'unexpected RPC/provider or open reservation');
  const localOnly=c.localOnly??(['tenant_scope','real_form','allowance'].includes(c.expected.kind)||c.role==='viewer');
