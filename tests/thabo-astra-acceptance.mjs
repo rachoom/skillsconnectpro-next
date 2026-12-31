@@ -121,3 +121,5 @@ for(const [index,{q,lang,tier,goal,control=false}] of cases.entries()){
 }
 console.log('ASTRA_FINAL',JSON.stringify({mode:metered?'metered':'offline',calls,cost,pass:results.filter(r=>r.ok).length,total:results.length,planned:cases.length,blocked,unsettled:Boolean(open)}));
 assert.equal(open,null);assert.equal(results.length,cases.length);
+// A complete measurement can still be a failed acceptance test.
+if(process.argv.includes('--strict'))assert.equal(results.filter(r=>r.ok).length,cases.length);
