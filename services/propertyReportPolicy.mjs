@@ -14,6 +14,8 @@ const mentions=(q,s)=>!!s&&words(s).trim()!==''&&words(q).includes(words(s));
 const mentionsProperty=(q,s)=>mentions(q,s)||mentions(q,'e'+s)||mentions(q,'kwa'+s);
 const months='january february march april may june july august september october november december'.split(' ');
 const afMonths='januarie februarie maart april mei junie julie augustus september oktober november desember'.split(' ');
+// Date evidence from supported South African language utterances.
+const localMonthNumbers=Object.freeze({disemba:12,tshitwe:12,kadisemba:12});
 // Detect the language of a report for formatting verified values, not permission.
 export function reportLanguage(question=''){
  const q=clean(question);
@@ -45,7 +47,8 @@ export function periods(q,today){
   if(/ (?:month|maand)$/.test(s)){out.push(/^(last|previous|verlede|vorige)/.test(s)?previous.toISOString().slice(0,7):current);continue;}
   const [name,y]=s.split(' ');
   const i=months.findIndex((m,i)=>name===m||name===m.slice(0,3)||name===afMonths[i]);
-  if(i>=0)out.push(y+'-'+String(i+1).padStart(2,'0'));
+  const n=i>=0?i+1:localMonthNumbers[name];
+  if(n)out.push(y+'-'+String(n).padStart(2,'0'));
  }
  return [...new Set(out)].sort();
 }

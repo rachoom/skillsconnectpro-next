@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {periods} from '../services/propertyReportPolicy.mjs';
 import assert from 'node:assert/strict';
 import {bridgePropertyWorkflow} from '../services/propertyThaboIntentBridge.mjs';
 import {parseModelFirst} from '../services/thaboModelFirst.mjs';
@@ -111,4 +112,10 @@ test('a deposit is not silently reclassified as rent',()=>{
 });
 test('extra deposit report instructions do not vanish',()=>{
  assert.equal(expansionMatches('deposit_balance',{target:'Naledi Mokoena'},'How much of Naledi Mokoena’s deposit should we refund next week?'),false);
+});
+
+test('source dates recognise named December in isiZulu and Sesotho without changing other months',()=>{
+ assert.deepEqual(periods('unaledi usakweleta malini ngerenti kadisemba 2026','2026-12-31'),['2026-12']);
+ assert.deepEqual(periods('naledi o ntse a kolota bokae ka rente ya tshitwe 2026','2026-12-31'),['2026-12']);
+ assert.deepEqual(periods('rent for november 2026','2026-12-31'),['2026-11']);
 });
