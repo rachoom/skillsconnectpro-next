@@ -111,7 +111,9 @@ function linkedRows(data){
 }
 const same=(a,b)=>norm(a)===norm(b);
 const first=s=>norm(s).split(' ')[0];
-const personMatch=(n,target)=>same(n.name,target)||first(n.name)===norm(target);
+// In isiZulu the grammatical subject prefix can attach directly to an
+// explicitly written person's name (uNaledi). Never make a fuzzy match.
+const personMatch=(n,target)=>same(n.name,target)||first(n.name)===norm(target)||same('u'+n.name,target);
 const propertyMentions=(q,s)=>mentions(q,s)||mentions(q,'e'+s)||mentions(q,'kwa'+s);
 const unitMentions=(q,u)=>/^\d+$/.test(String(u))?mentions(q,'unit '+u)||mentions(q,'flat '+u)||mentions(q,'eenheid '+u):mentions(q,u);
 function conflictingScope(q,data,row){

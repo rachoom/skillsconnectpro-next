@@ -119,3 +119,23 @@ test('source dates recognise named December in isiZulu and Sesotho without chang
  assert.deepEqual(periods('naledi o ntse a kolota bokae ka rente ya tshitwe 2026','2026-12-31'),['2026-12']);
  assert.deepEqual(periods('rent for november 2026','2026-12-31'),['2026-11']);
 });
+
+test('isiZulu subject prefix is grounded without changing or guessing tenant identity',()=>{
+ const q='UNaledi Mokoena usakweleta malini ngerenti kaDisemba 2026?';
+ const plan={status:'plan',language:'zu',calls:[{tool:'rental_account',args:{target:'UNaledi Mokoena',month:'2026-12'}}]};
+ assert.ok(parseModelFirst(JSON.stringify(plan),q));
+ // Full end-to-end lease resolution is covered by the existing owner pilot
+ // tests. This verifies that a literal prefixed name is accepted by parser.
+});
+test('ordinary repair suffix maps to one exact recorded job title',()=>{
+ const q='Please ask Sun Wire to come to Marula Park on 8 January 2027 for the Gate light repair.';
+ const x=workflow('ext_booking',{property:'Marula Park',request:'Gate light repair',contractor:'Sun Wire',day:'2027-01-08'});
+ const result=bridgePropertyWorkflow(x,q,data,today);
+ assert.equal(result.status,'ready',result.answer);
+ assert.deepEqual(extendedInstruction(result.command,data,today),{status:'prepare',action:'ext_booking',values:{requestId:'job',contractorIds:['c'],day:'2027-01-08'}});
+});
+test('different job titles and multiple matching jobs are never guessed',()=>{
+ const q='Please ask Sun Wire to come to Marula Park on 8 January 2027 for the Gate light repair.';
+ const x=workflow('ext_booking',{property:'Marula Park',request:'Gate light repair',contractor:'Sun Wire',day:'2027-01-08'});
+ assert.equal(bridgePropertyWorkflow(x,q,{...data,requests:[...data.requests,{id:'second',title:'Gate light',site_id:'s'}]},today).status,'clarify');
+});

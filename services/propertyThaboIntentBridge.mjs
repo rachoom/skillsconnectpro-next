@@ -48,13 +48,19 @@ export function bridgePropertyWorkflow(d,question,data,today){
  if(d.action!=='ext_booking'&&/\b(?:last|previous|next|ago|before|after|verlede|vorige|volgende)\b/iu.test(q))
   return fail('Please clarify the date; this workflow can only prepare a current-day preview.');
  if(d.action==='ext_booking'){
-  if(!isNull(d.amountCents)||!isNull(d.description)||!isNull(d.target)||!copied(q,d,['property','contractor','request'])||otherNames(data.sites??[],q,d.property,'name')||otherNames(data.contractors??[],q,d.contractor,'display_name')||otherNames(data.requests??[],q,d.request,'title'))
+  // Models sometimes include the ordinary word "repair"/"herstelwerk" after
+  // the exact job title. Resolve only one explicitly named, workspace-scoped
+  // job. Never use a semantic or fuzzy substitute for an unmentioned title.
+  const jobs=(data.requests??[]).filter(r=>safeText(r.title)&&exact(r.title,q)&&
+    (d.request===r.title||[r.title+' repair',r.title+' herstelwerk',r.title+' repair job'].some(v=>v.toLowerCase()===String(d.request).toLowerCase()))&&
+    (data.sites??[]).some(s=>s.id===r.site_id&&s.name===d.property));
+  if(!isNull(d.amountCents)||!isNull(d.description)||!isNull(d.target)||!copied(q,d,['property','contractor','request'])||otherNames(data.sites??[],q,d.property,'name')||otherNames(data.contractors??[],q,d.contractor,'display_name')||jobs.length!==1)
    return fail('Identify one recorded property, maintenance request and contractor.');
   if(typeof d.day!=='string'||dates.length!==1||dates[0]!==d.day)
    return fail('Specify one exact booking date and contractor; no visit has been requested.');
   if(!/\b(?:book|request|visit|come|repair|vra|cela|kopa|aza|tla|kom)\b/iu.test(q))
    return fail('Confirm whether you want to request a contractor visit.');
-  return {status:'ready',kind:'extended',action:d.action,command:'Book contractor '+d.contractor+' for '+d.request+' at '+d.property+' on '+d.day};
+  return {status:'ready',kind:'extended',action:d.action,command:'Book contractor '+d.contractor+' for '+jobs[0].title+' at '+d.property+' on '+d.day};
  }
  const amounts=[...q.matchAll(rand)].map(m=>cents(m[0]));
  if(amounts.length!==1||amounts[0]===null||amounts[0]!==d.amountCents)
