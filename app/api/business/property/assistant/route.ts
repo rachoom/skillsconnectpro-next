@@ -1,4 +1,7 @@
-import {modelFirstInstruction,parseModelFirst,validateModelRent,validateModelOperation,verifyModelRead,modelClarification,MODEL_FIRST_VERSION} from '@/services/thaboModelFirst.mjs';
+import {extendedInstruction,extendedReadAnswer,extendedKinds,outboundKinds} from '@/services/propertyThaboExtended.mjs';
+import {managedInstruction,managedKinds} from '@/services/propertyThaboManaged.mjs';
+import {financialInstruction,financialActionKinds} from '@/services/propertyThaboFinancial.mjs';
+import {modelFirstInstruction,parseModelFirst,validateModelRent,validateModelOperation,verifyModelRead,modelClarification,propertyWorkflowGuidance,MODEL_FIRST_VERSION,bridgePropertyWorkflow} from '@/services/thaboModelFirst.mjs';
 import {conflictingRentTarget,conflictingPilotTarget,resolvePropertyQualityTier,propertyPlanningSignals,unifiedPropertyPlanningInstruction,readRestatement,planningTelemetry} from '@/services/thaboCommercialPolicy.mjs';
 import {parsePropertyOperation,validatePropertyOperationDraft,operationPlanningInstruction,operationPilotBoundary,tenantCreationScope} from '@/services/propertyThaboOperations.mjs';
 import {quickReport,matchesQuestion,asksFinance} from '@/services/propertyReportPolicy.mjs';
@@ -38,6 +41,12 @@ const safeActionErrors=[
 const operationErrors=new Set(['Test operation access is unavailable','Unsupported test operation','Property manager permission required','Expense module inactive','Designated test tenancy is ambiguous or unavailable','Designated test property or unit unavailable','During this pilot, rental actions are restricted to the designated test tenant.','Invalid test operation details','Use a clearly labelled Thabo Test record','Enter an exact rand amount','Test amount outside allowed range','Unexpected amount','Too many recent test previews','Test operation unavailable','Test preview expired','Test scope or date changed; prepare a fresh preview','Matching test record already exists; review the workspace','Test record not verified']);
 const operationError=(message:string)=>reply({error:operationErrors.has(message)?message+'. Review the workspace.':'Test operation outcome not verified. Check the workspace before retrying.'},409);
 const operations=['tenant','unit','maintenance','expense'];
+const financialLabel=(action:string)=>({deposit_receipt:'Deposit received',deposit_refund:'Deposit refund already paid',deposit_allocation:'Internal deposit allocation',rent_credit:'Non-cash rental credit',payment_reversal:'Reverse rent payment'} as Record<string,string>)[action]??'Financial record';
+const financeErrors=new Set(['Financial action pilot is not enabled','Financial action pilot is not enabled for this tenancy','Finance permission required','Rental module inactive','Active tenancy unavailable','Active property or tenant unavailable','Invalid financial action or date','Give a correction reason','Latest payment is unavailable, ambiguous or already reversed','Matching financial record already exists today; review the ledger','Financial amount outside allowed range','Deposit held is insufficient','Credit or allocation exceeds the outstanding rental balance','Too many recent financial previews','Financial action unavailable','Financial action already recorded','Financial preview expired or cancelled','Tenancy or ledger changed; prepare a fresh financial preview']);
+const financialMessage=(message:string)=>financeErrors.has(message)?message+'. No new changes made.':'Financial outcome not verified. Check the rental ledger before retrying.';
+const financialError=(message:string)=>reply({error:financialMessage(message)},409);
+const managedErrors=new Set(['Extended property actions require owner permission','Required property module is inactive','This property action is not enabled in the extended pilot','Invalid property action or date','Invalid property action details','Tenant name unavailable or already registered','Enter a complete South African contact number','Tenant unavailable or contact already matches','Active property unavailable','Unit details invalid or name already exists','Expense details invalid or matching expense already recorded','Active unit unavailable','Unit has an active tenancy; review the lease before changing occupancy','Unit occupancy already matches','Active tenancy unavailable','Active property or tenant unavailable','Repair details invalid or matching repair already open','Review current lease dates before recording renewal','Open maintenance request unavailable','A quotation must be approved first','Priority already matches','Registered meter unavailable','Reading date must follow the previous reading','Actual tenancy opening reading is required','Closing reading is below the previous reading; review meter replacement','Calculated utility charge outside allowed range','Unbilled positive utility reading unavailable','Reading tenancy unavailable','Exact submitted quotation unavailable or already approved','Review agreed move dates and lease terms','Vacant destination unit unavailable','Destination or tenant has an overlapping tenancy','Too many recent property previews','Property action unavailable','Property action already recorded','Property preview expired or cancelled','Property records changed; prepare a fresh preview']);
+const managedMessage=(message:string)=>managedErrors.has(message)?message+'. No new changes made.':'Property outcome not verified. Check the workspace before retrying.';
 function actionError(error:{message:string}){
  return reply({error:safeActionErrors.includes(error.message)?error.message:'The action could not be verified. Check the rental ledger before retrying.'},409);
 }
@@ -51,6 +60,58 @@ export async function POST(request:Request){
  if(flag!==undefined&&flag!=='false'&&!engineEnabled)return reply({error:'The assistant configuration could not be verified. No changes made.'},503);
  const b=await readBoundedJson(request,2500);
  if(typeof b.organisationId!=='string'||!uuid.test(b.organisationId))return reply({error:'Select a valid workspace.'},400);
+ const extendedDecision=b.extendedDecision!==undefined||b.extendedId!==undefined;
+ if(extendedDecision){
+  if(Object.keys(b).some(k=>!['organisationId','extendedId','extendedDecision'].includes(k))||typeof b.extendedId!=='string'||!uuid.test(b.extendedId)||typeof b.extendedDecision!=='string'||!['confirm','cancel'].includes(b.extendedDecision))return reply({error:'Invalid extended workflow decision.'},400);
+  if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin confirmation required.'},403);
+  if(process.env.THABO_EXTENDED_WORKFLOWS_ENABLED!=='true'||process.env.VERCEL_ENV!=='production'||!rentActionsEnabled())return reply({error:'Extended workflows are not enabled in this environment.'},403);
+  const {supabase,user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
+  if(process.env.THABO_TOOL_ENGINE_LIVE_SCOPE!==user.id+':'+b.organisationId)return reply({error:'Extended workflow pilot is unavailable for this account/workspace.'},403);
+  const r=await supabase.rpc('pm_thabo_finish_extended',{p_org:b.organisationId,p_id:b.extendedId,p_confirm:b.extendedDecision==='confirm'});
+  if(r.error)return reply({error:'Workflow confirmation could not be verified. Review the exact records and prepare a fresh preview if needed.'},409);
+  const v=r.data;
+  if(v?.status==='cancelled')return reply({answer:'Cancelled. Nothing recorded or sent.'});
+  if(v?.status!=='recorded'||!extendedKinds.includes(v.action)||!uuid.test(v.id)||v.proposalId!==b.extendedId||!Number.isSafeInteger(v.outboxCount)||v.outboxCount<0||v.outboxCount>3)return reply({error:'Workflow outcome not verified. Check records before retrying.'},503);
+  if(outboundKinds.includes(v.action)){
+   if(process.env.THABO_OUTBOUND_DELIVERY_ENABLED==='true'){
+    try{const {dispatchReviewedWorkflow}=await import('@/services/propertyThaboDelivery');await dispatchReviewedWorkflow(b.organisationId,user.id,b.extendedId,v.action);}catch{/* Saved review remains; delivery state is independently read below. */}
+   }
+   const status=await supabase.rpc('pm_thabo_delivery_status',{p_org:b.organisationId,p_id:b.extendedId});
+   const states=!status.error&&Array.isArray(status.data)?status.data.map(x=>x.state):[];
+   const verified=states.length===v.outboxCount&&states.every(x=>['queued','submitted','failed','unknown','blocked'].includes(x));
+   const answer=(v.replayed?'Previously recorded; no duplicate created. ':'Workflow record verified. ')+(verified?states.map((x,i)=>'Recipient '+(i+1)+': '+(x==='submitted'?'submitted to provider; delivery not confirmed':x==='queued'?'queued; not sent':x==='unknown'?'delivery outcome unknown; do not resend automatically':x==='blocked'?'blocked; not sent':'provider rejected')).join('\n'):'Delivery outcome unavailable; inspect the workflow before retrying.');
+   return reply({answer,operationResult:{...v,delivery:verified?states:[]}});
+  }
+  return reply({answer:(v.replayed?'Previously recorded; no duplicate created. ':'Workflow record verified. ')+'No money transferred or external message sent.',operationResult:v});
+ }
+ const managedDecision=b.managedDecision!==undefined||b.managedId!==undefined;
+ if(managedDecision){
+  if(Object.keys(b).some(k=>!['organisationId','managedId','managedDecision'].includes(k))||typeof b.managedId!=='string'||!uuid.test(b.managedId)||typeof b.managedDecision!=='string'||!['confirm','cancel'].includes(b.managedDecision))return reply({error:'Invalid property action decision.'},400);
+  if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin confirmation required.'},403);
+  if(process.env.THABO_WORKSPACE_ACTIONS_ENABLED!=='true'||process.env.VERCEL_ENV!=='production'||!rentActionsEnabled())return reply({error:'Extended property actions are not enabled in this environment.'},403);
+  const {supabase,user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
+  if(process.env.THABO_TOOL_ENGINE_LIVE_SCOPE!==user.id+':'+b.organisationId)return reply({error:'Extended property pilot is not enabled for this account/workspace.'},403);
+  const r=await supabase.rpc('pm_thabo_finish_managed',{p_org:b.organisationId,p_id:b.managedId,p_confirm:b.managedDecision==='confirm'});
+  if(r.error)return reply({error:managedMessage(r.error.message)},409);
+  const v=r.data;
+  if(v?.status==='cancelled')return reply({answer:'Cancelled. No property records saved.'});
+  if(v?.status!=='recorded'||!managedKinds.includes(v.action)||typeof v.id!=='string'||!uuid.test(v.id))return reply({error:'Property outcome not verified. Check the workspace before retrying.'},503);
+  return reply({answer:(v.replayed?'Previously recorded; no duplicate created. ':'Property record verified.')+' No payment or external notification was sent.',operationResult:v});
+ }
+ const financialDecision=b.financialDecision!==undefined||b.financialId!==undefined;
+ if(financialDecision){
+  if(Object.keys(b).some(k=>!['organisationId','financialId','financialDecision'].includes(k))||typeof b.financialId!=='string'||!uuid.test(b.financialId)||typeof b.financialDecision!=='string'||!['confirm','cancel'].includes(b.financialDecision))return reply({error:'Invalid financial action decision.'},400);
+  if(request.headers.get('origin')!==new URL(request.url).origin)return reply({error:'Same-origin confirmation required.'},403);
+  if(process.env.THABO_FINANCIAL_ACTIONS_ENABLED!=='true'||process.env.VERCEL_ENV!=='production'||!rentActionsEnabled())return reply({error:'Financial actions are not enabled in this environment.'},403);
+  const {supabase,user}=await getAuthenticatedAccount();if(!user)return reply({error:'Please sign in.'},401);
+  if(process.env.THABO_TOOL_ENGINE_LIVE_SCOPE!==user.id+':'+b.organisationId)return reply({error:'Financial pilot is not enabled for this account/workspace.'},403);
+  const result=await supabase.rpc('pm_thabo_finish_financial',{p_org:b.organisationId,p_id:b.financialId,p_confirm:b.financialDecision==='confirm'});
+  if(result.error)return financialError(result.error.message);
+  const v=result.data;
+  if(v?.status==='cancelled')return reply({answer:'Cancelled. No financial records were saved.'});
+  if(v?.status!=='recorded'||!financialActionKinds.includes(v.action)||typeof v.id!=='string'||!uuid.test(v.id)||typeof v.tenancyId!=='string'||!uuid.test(v.tenancyId))return reply({error:'Financial outcome not verified. Check the rental ledger before retrying.'},503);
+  return reply({answer:(v.replayed?'Already recorded; no duplicate was created. ':'Financial ledger entries verified. ')+'No money was transferred or message sent.',operationResult:{...v,label:financialLabel(v.action)}});
+ }
  const operationDecision=b.operationDecision!==undefined||b.operationId!==undefined;
  const reviewOperation=b.reviewSuggestedOperation===true;
  if(b.reviewSuggestedOperation!==undefined&&(!reviewOperation||operationDecision||b.reviewSuggestedRent!==undefined||b.decision!==undefined||b.proposalId!==undefined))return reply({error:'Invalid test operation review.'},400);
@@ -70,7 +131,7 @@ export async function POST(request:Request){
   return reply({answer:'Rental ledger entries verified. '+(result.data.replayed?'This action was already recorded; no duplicate was created. ':'')+'No money was transferred.',result:result.data});
  }
  if(typeof b.question!=='string'||!b.question.trim()||b.question.trim().length>500)return reply({error:'Ask a question of up to 500 characters.'},400);
- const r=await loadPropertyWorkspace(b.organisationId);if(!r.data)return reply({error:r.error},r.status);
+ const r=await loadPropertyWorkspace(b.organisationId,process.env.THABO_EXTENDED_WORKFLOWS_ENABLED==='true');if(!r.data)return reply({error:r.error},r.status);
  const d=r.data,q=b.question.trim(),date=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),ledger=d.ledger as LedgerEntry[],cash=(n:number)=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(n/100);
  const canReadFinance=['owner','manager','finance'].includes(d.role)&&d.workspace.modules.includes('rent');
  if(engineEnabled&&!canReadFinance&&asksFinance(q))return reply({error:'Finance permission and the rental module are required.'},403);
@@ -129,7 +190,7 @@ export async function POST(request:Request){
  // synthetic instruction or creating a real customer record. Choosing the
  // explicit test review runs the existing deterministic preview route.
  const tenantScope=!operationDecision&&!reviewOperation&&b.reviewSuggestedRent!==true?tenantCreationScope(q):null;
- if(tenantScope&&tenantScope.scope!=='test'&&['owner','manager'].includes(d.role)){
+ if(tenantScope&&tenantScope.scope!=='test'&&['owner','manager'].includes(d.role)&&!(tenantScope.scope==='real'&&controlledLive&&modelFirstQuestion&&process.env.THABO_WORKSPACE_ACTIONS_ENABLED==='true')){
   if(controlledLive&&tenantScope.scope==='unspecified'){
    const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
    if(!pilotTenancy||!uuid.test(pilotTenancy))return reply({error:'The designated test tenancy is not configured. No changes made.'},503);
@@ -289,13 +350,69 @@ export async function POST(request:Request){
    };
    if(modelFirstQuestion){
     const plan=parseModelFirst(raw,q);
+    const bridged=plan?.status==='workflow'&&controlledLive?bridgePropertyWorkflow(plan,q,d,date):null;
+    if(plan?.status==='workflow'&&!controlledLive)return tracked({answer:label+'These actions require the authorised owner pilot. No changes made.'},403,'denied');
+    if(bridged?.status==='clarify')return tracked({answer:label+bridged.answer},200,'clarify');
+    // New financial verbs are independently grounded in the full instruction.
+    // Only this opt-in pilot branch can prepare them, after the normal allowance
+    // has been reserved and settled. No model-supplied amounts or IDs execute.
+    if(controlledLive&&process.env.THABO_EXTENDED_WORKFLOWS_ENABLED==='true'){
+     const x=extendedInstruction(bridged?.kind==='extended'?bridged.command:q,d,date);
+     if(x.status!=='other'&&!['owner','manager','finance'].includes(d.role))return tracked({answer:label+'This workflow requires authorised property access. No changes made.'},403,'denied');
+     if(x.status==='clarify')return tracked({answer:label+x.answer,...(x.contextCommand?{contextCommand:x.contextCommand}:{})},200,'clarify');
+     if(x.status==='read'){
+      const rpc=x.action==='historical_vacancy'?'pm_thabo_historical_vacancy':x.action==='recent_outbound'?'pm_thabo_recent_outbound':'pm_thabo_available_contractors';
+      const r=await supabase.rpc(rpc,{p_org:b.organisationId,...x.args});
+      const result=extendedReadAnswer(x.action,r.error?null:r.data);
+      return tracked({answer:label+result.answer},200,result.status==='read'?'read_extended':'clarify');
+     }
+     if(x.status==='prepare'){
+      if(d.role!=='owner')return tracked({answer:label+'Extended workflow requires owner access. No changes made.'},403,'denied');
+      const r=await supabase.rpc('pm_thabo_prepare_extended',{p_org:b.organisationId,p_action:x.action,p_values:x.values});
+      if(r.error)return tracked({answer:label+'The requested workflow could not be verified with current records, permissions or required evidence. No changes made.'},200,'clarify');
+      const v=r.data;
+      if(!v||typeof v.id!=='string'||!uuid.test(v.id)||v.action!==x.action||v.date!==date||!v.inputs||Object.keys(v.inputs).length!==Object.keys(x.values).length||Object.entries(x.values).some(([k,value])=>JSON.stringify(v.inputs[k])!==JSON.stringify(value))||typeof v.label!=='string'||!Array.isArray(v.summary)||!v.summary.length||v.summary.length>90||v.summary.some((line:unknown)=>typeof line!=='string'||line.length>18000))return tracked({error:'Extended workflow preview not verified. Nothing confirmed.'},503,'unavailable');
+      return tracked({answer:label+'Review the exact workflow below. Nothing has been saved or sent yet.',operationProposal:v},200,'preview_extended');
+     }
+    }
     if(!plan)return tracked({answer:label+modelClarification(null,q)},200,'invalid_plan');
+    if(controlledLive&&process.env.THABO_FINANCIAL_ACTIONS_ENABLED==='true'){
+     const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
+     if(pilotTenancy&&uuid.test(pilotTenancy)){
+      const f=financialInstruction(bridged?.kind==='financial'?bridged.command:q,d,date,pilotTenancy);
+      if(f.status==='clarify')return tracked({answer:label+f.answer},200,'clarify');
+      if(f.status==='prepare'){
+       const result=await supabase.rpc('pm_thabo_prepare_financial',{p_org:b.organisationId,p_tenancy:f.tenancyId,p_action:f.action,p_amount:f.amountCents,p_reason:f.reason});
+       if(result.error)return tracked({answer:label+financialMessage(result.error.message)},200,'clarify');
+       const v=result.data;
+       if(!v||!uuid.test(v.id)||v.tenancyId!==f.tenancyId||v.action!==f.action||v.date!==date||v.reason!==f.reason||typeof v.testOnly!=='boolean'||(v.testOnly!==(f.tenancyId===pilotTenancy))||
+        ![v.amountCents,v.depositBefore,v.depositAfter,v.balanceBefore,v.balanceAfter].every(Number.isSafeInteger)||v.amountCents<=0||
+        (f.amountCents!==null&&v.amountCents!==f.amountCents))return tracked({error:'Financial preview could not be verified. No records confirmed.'},503,'unavailable');
+       return tracked({answer:label+'Review the exact financial ledger changes below before confirming. No financial records saved and no money moved.',operationProposal:{...v,label:financialLabel(v.action)}},200,'preview_financial');
+      }
+     }
+    }
+    if(controlledLive&&process.env.THABO_WORKSPACE_ACTIONS_ENABLED==='true'){
+     const m=managedInstruction(bridged?.kind==='managed'?bridged.command:q,d,date);
+     if(m.status==='clarify')return tracked({answer:label+m.answer},200,'clarify');
+     if(m.status==='prepare'){
+      const r=await supabase.rpc('pm_thabo_prepare_managed',{p_org:b.organisationId,p_action:m.action,p_values:m.values});
+      if(r.error)return tracked({answer:label+managedMessage(r.error.message)},200,'clarify');
+      const v=r.data;
+      if(!v||typeof v.id!=='string'||!uuid.test(v.id)||v.action!==m.action||v.date!==date||!v.inputs||Object.keys(v.inputs).length!==Object.keys(m.values).length||Object.entries(m.values).some(([k,value])=>v.inputs[k]!==value)||typeof v.label!=='string'||!Array.isArray(v.summary)||!v.summary.length||v.summary.length>8||v.summary.some((x:unknown)=>typeof x!=='string'||x.length>500))
+       return tracked({error:'Property preview could not be verified. No records confirmed.'},503,'unavailable');
+      return tracked({answer:label+'Review the exact real property record changes below. Nothing has been saved yet.',operationProposal:v},200,'preview_managed');
+     }
+    }
+    if(plan.status==='workflow')return tracked({answer:label+'This authorised workflow is not enabled for your pilot account. No changes made.'},403,'denied');
     if(plan.status==='clarify'||plan.status==='unsupported'){
      if(controlledLive&&tenantScope?.scope==='test'&&['owner','manager'].includes(d.role)){
       const pilotTenancy=process.env.THABO_RENT_PILOT_TENANCY_ID;
       if(pilotTenancy&&uuid.test(pilotTenancy)&&!conflictingPilotTarget(q,d,pilotTenancy))
        return tracked({answer:label+'I understood that you want a synthetic prospective tenant named '+tenantScope.label+'. Review the proposed test record before confirming. Nothing has been saved.',reasonCode:'TENANT_TEST_SCOPE_REQUIRED',suggestedOperationCommand:tenantScope.command},200,'suggest_operation');
      }
+     const guidance=plan.status==='unsupported'?propertyWorkflowGuidance(q,d):null;
+     if(guidance)return tracked({answer:label+guidance.answer,workflowId:guidance.id},200,'unsupported');
      return tracked({answer:label+modelClarification(plan,q)},200,plan.status);
     }
     if(plan.status==='rent'||plan.status==='operation'){

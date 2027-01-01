@@ -21,7 +21,9 @@ test('spoken and typed instructions use the actual property agent with the curre
  assert.match(portal,/<ThaboVoiceInput organisationId=\{org\} cloudEnabled=\{cloudVoiceEnabled\} disabled=\{thinking\|\|!!rentProposal\|\|!!operationProposal\} onTranscript=\{receiveVoiceInstruction\} onCaptureChange=\{setVoiceCapturing\}/);
  assert.match(portal,/setQuestion\(transcript\);setVoiceDraft\(true\)/);
  assert.doesNotMatch(portal,/appendVoiceTranscript/);
- assert.match(portal,/function ask\(e:FormEvent\)\{e.preventDefault\(\);void submitThabo\(question\);\}/);
+ assert.match(portal,/function ask\(e:FormEvent\)\{e.preventDefault\(\);[\s\S]*?resolvePendingTenantChoice\(pendingTenant.current,org,question,Date.now\(\)\)[\s\S]*?void submitThabo\(command,false,true\);\}else\{[\s\S]*?resolvePendingWorkflowChoice\(pendingWorkflow.current,org,question,Date.now\(\)\)[\s\S]*?if\(expanded\)\{setQuestion\(expanded\);[\s\S]*?\}else void submitThabo\(question\);/);
+ assert.match(portal,/if\(expanded\)\{setQuestion\(expanded\);setAnswer\("Review the completed instruction, then Send to Thabo."\);jump\("pm-form-assistant"\);\}/);
+ assert.doesNotMatch(portal.slice(portal.indexOf('function receiveVoiceInstruction'),portal.indexOf('function ask')), /submitThabo\(|decideOperation\(/);
  assert.match(portal,/fetch\('\/api\/business\/property\/assistant'.*organisationId:org,question:requestText/);
  assert.match(portal,/if\(res.ok&&j.operationProposal\)/);
  assert.match(portal,/else if\(res.ok&&j.proposal\)/);
