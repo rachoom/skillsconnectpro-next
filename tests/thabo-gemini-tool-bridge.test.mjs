@@ -2,7 +2,7 @@ import test from 'node:test';
 import {periods} from '../services/propertyReportPolicy.mjs';
 import assert from 'node:assert/strict';
 import {bridgePropertyWorkflow} from '../services/propertyThaboIntentBridge.mjs';
-import {parseModelFirst} from '../services/thaboModelFirst.mjs';
+import {parseModelFirst,resolveModelTenancy} from '../services/thaboModelFirst.mjs';
 import {managedInstruction} from '../services/propertyThaboManaged.mjs';
 import {financialInstruction} from '../services/propertyThaboFinancial.mjs';
 import {extendedInstruction} from '../services/propertyThaboExtended.mjs';
@@ -124,8 +124,10 @@ test('isiZulu subject prefix is grounded without changing or guessing tenant ide
  const q='UNaledi Mokoena usakweleta malini ngerenti kaDisemba 2026?';
  const plan={status:'plan',language:'zu',calls:[{tool:'rental_account',args:{target:'UNaledi Mokoena',month:'2026-12'}}]};
  assert.ok(parseModelFirst(JSON.stringify(plan),q));
- // Full end-to-end lease resolution is covered by the existing owner pilot
- // tests. This verifies that a literal prefixed name is accepted by parser.
+ const resolved=resolveModelTenancy({target:'UNaledi Mokoena'},q,data,today,'test-lease',{month:'2026-12'});
+ assert.equal(resolved.id,'lease',resolved.error);
+ const other={...data,tenants:[...data.tenants,{id:'t2',name:'Naledi Mokoena'}]};
+ assert.ok(resolveModelTenancy({target:'UNaledi Mokoena'},q,other,today,'test-lease',{month:'2026-12'}).error);
 });
 test('ordinary repair suffix maps to one exact recorded job title',()=>{
  const q='Please ask Sun Wire to come to Marula Park on 8 January 2027 for the Gate light repair.';
